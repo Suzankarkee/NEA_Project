@@ -221,3 +221,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Django generated files
+staticfiles/
+media/
+
+# Editor files
+.vscode/
+.idea/
+
+# Environment files
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
