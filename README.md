@@ -29,38 +29,6 @@ The system is intended to help authorized administrators maintain employee visit
 | Version Control | Git and GitHub |
 | API Testing | Postman |
 
-## Overall Architecture
-
-### System Workflow & User Journey (Django + PostgreSQL)
-
-![NEA Foreign Visit Management System — Overall Architecture](docs/images/system-workflow-architecture.png)
-
-**Common steps**
-
-1. **Login Page (`index.html`)** — user enters username & password.
-2. **Backend Authentication Check** — credentials verified by Django; incorrect credentials show an error message.
-3. **Check User Role** — valid users are routed by role: Admin (प्रशासन) or Directorate (निर्देशनालय).
-
-**Directorate user (Entry & Records)**
-
-- **4A. Directorate Dashboard** — summary cards: Total Visits, Total Employees, Current FY Visits.
-- **5A. Form: Add Foreign Visit** — EID, Name, PAN, Designation, Office, Country, Purpose, Dates, TA/DA, Remarks; with date check (Departure ≤ Return) and duplicate prevention.
-- **6A. View & Edit Records** — scoped access to own assigned Directorate only.
-- **7A. Search & Scoped Reports** — filter and export own Directorate data.
-- **8A. Secure Logout** — redirect to login.
-
-**Admin user (Full Administration)**
-
-- **4B. Admin Dashboard** — Total System Visits, Total Employees, Total Directorates, Total Countries.
-- **5B. Global Records & Search** — all Directorates, employee visit history, full TA/DA.
-- **6B. Generate Reports & Export** — Directorate-wise, Country-wise, Employee history, Financial Year, TA/DA → Excel / PDF.
-- **7B. User & Account Management** — create Directorate accounts, activate/deactivate, reset passwords, view audit logs.
-- **8B. Secure Logout** — redirect to login.
-
-**Data & Audit Storage Layer**
-
-Central PostgreSQL database with 5 core tables: Users, Directorates, Employees, Foreign Visits, Audit Logs. Records are saved/retrieved with automatic audit logging (created/modified by).
-
 ## Proposed Project Structure
 
 ```text
