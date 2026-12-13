@@ -29,6 +29,47 @@ The system is intended to help authorized administrators maintain employee visit
 | Version Control | Git and GitHub |
 | API Testing | Postman |
 
+## Overall Architecture
+
+### System Workflow & User Journey (Django + PostgreSQL)
+
+![NEA Foreign Visit Management System — System Workflow and User Journey](docs/images/system-workflow-architecture.png)
+
+The diagram above shows the complete workflow of the NEA Foreign Visit Management System. Every user starts from a single login page, is verified by the Django backend, and is then routed to the dashboard matching their role. The **Directorate user** journey (left side, steps 4A–8A) is limited to data entry and records for their own Directorate, while the **Admin user** journey (right side, steps 4B–8B) covers system-wide monitoring, reporting, and user management. Both journeys read from and write to one central PostgreSQL database with automatic audit logging, and both end with a secure logout that redirects back to the login page.
+
+#### Common Authentication Flow
+
+1. **Login Page (`index.html`)** — The user enters their username and password.
+2. **Backend Authentication Check** — Django verifies the credentials on the server. Invalid credentials show an error message and return the user to the login page; authentication is never handled on the frontend alone.
+3. **Check User Role** — A valid user's role is checked to decide which dashboard they can access: Directorate (निर्देशनालय) or Admin (प्रशासन).
+
+#### Directorate User Journey — Entry & Records (4A–8A)
+
+- **4A. Directorate Dashboard** — Displays summary cards: Total Visits, Total Employees, and Current Financial Year Visits.
+- **5A. Add Foreign Visit Form** — Captures Employee ID (EID), Name, PAN, Designation, Office, Country, Purpose, Departure/Return Dates, TA/DA, and Remarks. Two validation checks run before saving: the departure date must not be later than the return date, and duplicate records are prevented.
+- **6A. View & Edit Records** — Scoped access: users can view and edit only the records belonging to their assigned Directorate.
+- **7A. Search & Scoped Reports** — Users can filter records and export data for their own Directorate only.
+- **8A. Secure Logout** — Ends the session and redirects to the login page.
+
+#### Admin User Journey — Full Administration (4B–8B)
+
+- **4B. Admin Dashboard** — Shows system-wide summary cards: Total System Visits, Total Employees, Total Directorates, and Total Countries.
+- **5B. Global Records & Search** — Admins can view records from all Directorates, open an individual employee's visit history, and see complete visit details including TA/DA.
+- **6B. Generate Reports & Export** — Produces Directorate-wise, Country-wise, Employee history, Financial Year, and TA/DA reports, exported to Excel or PDF.
+- **7B. User & Account Management** — Admins create Directorate user accounts, activate/deactivate users, reset passwords, and view audit logs.
+- **8B. Secure Logout** — Ends the session and redirects to the login page.
+
+#### Data & Audit Storage Layer
+
+Both journeys share a single **central PostgreSQL database** with five core tables: **Users, Directorates, Employees, Foreign Visits, and Audit Logs**. The Directorate form saves and retrieves records (`Saved / Retrieved Records`), while record creation and modification are captured automatically through audit logging (`Created / Modified by`), keeping a complete trail of who created or changed each record.
+
+| Aspect | Directorate User | Admin User |
+|---|---|---|
+| Dashboard | Own Directorate statistics | System-wide statistics |
+| Records | Own Directorate only | All Directorates |
+| Reports | Scoped to own Directorate | All report types, Excel/PDF export |
+| Account management | — | Create, activate/deactivate, reset passwords |
+
 ## Proposed Project Structure
 
 ```text
