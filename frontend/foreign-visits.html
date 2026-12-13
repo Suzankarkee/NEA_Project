@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Foreign Visit Record</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="wrapper">
+    <aside class="sidebar">
+      <div>
+        <div class="logo">
+          <h2>NEA Admin</h2>
+          <span>Foreign Visit Portal</span>
+        </div>
+
+        <nav class="menu">
+          <a href="dashboard.html">Dashboard</a>
+          <a href="foreign-visits.html" class="active">Foreign Visit Record</a>
+        </nav>
+      </div>
+
+      <a href="index.html" class="logout">Logout</a>
+    </aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Foreign Visit Record (विदेश भ्रमण)</h1>
+        <span class="pill">FY 2082/83</span>
+      </header>
+
+      <div class="content">
+        <!-- Entry Form -->
+        <section class="card">
+          <h3>Add Foreign Visit Record</h3>
+
+          <form action="foreign-visits.html" method="get">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="eid">EID</label>
+                <input id="eid" type="text" placeholder="e.g. NEA-4089" required />
+              </div>
+
+              <div class="form-group">
+                <label for="pan">PAN No</label>
+                <input id="pan" type="text" placeholder="e.g. 601248932" required />
+              </div>
+
+              <div class="form-group">
+                <label for="ename">Employee Name &amp; Designation</label>
+                <input id="ename" type="text" placeholder="e.g. Er. Ramesh Adhikari, Director" required />
+              </div>
+
+              <div class="form-group">
+                <label for="working-office">Working Office</label>
+                <input id="working-office" type="text" placeholder="e.g. Grid Operation Dept." required />
+              </div>
+
+              <div class="form-group">
+                <label for="sending-office">Sending Office</label>
+                <select id="sending-office">
+                  <option>Transmission Directorate</option>
+                  <option>Generation Directorate</option>
+                  <option>Distribution &amp; Consumer Directorate</option>
+                  <option>Engineering Directorate</option>
+                  <option>Admin &amp; HR Directorate</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="country">Visiting Country</label>
+                <input id="country" type="text" placeholder="e.g. Japan" required />
+              </div>
+
+              <div class="form-group">
+                <label for="ta">TA Provided by NEA</label>
+                <select id="ta">
+                  <option>Yes</option>
+                  <option>No</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="da">DA Provided by NEA</label>
+                <select id="da">
+                  <option>Yes</option>
+                  <option>No</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="from-date">Visiting Date (From)</label>
+                <input id="from-date" type="text" placeholder="2082/04/10" required />
+              </div>
+
+              <div class="form-group">
+                <label for="to-date">Visiting Date (To)</label>
+                <input id="to-date" type="text" placeholder="2082/04/18" required />
+              </div>
+
+              <div class="form-group">
+                <label for="remarks">Remarks</label>
+                <input id="remarks" type="text" placeholder="Purpose of visit" />
+              </div>
+            </div>
+
+            <button type="submit" class="btn">Save Record</button>
+          </form>
+        </section>
+
+        <!-- Records Table & Filter -->
+        <section class="card">
+          <h3>Foreign Visit Records</h3>
+
+          <div class="filters">
+            <input type="text" placeholder="Search by EID or Employee Name..." />
+            <select aria-label="Office-wise filter">
+              <option>All Offices</option>
+              <option>Transmission Directorate</option>
+              <option>Generation Directorate</option>
+              <option>Distribution &amp; Consumer Directorate</option>
+              <option>Engineering Directorate</option>
+              <option>Admin &amp; HR Directorate</option>
+            </select>
+            <select aria-label="Fiscal Year">
+              <option>FY 2082/83</option>
+              <option>FY 2081/82</option>
+            </select>
+          </div>
+
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th>EID</th>
+                  <th>PAN No</th>
+                  <th>Name &amp; Designation</th>
+                  <th>Working Office</th>
+                  <th>Sending Office</th>
+                  <th>TA by NEA</th>
+                  <th>DA by NEA</th>
+                  <th>Country</th>
+                  <th>From - To</th>
+                  <th>Remarks</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>NEA-4089</strong></td>
+                  <td>601248932</td>
+                  <td>Er. Ramesh Adhikari (Director)</td>
+                  <td>Grid Operation Dept.</td>
+                  <td>Transmission Directorate</td>
+                  <td><span class="yes">Yes</span></td>
+                  <td><span class="yes">Yes</span></td>
+                  <td>Japan</td>
+                  <td>2082/04/10 - 2082/04/18</td>
+                  <td>400kV Substation Study</td>
+                </tr>
+                <tr>
+                  <td><strong>NEA-5120</strong></td>
+                  <td>602891445</td>
+                  <td>Sita Devi Shrestha (Sr. Engineer)</td>
+                  <td>Hydropower Dev. Dept.</td>
+                  <td>Generation Directorate</td>
+                  <td><span class="no">No</span></td>
+                  <td><span class="yes">Yes</span></td>
+                  <td>Germany</td>
+                  <td>2082/05/15 - 2082/05/25</td>
+                  <td>Hydro Turbine Workshop</td>
+                </tr>
+                <tr>
+                  <td><strong>NEA-3211</strong></td>
+                  <td>600491823</td>
+                  <td>Dr. Narayan P. Karki (DMD)</td>
+                  <td>Substation Design Div.</td>
+                  <td>Engineering Directorate</td>
+                  <td><span class="yes">Yes</span></td>
+                  <td><span class="yes">Yes</span></td>
+                  <td>South Korea</td>
+                  <td>2082/06/05 - 2082/06/12</td>
+                  <td>Grid Modernization Meeting</td>
+                </tr>
+                <tr>
+                  <td><strong>NEA-4588</strong></td>
+                  <td>601994320</td>
+                  <td>Anita Thapa (Accounts Officer)</td>
+                  <td>Central Admin Dept.</td>
+                  <td>Admin &amp; HR Directorate</td>
+                  <td><span class="no">No</span></td>
+                  <td><span class="no">No</span></td>
+                  <td>USA</td>
+                  <td>2082/08/10 - 2082/08/20</td>
+                  <td>Utility Finance Seminar</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

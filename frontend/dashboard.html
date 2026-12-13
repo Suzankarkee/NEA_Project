@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="wrapper">
+    <aside class="sidebar">
+      <div>
+        <div class="logo">
+          <h2>NEA Admin</h2>
+          <span>Foreign Visit Portal</span>
+        </div>
+
+        <nav class="menu">
+          <a href="dashboard.html" class="active">Dashboard</a>
+          <a href="foreign-visits.html">Foreign Visit Record</a>
+        </nav>
+      </div>
+
+      <a href="index.html" class="logout">Logout</a>
+    </aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Dashboard</h1>
+        <span class="pill">प्रशासन (Admin) • FY 2082/83</span>
+      </header>
+
+      <div class="content">
+        <section class="stats">
+          <div class="stat-card">
+            <span>Total Foreign Visits</span>
+            <strong>142</strong>
+          </div>
+          <div class="stat-card">
+            <span>Employees Visited Outside</span>
+            <strong>28</strong>
+          </div>
+          <div class="stat-card">
+            <span>Participating Offices</span>
+            <strong>8</strong>
+          </div>
+          <div class="stat-card">
+            <span>TA / DA Provided</span>
+            <strong>108</strong>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Office-wise Visits (Directorate)</h3>
+
+          <div class="bar-row">
+            <div class="bar-text"><span>Transmission Directorate</span><strong>48</strong></div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 90%;"></div></div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-text"><span>Generation Directorate</span><strong>36</strong></div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 70%;"></div></div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-text"><span>Distribution &amp; Consumer</span><strong>28</strong></div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 55%;"></div></div>
+          </div>
+
+          <div class="bar-row" style="margin-bottom: 0;">
+            <div class="bar-text"><span>Engineering Directorate</span><strong>18</strong></div>
+            <div class="bar-bg"><div class="bar-fill" style="width: 35%;"></div></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="margin: 0;">Recent Foreign Visits</h3>
+            <a href="foreign-visits.html" class="btn">Manage Records</a>
+          </div>
+
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th>EID</th>
+                  <th>PAN No</th>
+                  <th>Name &amp; Designation</th>
+                  <th>Working Office</th>
+                  <th>Sending Office</th>
+                  <th>TA / DA</th>
+                  <th>Country</th>
+                  <th>Visiting Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>NEA-4089</strong></td>
+                  <td>601248932</td>
+                  <td>Er. Ramesh Adhikari (Director)</td>
+                  <td>Grid Operation Dept.</td>
+                  <td>Transmission Directorate</td>
+                  <td><span class="yes">TA: Yes</span> <span class="yes">DA: Yes</span></td>
+                  <td>Japan</td>
+                  <td>2082/04/10 - 2082/04/18</td>
+                </tr>
+                <tr>
+                  <td><strong>NEA-5120</strong></td>
+                  <td>602891445</td>
+                  <td>Sita Devi Shrestha (Sr. Engineer)</td>
+                  <td>Hydropower Dev. Dept.</td>
+                  <td>Generation Directorate</td>
+                  <td><span class="no">TA: No</span> <span class="yes">DA: Yes</span></td>
+                  <td>Germany</td>
+                  <td>2082/05/15 - 2082/05/25</td>
+                </tr>
+                <tr>
+                  <td><strong>NEA-6240</strong></td>
+                  <td>603782190</td>
+                  <td>Bikash Maharjan (Manager)</td>
+                  <td>Power Trade Dept.</td>
+                  <td>Transmission Directorate</td>
+                  <td><span class="yes">TA: Yes</span> <span class="yes">DA: Yes</span></td>
+                  <td>India</td>
+                  <td>2082/07/22 - 2082/07/26</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

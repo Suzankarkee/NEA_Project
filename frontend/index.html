@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Login</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="login-page">
+  <div class="login-box">
+    <div class="login-title">
+      <h1>NEA Foreign Visit Portal</h1>
+      <p>विदेश भ्रमण प्रणाली • FY 2082/83</p>
+    </div>
+
+    <form action="dashboard.html" method="get">
+      <div class="form-group">
+        <label for="role">Login As</label>
+        <select id="role" name="role">
+          <option value="admin">प्रशासन (Admin)</option>
+          <option value="directorate">निर्देशनालय (Directorate Entry)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input id="username" type="text" placeholder="Enter username" required />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" type="password" placeholder="Enter password" required />
+      </div>
+
+      <button type="submit" class="btn" style="width: 100%;">Sign In</button>
+    </form>
+  </div>
+</body>
+</html>
