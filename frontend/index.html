@@ -7,33 +7,54 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body class="login-page">
-  <div class="login-box">
-    <div class="login-title">
-      <h1>NEA Foreign Visit Portal</h1>
-      <p>विदेश भ्रमण प्रणाली • FY 2082/83</p>
-    </div>
-
-    <form action="dashboard.html" method="get">
-      <div class="form-group">
-        <label for="role">Login As</label>
-        <select id="role" name="role">
-          <option value="admin">प्रशासन (Admin)</option>
-          <option value="directorate">निर्देशनालय (Directorate Entry)</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label for="username">Username</label>
-        <input id="username" type="text" placeholder="Enter username" required />
-      </div>
-
-      <div class="form-group">
-        <label for="password">Password</label>
-        <input id="password" type="password" placeholder="Enter password" required />
-      </div>
-
-      <button type="submit" class="btn" style="width: 100%;">Sign In</button>
-    </form>
+  <!-- Splash Screen -->
+  <div class="splash-screen" id="splashScreen">
+    <img src="assets/nea-emblem.png" alt="Nepal Electricity Authority logo" />
+    <h2>Nepal Electricity Authority</h2>
+    <p>Foreign Visit Management System</p>
   </div>
+
+  <!-- Login Container (shown after the splash screen) -->
+  <div class="login-container" id="loginContainer">
+    <!-- NEA Header: logo matched beside text -->
+    <header class="nea-header">
+      <img src="assets/nea-emblem.png" alt="Nepal Electricity Authority logo" />
+      <div class="nea-header-text">
+        <h2>Nepal Electricity Authority</h2>
+        <p>Foreign Visit Management System</p>
+      </div>
+    </header>
+
+    <div class="login-box">
+      <div class="login-title">
+        <h1>NEA Foreign Visit Portal</h1>
+        <p>विदेश भ्रमण प्रणाली • FY 2082/83</p>
+      </div>
+
+      <form action="dashboard.html" method="get">
+        <div class="form-group">
+          <label for="role">Login As</label>
+          <select id="role" name="role">
+            <option value="admin">प्रशासन (Admin)</option>
+            <option value="directorate">निर्देशनालय (Directorate Entry)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" placeholder="Enter username" required />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" placeholder="Enter password" required />
+        </div>
+
+        <button type="submit" class="btn" style="width: 100%;">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
 </body>
 </html>
