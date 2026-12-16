@@ -1,6 +1,9 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from rest_framework.test import APITestCase
 
 from .models import Directorate, Employee, UserProfile
 
@@ -88,3 +91,104 @@ class UserProfileTests(TestCase):
         profile = UserProfile.objects.get(user=superuser)
         self.assertEqual(profile.role, "ADMIN")
         self.assertIsNone(profile.directorate)
+
+
+class EmployeeAPITests(APITestCase):
+    def setUp(self):
+        self.directorate = Directorate.objects.create(
+            name="API Directorate",
+            code="API",
+        )
+        self.employee = Employee.objects.create(
+            employee_id="NEA-API-1",
+            directorate=self.directorate,
+            pan_number="123456789",
+            full_name="API Employee",
+            designation="Engineer",
+            working_office="Grid Office",
+        )
+        self.list_url = "/api/employees/"
+        self.detail_url = f"/api/employees/{self.employee.id}/"
+
+    def employee_payload(self, **overrides):
+        payload = {
+            "employee_id": "NEA-API-2",
+            "directorate": self.directorate.id,
+            "pan_number": "987654321",
+            "full_name": "Second Employee",
+            "designation": "Manager",
+            "working_office": "Head Office",
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_get_list_and_detail(self):
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["employee_id"], "NEA-API-1")
+
+        detail = self.client.get(self.detail_url)
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.data["full_name"], "API Employee")
+
+        missing = self.client.get("/api/employees/999999/")
+        self.assertEqual(missing.status_code, 404)
+
+    def test_post_creates_employee(self):
+        response = self.client.post(
+            self.list_url,
+            self.employee_payload(),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Employee.objects.count(), 2)
+        self.assertEqual(response.data["employee_id"], "NEA-API-2")
+
+    def test_put_updates_employee(self):
+        response = self.client.put(
+            self.detail_url,
+            self.employee_payload(
+                employee_id="NEA-API-1",
+                full_name="Updated Employee",
+            ),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.full_name, "Updated Employee")
+
+    def test_patch_updates_employee(self):
+        response = self.client.patch(
+            self.detail_url,
+            {"designation": "Senior Engineer"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.designation, "Senior Engineer")
+
+    def test_delete_employee_without_visits(self):
+        response = self.client.delete(self.detail_url)
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Employee.objects.filter(pk=self.employee.id).exists())
+
+    def test_delete_employee_with_visits_returns_409(self):
+        from apps.foreign_visits.models import ForeignVisit
+
+        ForeignVisit.objects.create(
+            employee=self.employee,
+            directorate=self.directorate,
+            sending_office=self.directorate.name,
+            country="Japan",
+            visit_from=date(2026, 6, 1),
+            visit_to=date(2026, 6, 10),
+            ta_provided=True,
+            da_provided=False,
+            remarks="Protected delete test",
+        )
+
+        response = self.client.delete(self.detail_url)
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("error", response.data)
+        self.assertTrue(Employee.objects.filter(pk=self.employee.id).exists())
