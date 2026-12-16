@@ -166,6 +166,20 @@ class ForeignVisit(models.Model):
                 "Per day allowance cannot be negative."
             )
 
+        if self.employee_id and self.directorate_id:
+            employee_directorate_id = (
+                Employee.objects.filter(pk=self.employee_id)
+                .values_list("directorate_id", flat=True)
+                .first()
+            )
+            if (
+                employee_directorate_id is not None
+                and employee_directorate_id != self.directorate_id
+            ):
+                errors["directorate"] = (
+                    "Selected directorate must match the employee's directorate."
+                )
+
         if errors:
             raise ValidationError(errors)
 
