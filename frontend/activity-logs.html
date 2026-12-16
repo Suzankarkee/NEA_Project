@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Activity Logs</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-page="activity-logs">
+  <div class="wrapper">
+    <aside class="sidebar" id="appSidebar"></aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>System Activity Logs</h1>
+        <div class="header-actions">
+          <span class="pill">Admin Only • Audit Trail</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="card">
+          <div class="card-header">
+            <h3>Recorded Portal Activities</h3>
+            <span class="pill" id="logCountBadge">0 event(s)</span>
+          </div>
+
+          <div class="filters">
+            <input type="text" id="logSearch" placeholder="Search by username, action, or description..." />
+            <select id="logCategoryFilter" aria-label="Filter by action category">
+              <option value="ALL">All Categories</option>
+              <option value="DIRECTORATE">Directorate Accounts</option>
+              <option value="PASSWORD">Password Events</option>
+              <option value="EMPLOYEE">Employee Changes</option>
+              <option value="VISIT">Foreign Visits</option>
+              <option value="AUTH">Login / Logout</option>
+            </select>
+          </div>
+
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Role</th>
+                  <th>Action</th>
+                  <th>Description</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="activityLogsBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/activity-logs.js"></script>
+</body>
+</html>

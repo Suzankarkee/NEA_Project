@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Insights &amp; Reporting</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-page="insights">
+  <div class="wrapper">
+    <aside class="sidebar" id="appSidebar"></aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Insights &amp; Reporting</h1>
+        <div class="header-actions">
+          <span class="pill" id="insightsRolePill">Analytics &amp; Export</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- Report Filters & Export Toolbar -->
+        <section class="card no-print">
+          <div class="card-header">
+            <h3>Report Filters &amp; Export</h3>
+            <div class="quick-actions">
+              <button type="button" class="btn btn-sm" id="btnExportExcel">Export Excel (.xls)</button>
+              <button type="button" class="btn btn-light btn-sm" id="btnExportCsv">Export CSV</button>
+              <button type="button" class="btn btn-light btn-sm" id="btnPrintReport">Print / Save PDF</button>
+            </div>
+          </div>
+
+          <div class="filters" style="margin-bottom:0;">
+            <input type="date" id="repFromDate" aria-label="Filter from date" title="Visit From >= date" />
+            <input type="date" id="repToDate" aria-label="Filter to date" title="Visit To <= date" />
+            <select id="repDirectorateFilter" aria-label="Filter by Directorate">
+              <option value="ALL">All Directorates</option>
+            </select>
+            <select id="repCountryFilter" aria-label="Filter by Country">
+              <option value="ALL">All Countries</option>
+            </select>
+            <button type="button" class="btn btn-light btn-sm" id="btnClearRepFilters">Reset Filters</button>
+          </div>
+        </section>
+
+        <!-- Summary KPIs -->
+        <section class="stats-grid-extended">
+          <div class="stat-card">
+            <span>Filtered Visits</span>
+            <strong id="repTotalVisits">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>Countries Visited</span>
+            <strong id="repCountriesCount">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>Upcoming / Ongoing</span>
+            <strong id="repUpcomingCount">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>Completed Visits</span>
+            <strong id="repCompletedCount">0</strong>
+          </div>
+        </section>
+
+        <!-- Charts -->
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Monthly Visit Trends</h3>
+            <div class="chart-container" id="repMonthlyChart"></div>
+          </div>
+          <div class="card">
+            <h3>Annual Visit Statistics</h3>
+            <div class="chart-container" id="repAnnualChart"></div>
+          </div>
+        </section>
+
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Country-wise Analysis</h3>
+            <div id="repCountryChart"></div>
+          </div>
+          <div class="card" id="repDirCompareCard">
+            <h3>Directorate-wise Comparison</h3>
+            <div id="repDirChart"></div>
+          </div>
+        </section>
+
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>TA / DA Distribution</h3>
+            <div id="repTaDaChart"></div>
+          </div>
+          <div class="card">
+            <h3>Employee Visit Frequency</h3>
+            <div id="repEmployeeFreqChart"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Upcoming &amp; Ongoing Visit Analysis</h3>
+          <div id="repUpcomingContainer"></div>
+        </section>
+
+        <!-- Printable Report Table -->
+        <section class="card">
+          <h3>Detailed Foreign Visit Report</h3>
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th>EID</th>
+                  <th>PAN No</th>
+                  <th>Employee</th>
+                  <th>Designation</th>
+                  <th>Sending Office</th>
+                  <th>Country</th>
+                  <th>TA</th>
+                  <th>DA</th>
+                  <th>Dates</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="repTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/insights.js"></script>
+</body>
+</html>

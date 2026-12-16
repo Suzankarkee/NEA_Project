@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Directorate Management</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-page="manage-directorates">
+  <div class="wrapper">
+    <aside class="sidebar" id="appSidebar"></aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Directorate Account Management</h1>
+        <div class="header-actions">
+          <span class="pill">Admin Only • Account Control</span>
+          <a href="create-directorate.html" class="btn btn-sm">+ Create Directorate Account</a>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="stats-grid-extended" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+          <div class="stat-card">
+            <span>Total Directorates</span>
+            <strong id="dirTotalCount">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>Active Accounts</span>
+            <strong id="dirActiveCount">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>Deactivated Accounts</span>
+            <strong id="dirInactiveCount">0</strong>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h3>Registered Directorate Accounts</h3>
+            <a href="create-directorate.html" class="btn btn-sm">+ New Account</a>
+          </div>
+
+          <div class="filters">
+            <input type="text" id="dirSearch" placeholder="Search by Directorate name, code, or username..." />
+            <select id="dirStatusFilter" aria-label="Filter by account status">
+              <option value="ALL">All Statuses</option>
+              <option value="ACTIVE">Active Only</option>
+              <option value="INACTIVE">Deactivated Only</option>
+            </select>
+          </div>
+
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th>Directorate / Office</th>
+                  <th>Username</th>
+                  <th>Assigned Records</th>
+                  <th>Created Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="directoratesTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit Directorate Modal -->
+  <div class="modal-backdrop" id="editDirectorateModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Edit Directorate Account</h3>
+        <button type="button" class="modal-close" data-close-modal="editDirectorateModal">&times;</button>
+      </div>
+      <div id="editDirMsg" class="form-message" hidden></div>
+      <form id="editDirectorateForm">
+        <input type="hidden" id="editDirId" />
+        <div class="form-group">
+          <label for="editDirName">Directorate / Office Name</label>
+          <input id="editDirName" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="editDirCode">Office Code</label>
+          <input id="editDirCode" type="text" maxlength="12" />
+        </div>
+        <div class="form-group">
+          <label for="editDirUsername">Username</label>
+          <input id="editDirUsername" type="text" required />
+        </div>
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="editDirectorateModal">Cancel</button>
+          <button type="submit" class="btn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reset Password Modal -->
+  <div class="modal-backdrop" id="resetDirPasswordModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>Reset Directorate Password</h3>
+        <button type="button" class="modal-close" data-close-modal="resetDirPasswordModal">&times;</button>
+      </div>
+      <p style="margin-bottom:12px;color:#475569;font-size:13px;">Resetting password for: <strong id="resetDirTarget"></strong></p>
+      <div id="resetDirMsg" class="form-message" hidden></div>
+      <form id="resetDirPasswordForm">
+        <input type="hidden" id="resetDirId" />
+        <div class="form-group">
+          <label for="resetTempPwd">New Temporary Password</label>
+          <input id="resetTempPwd" type="password" minlength="6" required />
+        </div>
+        <div class="form-group">
+          <label for="resetConfirmPwd">Confirm Password</label>
+          <input id="resetConfirmPwd" type="password" minlength="6" required />
+        </div>
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="resetDirPasswordModal">Cancel</button>
+          <button type="submit" class="btn">Reset Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/directorates.js"></script>
+</body>
+</html>
