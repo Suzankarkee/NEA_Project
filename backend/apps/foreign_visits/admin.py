@@ -10,6 +10,7 @@ class ForeignVisitAdmin(admin.ModelAdmin):
         "employee_eid",
         "employee_name",
         "working_office",
+        "directorate",
         "sending_office",
         "country",
         "visit_from",
@@ -24,6 +25,7 @@ class ForeignVisitAdmin(admin.ModelAdmin):
         "ta_provided",
         "da_provided",
         "allowance_currency",
+        "directorate",
         "sending_office",
         "country",
     )
@@ -36,8 +38,8 @@ class ForeignVisitAdmin(admin.ModelAdmin):
         "remarks",
     )
     date_hierarchy = "visit_from"
-    list_select_related = ("employee",)
-    autocomplete_fields = ("employee",)
+    list_select_related = ("employee", "directorate")
+    autocomplete_fields = ("employee", "directorate")
     ordering = ("-visit_from", "-id")
 
     fieldsets = (
@@ -46,6 +48,7 @@ class ForeignVisitAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "employee",
+                    "directorate",
                     "sending_office",
                     "country",
                     "visit_from",
