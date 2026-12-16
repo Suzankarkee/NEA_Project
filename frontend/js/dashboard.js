@@ -1,0 +1,371 @@
+// Shared Dashboard controller for both Admin (dashboard.html) and Directorate (directorate.html).
+
+(function (window) {
+  "use strict";
+
+  var Store = window.NEAStore;
+  var Charts = window.NEACharts;
+
+  function statusBadge(status) {
+    if (status === "Upcoming") return '<span class="badge badge-upcoming">Upcoming</span>';
+    if (status === "Ongoing") return '<span class="badge badge-ongoing">Ongoing</span>';
+    return '<span class="badge badge-completed">Completed</span>';
+  }
+
+  function groupCount(items, keyFn) {
+    var map = {};
+    for (var i = 0; i < items.length; i++) {
+      var k = keyFn(items[i]);
+      if (!k) continue;
+      map[k] = (map[k] || 0) + 1;
+    }
+    return Object.keys(map)
+      .map(function (k) { return { label: k, value: map[k] }; })
+      .sort(function (a, b) { return b.value - a.value; });
+  }
+
+  function buildMonthlyTrends(visits) {
+    var monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var map = {};
+    for (var i = 0; i < visits.length; i++) {
+      var ym = String(visits[i].visit_from || "").slice(0, 7);
+      if (!ym || ym.length < 7) continue;
+      map[ym] = (map[ym] || 0) + 1;
+    }
+    var keys = Object.keys(map).sort().slice(-8);
+    return keys.map(function (ym) {
+      var parts = ym.split("-");
+      var mIdx = parseInt(parts[1], 10) - 1;
+      var label = (monthNames[mIdx] || parts[1]) + " '" + parts[0].slice(2);
+      return { label: label, value: map[ym] };
+    });
+  }
+
+  function buildYearlyComparison(visits) {
+    var map = {};
+    for (var i = 0; i < visits.length; i++) {
+      var yr = String(visits[i].visit_from || "").slice(0, 4);
+      if (!yr) continue;
+      map[yr] = (map[yr] || 0) + 1;
+    }
+    return Object.keys(map)
+      .sort()
+      .map(function (yr) { return { label: yr, value: map[yr] }; });
+  }
+
+  function formatMoneyCompact(amount, currency) {
+    var val = Math.round(Number(amount) || 0);
+    var prefix = currency ? currency + " " : "";
+    return prefix + val.toLocaleString("en-US");
+  }
+
+  function formatAxisMoney(val) {
+    if (val >= 1000) {
+      var k = val / 1000;
+      return (k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)) + "k";
+    }
+    return String(val);
+  }
+
+  function buildMonthlySpend(visits) {
+    var monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var map = {};
+    for (var i = 0; i < visits.length; i++) {
+      var metrics = Store.calculateVisitMetrics(visits[i]);
+      if (metrics.estimatedTotal === null || metrics.estimatedTotal <= 0) continue;
+      var ym = String(visits[i].visit_from || "").slice(0, 7);
+      if (!ym || ym.length < 7) continue;
+      map[ym] = (map[ym] || 0) + metrics.estimatedTotal;
+    }
+    var keys = Object.keys(map).sort().slice(-8);
+    return keys.map(function (ym) {
+      var parts = ym.split("-");
+      var mIdx = parseInt(parts[1], 10) - 1;
+      var label = (monthNames[mIdx] || parts[1]) + " '" + parts[0].slice(2);
+      return { label: label, value: Math.round(map[ym]) };
+    });
+  }
+
+  function groupSpend(visits, keyFn) {
+    var map = {};
+    for (var i = 0; i < visits.length; i++) {
+      var metrics = Store.calculateVisitMetrics(visits[i]);
+      if (metrics.estimatedTotal === null || metrics.estimatedTotal <= 0) continue;
+      var k = keyFn(visits[i]);
+      if (!k) continue;
+      map[k] = (map[k] || 0) + metrics.estimatedTotal;
+    }
+    return Object.keys(map)
+      .map(function (k) { return { label: k, value: Math.round(map[k]) }; })
+      .sort(function (a, b) { return b.value - a.value; });
+  }
+
+  function renderDashboardTables(visits, db) {
+    var recentBody = document.getElementById("recentVisitsBody");
+    var searchEl = document.getElementById("dashSearch");
+    var statusEl = document.getElementById("dashStatusFilter");
+
+    function updateRecentTable() {
+      if (!recentBody) return;
+      var q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+      var st = statusEl ? statusEl.value : "ALL";
+
+      var sorted = visits
+        .slice()
+        .sort(function (a, b) { return b.visit_from.localeCompare(a.visit_from); })
+        .filter(function (v) {
+          var emp = Store.findEmployeeById(v.employeeId, db);
+          var status = Store.getVisitStatus(v);
+          if (st !== "ALL" && status !== st) return false;
+          if (!q) return true;
+          var haystack = [
+            emp ? emp.employee_id : "",
+            emp ? emp.full_name : "",
+            v.country,
+            v.sending_office,
+            v.remarks
+          ].join(" ").toLowerCase();
+          return haystack.indexOf(q) !== -1;
+        });
+
+      var slice = sorted.slice(0, 8);
+      if (slice.length === 0) {
+        recentBody.innerHTML =
+          '<tr><td colspan="9"><div class="empty-state"><strong>No foreign visits found</strong>Try adjusting your search or filter, or add a new visit record.</div></td></tr>';
+        return;
+      }
+
+      recentBody.innerHTML = slice
+        .map(function (v) {
+          var emp = Store.findEmployeeById(v.employeeId, db);
+          var status = Store.getVisitStatus(v);
+          return (
+            "<tr>" +
+            "<td><strong>" + Store.escapeHtml(emp ? emp.employee_id : "-") + "</strong></td>" +
+            "<td>" + Store.escapeHtml(emp ? emp.pan_number : "-") + "</td>" +
+            "<td>" + Store.escapeHtml(emp ? emp.full_name + " (" + emp.designation + ")" : "Unknown") + "</td>" +
+            "<td>" + Store.escapeHtml(emp ? emp.working_office : "-") + "</td>" +
+            "<td>" + Store.escapeHtml(v.sending_office) + "</td>" +
+            '<td><span class="' + (v.ta_provided ? "yes" : "no") + '">TA: ' + (v.ta_provided ? "Yes" : "No") + '</span> ' +
+            '<span class="' + (v.da_provided ? "yes" : "no") + '">DA: ' + (v.da_provided ? "Yes" : "No") + "</span></td>" +
+            "<td>" + Store.escapeHtml(v.country) + "</td>" +
+            "<td>" + Store.escapeHtml(v.visit_from + " to " + v.visit_to) + "</td>" +
+            "<td>" + statusBadge(status) + "</td>" +
+            "</tr>"
+          );
+        })
+        .join("");
+    }
+
+    if (searchEl) searchEl.addEventListener("input", updateRecentTable);
+    if (statusEl) statusEl.addEventListener("change", updateRecentTable);
+    updateRecentTable();
+
+    // Upcoming visits widget
+    var upcomingContainer = document.getElementById("upcomingVisitsList");
+    if (upcomingContainer) {
+      var upcoming = visits
+        .filter(function (v) { return Store.getVisitStatus(v) !== "Completed"; })
+        .sort(function (a, b) { return a.visit_from.localeCompare(b.visit_from); })
+        .slice(0, 5);
+
+      if (upcoming.length === 0) {
+        upcomingContainer.innerHTML = '<div class="empty-state"><strong>No upcoming or ongoing visits</strong>All recorded visits are completed.</div>';
+      } else {
+        upcomingContainer.innerHTML =
+          '<div class="table-box"><table><thead><tr><th>Employee</th><th>Country</th><th>Dates</th><th>Status</th></tr></thead><tbody>' +
+          upcoming
+            .map(function (v) {
+              var emp = Store.findEmployeeById(v.employeeId, db);
+              var st = Store.getVisitStatus(v);
+              return (
+                "<tr>" +
+                "<td><strong>" + Store.escapeHtml(emp ? emp.full_name : "-") + "</strong><br /><span style='color:#64748b;font-size:11px;'>" +
+                Store.escapeHtml(v.sending_office) + "</span></td>" +
+                "<td>" + Store.escapeHtml(v.country) + "</td>" +
+                "<td>" + Store.escapeHtml(v.visit_from + " - " + v.visit_to) + "</td>" +
+                "<td>" + statusBadge(st) + "</td>" +
+                "</tr>"
+              );
+            })
+            .join("") +
+          "</tbody></table></div>";
+      }
+    }
+  }
+
+  function initAdminDashboard() {
+    var user = window.NEAAuth.requireAuth(["ADMIN"]);
+    if (!user) return;
+
+    var db = Store.loadData();
+    var employees = Store.getScopedEmployees(user, db);
+    var visits = Store.getScopedVisits(user, db);
+
+    var upcomingCount = 0;
+    var completedCount = 0;
+    var ongoingCount = 0;
+    var totalSpent = 0;
+    var fundedVisitsCount = 0;
+    var totalFundedDays = 0;
+    var currencyCounts = {};
+
+    for (var i = 0; i < visits.length; i++) {
+      var st = Store.getVisitStatus(visits[i]);
+      if (st === "Upcoming") upcomingCount++;
+      else if (st === "Ongoing") ongoingCount++;
+      else completedCount++;
+
+      var metrics = Store.calculateVisitMetrics(visits[i]);
+      if (metrics.estimatedTotal !== null && metrics.estimatedTotal > 0) {
+        totalSpent += metrics.estimatedTotal;
+        fundedVisitsCount++;
+        if (metrics.eligibleDays) totalFundedDays += metrics.eligibleDays;
+        var curr = metrics.currency || "USD";
+        currencyCounts[curr] = (currencyCounts[curr] || 0) + 1;
+      }
+    }
+
+    var primaryCurrency = "USD";
+    var topCurrCount = 0;
+    Object.keys(currencyCounts).forEach(function (c) {
+      if (currencyCounts[c] > topCurrCount) {
+        topCurrCount = currencyCounts[c];
+        primaryCurrency = c;
+      }
+    });
+
+    var avgSpent = fundedVisitsCount > 0 ? totalSpent / fundedVisitsCount : 0;
+    var activeDirs = db.directorates.filter(function (d) { return d.isActive; }).length;
+
+    document.getElementById("kpiEmployees").textContent = employees.length;
+    document.getElementById("kpiVisits").textContent = visits.length;
+    document.getElementById("kpiDirectorates").textContent = db.directorates.length;
+    document.getElementById("kpiDirectoratesSub").textContent = activeDirs + " active accounts";
+    document.getElementById("kpiUpcoming").textContent = upcomingCount;
+    document.getElementById("kpiUpcomingSub").textContent = ongoingCount + " currently ongoing";
+    document.getElementById("kpiCompleted").textContent = completedCount;
+    document.getElementById("kpiTotalSpent").textContent = formatMoneyCompact(totalSpent, primaryCurrency);
+    document.getElementById("kpiTotalSpentSub").textContent = fundedVisitsCount + " funded visits • " + totalFundedDays + " days";
+    document.getElementById("kpiAvgSpent").textContent = formatMoneyCompact(avgSpent, primaryCurrency);
+    document.getElementById("kpiAvgSpentSub").textContent = fundedVisitsCount > 0 ? "Per funded visit" : "No allowance data yet";
+
+    Charts.renderVerticalBarChart(document.getElementById("chartMonthly"), buildMonthlyTrends(visits));
+    Charts.renderVerticalBarChart(document.getElementById("chartYearly"), buildYearlyComparison(visits), { color: "#1d4ed8" });
+    Charts.renderHorizontalBars(
+      document.getElementById("chartDirectorates"),
+      groupCount(visits, function (v) { return v.sending_office; })
+    );
+    Charts.renderHorizontalBars(
+      document.getElementById("chartCountries"),
+      groupCount(visits, function (v) { return v.country; }).slice(0, 6),
+      { color: "#059669" }
+    );
+    Charts.renderVerticalBarChart(
+      document.getElementById("chartSpendMonthly"),
+      buildMonthlySpend(visits),
+      {
+        color: "#0d9488",
+        padLeft: 44,
+        formatAxis: formatAxisMoney,
+        formatValue: function (val) { return formatMoneyCompact(val, primaryCurrency); }
+      }
+    );
+    Charts.renderHorizontalBars(
+      document.getElementById("chartSpendDirectorates"),
+      groupSpend(visits, function (v) { return v.sending_office; }),
+      {
+        color: "#0f3d73",
+        formatValue: function (val) { return formatMoneyCompact(val, primaryCurrency); }
+      }
+    );
+    Charts.renderHorizontalBars(
+      document.getElementById("chartSpendCountries"),
+      groupSpend(visits, function (v) { return v.country; }).slice(0, 6),
+      {
+        color: "#d97706",
+        formatValue: function (val) { return formatMoneyCompact(val, primaryCurrency); }
+      }
+    );
+
+    // Recent activity feed
+    var activityList = document.getElementById("recentActivitiesList");
+    if (activityList) {
+      var recentLogs = db.activityLogs.slice(0, 6);
+      if (recentLogs.length === 0) {
+        activityList.innerHTML = '<div class="empty-state"><strong>No recent activity</strong>Actions performed in the portal will appear here.</div>';
+      } else {
+        activityList.innerHTML =
+          '<div class="table-box"><table><thead><tr><th>User</th><th>Action</th><th>Description</th><th>Time</th></tr></thead><tbody>' +
+          recentLogs
+            .map(function (log) {
+              return (
+                "<tr>" +
+                "<td><strong>@" + Store.escapeHtml(log.user) + "</strong></td>" +
+                '<td><span class="badge badge-role">' + Store.escapeHtml(log.action) + "</span></td>" +
+                "<td>" + Store.escapeHtml(log.description) + "</td>" +
+                "<td style='white-space:nowrap;color:#64748b;'>" + Store.escapeHtml(Store.formatDateTime(log.timestamp)) + "</td>" +
+                "</tr>"
+              );
+            })
+            .join("") +
+          "</tbody></table></div>";
+      }
+    }
+
+    renderDashboardTables(visits, db);
+  }
+
+  function initDirectorateDashboard() {
+    var user = window.NEAAuth.requireAuth(["DIRECTORATE"]);
+    if (!user) return;
+
+    var db = Store.loadData();
+    var employees = Store.getScopedEmployees(user, db);
+    var visits = Store.getScopedVisits(user, db);
+
+    var pill = document.getElementById("directoratePill");
+    if (pill) pill.textContent = user.directorateName + " • FY 2082/83";
+
+    var heading = document.getElementById("directorateHeading");
+    if (heading) heading.textContent = user.directorateName + " Dashboard";
+
+    var upcomingCount = 0;
+    var ongoingCount = 0;
+    var completedCount = 0;
+    var taCount = 0;
+    var daCount = 0;
+
+    for (var i = 0; i < visits.length; i++) {
+      var st = Store.getVisitStatus(visits[i]);
+      if (st === "Upcoming") upcomingCount++;
+      else if (st === "Ongoing") ongoingCount++;
+      else completedCount++;
+      if (visits[i].ta_provided) taCount++;
+      if (visits[i].da_provided) daCount++;
+    }
+
+    document.getElementById("kpiDirVisits").textContent = visits.length;
+    document.getElementById("kpiDirEmployees").textContent = employees.length;
+    document.getElementById("kpiDirUpcoming").textContent = upcomingCount;
+    document.getElementById("kpiDirOngoing").textContent = ongoingCount;
+    document.getElementById("kpiDirCompleted").textContent = completedCount;
+    document.getElementById("kpiDirTaDa").textContent = taCount + " / " + daCount;
+
+    Charts.renderVerticalBarChart(document.getElementById("chartDirMonthly"), buildMonthlyTrends(visits));
+    Charts.renderHorizontalBars(
+      document.getElementById("chartDirCountries"),
+      groupCount(visits, function (v) { return v.country; }),
+      { color: "#059669" }
+    );
+    Charts.renderTaDaSummary(document.getElementById("chartDirTaDa"), visits);
+
+    renderDashboardTables(visits, db);
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    var pageType = document.body.getAttribute("data-page");
+    if (pageType === "admin-dashboard") initAdminDashboard();
+    if (pageType === "directorate-dashboard") initDirectorateDashboard();
+  });
+})(window);

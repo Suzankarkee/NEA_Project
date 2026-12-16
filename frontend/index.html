@@ -17,7 +17,6 @@
 
   <!-- Login Container (shown after the splash screen) -->
   <div class="login-container" id="loginContainer">
-    <!-- NEA Header: logo matched beside text -->
     <header class="nea-header">
       <img src="assets/nea-emblem.png" alt="Nepal Electricity Authority logo" />
       <div class="nea-header-text">
@@ -32,30 +31,43 @@
         <p>विदेश भ्रमण व्यवस्थापन प्रणाली • FY 2082/83</p>
       </div>
 
-      <form action="dashboard.html" method="get">
+      <div id="loginMessage" class="form-message" hidden></div>
+
+      <form id="loginForm" novalidate>
         <div class="form-group">
           <label for="role">Login As</label>
           <select id="role" name="role">
-            <option value="admin">प्रशासन (Admin)</option>
-            <option value="directorate">निर्देशनालय (Directorate Entry)</option>
+            <option value="admin">प्रशासन (Admin Portal)</option>
+            <option value="directorate">निर्देशनालय (Directorate Portal)</option>
           </select>
         </div>
 
         <div class="form-group">
           <label for="username">Username</label>
-          <input id="username" name="username" type="text" placeholder="Enter username" required />
+          <input id="username" name="username" type="text" placeholder="Enter username" autocomplete="username" required />
         </div>
 
         <div class="form-group">
           <label for="password">Password</label>
-          <input id="password" name="password" type="password" placeholder="Enter password" required />
+          <input id="password" name="password" type="password" placeholder="Enter password" autocomplete="current-password" required />
         </div>
 
-        <button type="submit" class="btn" style="width: 100%;">Sign In</button>
+        <button type="submit" class="btn btn-full">Sign In</button>
       </form>
+
+      <div class="field-help" style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;line-height:1.6;">
+        <strong>Authorized Access Only:</strong> Directorate accounts are provisioned by System Admin.<br />
+        Admin Login: <code>admin</code> / <code>admin123</code><br />
+        Test Directorate: <code>transmission</code> / <code>nea@123</code>
+        <div style="margin-top:8px;">
+          <button type="button" id="resetDemoBtn" class="btn btn-light btn-sm">Clear Local Data</button>
+        </div>
+      </div>
     </div>
   </div>
 
+  <script src="js/store.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
 </body>
 </html>

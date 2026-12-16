@@ -3,84 +3,150 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEA Foreign Visit Portal - Dashboard</title>
+  <title>NEA Foreign Visit Portal - Admin Dashboard</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
-<body>
+<body data-page="admin-dashboard">
   <div class="wrapper">
-    <aside class="sidebar">
-      <div>
-        <div class="logo">
-          <img src="assets/nea-emblem.png" alt="Nepal Electricity Authority logo" />
-          <div>
-            <h2>NEA Admin</h2>
-            <span>Foreign Visit Portal</span>
-          </div>
-        </div>
-
-        <nav class="menu">
-          <a href="dashboard.html" class="active">Dashboard</a>
-          <a href="foreign-visits.html">Foreign Visit Record</a>
-        </nav>
-      </div>
-
-      <a href="index.html" class="logout">Logout</a>
-    </aside>
+    <aside class="sidebar" id="appSidebar"></aside>
 
     <main class="main">
       <header class="header">
-        <h1>Dashboard</h1>
-        <span class="pill">प्रशासन (Admin) • FY 2082/83</span>
+        <h1>Admin Dashboard</h1>
+        <div class="header-actions">
+          <span class="pill">प्रशासन (Admin) • FY 2082/83</span>
+        </div>
       </header>
 
       <div class="content">
-        <section class="stats">
+        <!-- Quick Action Bar -->
+        <section class="card">
+          <div class="card-header">
+            <h3>Quick Actions</h3>
+            <div class="quick-actions">
+              <a href="create-directorate.html" class="btn btn-sm">+ Create Directorate Account</a>
+              <a href="employees.html" class="btn btn-light btn-sm">+ Manage Employees</a>
+              <a href="foreign-visits.html" class="btn btn-light btn-sm">+ Record Foreign Visit</a>
+              <a href="insights.html" class="btn btn-light btn-sm">Insights &amp; Exports</a>
+              <a href="activity-logs.html" class="btn btn-light btn-sm">Activity Logs</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPI Summary -->
+        <section class="stats-grid-extended">
+          <div class="stat-card">
+            <span>Total Employees</span>
+            <strong id="kpiEmployees">0</strong>
+            <span class="stat-sub">Registered across NEA</span>
+          </div>
           <div class="stat-card">
             <span>Total Foreign Visits</span>
-            <strong>142</strong>
+            <strong id="kpiVisits">0</strong>
+            <span class="stat-sub">All recorded visits</span>
           </div>
           <div class="stat-card">
-            <span>Employees Visited Outside</span>
-            <strong>28</strong>
+            <span>Total Directorates</span>
+            <strong id="kpiDirectorates">0</strong>
+            <span class="stat-sub" id="kpiDirectoratesSub">0 active accounts</span>
           </div>
           <div class="stat-card">
-            <span>Participating Offices</span>
-            <strong>8</strong>
+            <span>Upcoming Visits</span>
+            <strong id="kpiUpcoming">0</strong>
+            <span class="stat-sub" id="kpiUpcomingSub">0 currently ongoing</span>
           </div>
           <div class="stat-card">
-            <span>TA / DA Provided</span>
-            <strong>108</strong>
+            <span>Completed Visits</span>
+            <strong id="kpiCompleted">0</strong>
+            <span class="stat-sub">Returned / concluded</span>
+          </div>
+          <div class="stat-card">
+            <span>Total Allowance Spent</span>
+            <strong id="kpiTotalSpent">USD 0</strong>
+            <span class="stat-sub" id="kpiTotalSpentSub">0 funded visits</span>
+          </div>
+          <div class="stat-card">
+            <span>Avg. Allowance / Visit</span>
+            <strong id="kpiAvgSpent">USD 0</strong>
+            <span class="stat-sub" id="kpiAvgSpentSub">Across funded visits</span>
           </div>
         </section>
 
-        <section class="card">
-          <h3>Office-wise Visits (Directorate)</h3>
-
-          <div class="bar-row">
-            <div class="bar-text"><span>Transmission Directorate</span><strong>48</strong></div>
-            <div class="bar-bg"><div class="bar-fill" style="width: 90%;"></div></div>
+        <!-- Analytics Row 1 -->
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Monthly Foreign Visit Trends</h3>
+            <div class="chart-container" id="chartMonthly"></div>
           </div>
-
-          <div class="bar-row">
-            <div class="bar-text"><span>Generation Directorate</span><strong>36</strong></div>
-            <div class="bar-bg"><div class="bar-fill" style="width: 70%;"></div></div>
-          </div>
-
-          <div class="bar-row">
-            <div class="bar-text"><span>Distribution &amp; Consumer</span><strong>28</strong></div>
-            <div class="bar-bg"><div class="bar-fill" style="width: 55%;"></div></div>
-          </div>
-
-          <div class="bar-row" style="margin-bottom: 0;">
-            <div class="bar-text"><span>Engineering Directorate</span><strong>18</strong></div>
-            <div class="bar-bg"><div class="bar-fill" style="width: 35%;"></div></div>
+          <div class="card">
+            <h3>Yearly Foreign Visit Comparison</h3>
+            <div class="chart-container" id="chartYearly"></div>
           </div>
         </section>
 
+        <!-- Analytics Row 2 -->
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Directorate-wise Comparison</h3>
+            <div id="chartDirectorates"></div>
+          </div>
+          <div class="card">
+            <h3>Country-wise Distribution (Top Destinations)</h3>
+            <div id="chartCountries"></div>
+          </div>
+        </section>
+
+        <!-- Analytics Row 3: Financial Expenditure Insights -->
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Monthly Allowance Expenditure</h3>
+            <div class="chart-container" id="chartSpendMonthly"></div>
+          </div>
+          <div class="card">
+            <h3>Expenditure by Directorate</h3>
+            <div id="chartSpendDirectorates"></div>
+          </div>
+        </section>
+
+        <!-- Analytics Row 4 -->
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Top Spending Countries</h3>
+            <div id="chartSpendCountries"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Upcoming &amp; Ongoing Visits</h3>
+              <a href="foreign-visits.html" class="btn btn-light btn-sm">View All</a>
+            </div>
+            <div id="upcomingVisitsList"></div>
+          </div>
+        </section>
+
+        <!-- Recent Activities -->
         <section class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-            <h3 style="margin: 0;">Recent Foreign Visits</h3>
-            <a href="foreign-visits.html" class="btn">Manage Records</a>
+          <div class="card-header">
+            <h3>Recent System Activities</h3>
+            <a href="activity-logs.html" class="btn btn-light btn-sm">Full Audit Log</a>
+          </div>
+          <div id="recentActivitiesList"></div>
+        </section>
+
+        <!-- Recent Foreign Visits Table -->
+        <section class="card">
+          <div class="card-header">
+            <h3>Recent Foreign Visits</h3>
+            <a href="foreign-visits.html" class="btn btn-sm">Manage Records</a>
+          </div>
+
+          <div class="filters">
+            <input type="text" id="dashSearch" placeholder="Search by EID, employee, country, or office..." />
+            <select id="dashStatusFilter" aria-label="Filter by visit status">
+              <option value="ALL">All Statuses</option>
+              <option value="Upcoming">Upcoming</option>
+              <option value="Ongoing">Ongoing</option>
+              <option value="Completed">Completed</option>
+            </select>
           </div>
 
           <div class="table-box">
@@ -95,45 +161,21 @@
                   <th>TA / DA</th>
                   <th>Country</th>
                   <th>Visiting Date</th>
+                  <th>Status</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <td><strong>NEA-4089</strong></td>
-                  <td>601248932</td>
-                  <td>Er. Ramesh Adhikari (Director)</td>
-                  <td>Grid Operation Dept.</td>
-                  <td>Transmission Directorate</td>
-                  <td><span class="yes">TA: Yes</span> <span class="yes">DA: Yes</span></td>
-                  <td>Japan</td>
-                  <td>2082/04/10 - 2082/04/18</td>
-                </tr>
-                <tr>
-                  <td><strong>NEA-5120</strong></td>
-                  <td>602891445</td>
-                  <td>Sita Devi Shrestha (Sr. Engineer)</td>
-                  <td>Hydropower Dev. Dept.</td>
-                  <td>Generation Directorate</td>
-                  <td><span class="no">TA: No</span> <span class="yes">DA: Yes</span></td>
-                  <td>Germany</td>
-                  <td>2082/05/15 - 2082/05/25</td>
-                </tr>
-                <tr>
-                  <td><strong>NEA-6240</strong></td>
-                  <td>603782190</td>
-                  <td>Bikash Maharjan (Manager)</td>
-                  <td>Power Trade Dept.</td>
-                  <td>Transmission Directorate</td>
-                  <td><span class="yes">TA: Yes</span> <span class="yes">DA: Yes</span></td>
-                  <td>India</td>
-                  <td>2082/07/22 - 2082/07/26</td>
-                </tr>
-              </tbody>
+              <tbody id="recentVisitsBody"></tbody>
             </table>
           </div>
         </section>
       </div>
     </main>
   </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/dashboard.js"></script>
 </body>
 </html>

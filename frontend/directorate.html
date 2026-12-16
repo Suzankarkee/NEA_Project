@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Directorate Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-page="directorate-dashboard">
+  <div class="wrapper">
+    <aside class="sidebar" id="appSidebar"></aside>
+
+    <main class="main">
+      <header class="header">
+        <h1 id="directorateHeading">Directorate Dashboard</h1>
+        <div class="header-actions">
+          <span class="pill" id="directoratePill">Directorate • FY 2082/83</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="card">
+          <div class="card-header">
+            <h3>Office Actions</h3>
+            <div class="quick-actions">
+              <a href="foreign-visits.html" class="btn btn-sm">+ Record Office Foreign Visit</a>
+              <a href="employees.html" class="btn btn-light btn-sm">View Office Employees</a>
+              <a href="insights.html" class="btn btn-light btn-sm">Office Reports &amp; Export</a>
+            </div>
+          </div>
+        </section>
+
+        <section class="stats-grid-extended">
+          <div class="stat-card">
+            <span>Office Foreign Visits</span>
+            <strong id="kpiDirVisits">0</strong>
+            <span class="stat-sub">Assigned Directorate only</span>
+          </div>
+          <div class="stat-card">
+            <span>Office Employees</span>
+            <strong id="kpiDirEmployees">0</strong>
+            <span class="stat-sub">Employees in your office</span>
+          </div>
+          <div class="stat-card">
+            <span>Upcoming Visits</span>
+            <strong id="kpiDirUpcoming">0</strong>
+            <span class="stat-sub">Scheduled departures</span>
+          </div>
+          <div class="stat-card">
+            <span>Ongoing Visits</span>
+            <strong id="kpiDirOngoing">0</strong>
+            <span class="stat-sub">Currently abroad</span>
+          </div>
+          <div class="stat-card">
+            <span>Completed Visits</span>
+            <strong id="kpiDirCompleted">0</strong>
+            <span class="stat-sub">Concluded visits</span>
+          </div>
+          <div class="stat-card">
+            <span>TA / DA Provided</span>
+            <strong id="kpiDirTaDa">0 / 0</strong>
+            <span class="stat-sub">TA count / DA count</span>
+          </div>
+        </section>
+
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Monthly Visit Trends (Your Directorate)</h3>
+            <div class="chart-container" id="chartDirMonthly"></div>
+          </div>
+          <div class="card">
+            <h3>Country-wise Distribution</h3>
+            <div id="chartDirCountries"></div>
+          </div>
+        </section>
+
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>TA / DA Statistics</h3>
+            <div id="chartDirTaDa"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Upcoming &amp; Ongoing Office Visits</h3>
+              <a href="foreign-visits.html" class="btn btn-light btn-sm">Manage Visits</a>
+            </div>
+            <div id="upcomingVisitsList"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h3>Recent Foreign Visits (Assigned Directorate)</h3>
+            <a href="foreign-visits.html" class="btn btn-sm">View All Office Records</a>
+          </div>
+
+          <div class="filters">
+            <input type="text" id="dashSearch" placeholder="Search by EID, employee, or country..." />
+            <select id="dashStatusFilter" aria-label="Filter by visit status">
+              <option value="ALL">All Statuses</option>
+              <option value="Upcoming">Upcoming</option>
+              <option value="Ongoing">Ongoing</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th>EID</th>
+                  <th>PAN No</th>
+                  <th>Name &amp; Designation</th>
+                  <th>Working Office</th>
+                  <th>Sending Office</th>
+                  <th>TA / DA</th>
+                  <th>Country</th>
+                  <th>Visiting Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="recentVisitsBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

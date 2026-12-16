@@ -6,130 +6,214 @@
   <title>NEA Foreign Visit Portal - Foreign Visit Record</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
-<body>
+<body data-page="foreign-visits">
   <div class="wrapper">
-    <aside class="sidebar">
-      <div>
-        <div class="logo">
-          <img src="assets/nea-emblem.png" alt="Nepal Electricity Authority logo" />
-          <div>
-            <h2>NEA Admin</h2>
-            <span>Foreign Visit Portal</span>
-          </div>
-        </div>
-
-        <nav class="menu">
-          <a href="dashboard.html">Dashboard</a>
-          <a href="foreign-visits.html" class="active">Foreign Visit Record</a>
-        </nav>
-      </div>
-
-      <a href="index.html" class="logout">Logout</a>
-    </aside>
+    <aside class="sidebar" id="appSidebar"></aside>
 
     <main class="main">
       <header class="header">
         <h1>Foreign Visit Record (विदेश भ्रमण)</h1>
-        <span class="pill">FY 2082/83</span>
+        <div class="header-actions">
+          <span class="pill" id="visitRolePill">FY 2082/83</span>
+        </div>
       </header>
 
       <div class="content">
         <!-- Entry Form -->
         <section class="card">
-          <h3>Add Foreign Visit Record</h3>
+          <div class="card-header">
+            <h3>Add Foreign Visit Record</h3>
+            <a href="employees.html" class="btn btn-light btn-sm">+ Register New Employee</a>
+          </div>
+          <div id="addVisitMsg" class="form-message" hidden></div>
 
-          <form action="foreign-visits.html" method="get">
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="eid">EID</label>
-                <input id="eid" type="text" placeholder="e.g. NEA-4089" required />
-              </div>
+          <form id="addVisitForm" novalidate>
+            <!-- Section 1: Travel Information -->
+            <div class="form-section">
+              <div class="form-section-title">Travel Information</div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="visitEmployee">Employee (EID — Name)</label>
+                  <select id="visitEmployee" required></select>
+                </div>
 
-              <div class="form-group">
-                <label for="pan">PAN No</label>
-                <input id="pan" type="text" placeholder="e.g. 601248932" required />
-              </div>
+                <div class="form-group">
+                  <label for="visitSendingOffice">Sending Office (Directorate)</label>
+                  <select id="visitSendingOffice" required></select>
+                </div>
 
-              <div class="form-group">
-                <label for="ename">Employee Name &amp; Designation</label>
-                <input id="ename" type="text" placeholder="e.g. Er. Ramesh Adhikari, Director" required />
-              </div>
+                <div class="form-group">
+                  <label for="visitCountry">Visiting Country</label>
+                  <input id="visitCountry" type="text" placeholder="e.g. Japan" required />
+                </div>
 
-              <div class="form-group">
-                <label for="working-office">Working Office</label>
-                <input id="working-office" type="text" placeholder="e.g. Grid Operation Dept." required />
-              </div>
+                <div class="form-group">
+                  <label for="visitDuration">Duration (Days)</label>
+                  <input id="visitDuration" type="number" min="0" step="1" placeholder="Auto-calculated from dates" />
+                  <span class="field-hint">Auto-calculated (Actual if entered, else Approved).</span>
+                </div>
 
-              <div class="form-group">
-                <label for="sending-office">Sending Office</label>
-                <select id="sending-office">
-                  <option>Transmission Directorate</option>
-                  <option>Generation Directorate</option>
-                  <option>Distribution &amp; Consumer Directorate</option>
-                  <option>Engineering Directorate</option>
-                  <option>Admin &amp; HR Directorate</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="country">Visiting Country</label>
-                <input id="country" type="text" placeholder="e.g. Japan" required />
-              </div>
-
-              <div class="form-group">
-                <label for="ta">TA Provided by NEA</label>
-                <select id="ta">
-                  <option>Yes</option>
-                  <option>No</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="da">DA Provided by NEA</label>
-                <select id="da">
-                  <option>Yes</option>
-                  <option>No</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="from-date">Visiting Date (From)</label>
-                <input id="from-date" type="text" placeholder="2082/04/10" required />
-              </div>
-
-              <div class="form-group">
-                <label for="to-date">Visiting Date (To)</label>
-                <input id="to-date" type="text" placeholder="2082/04/18" required />
-              </div>
-
-              <div class="form-group">
-                <label for="remarks">Remarks</label>
-                <input id="remarks" type="text" placeholder="Purpose of visit" />
+                <div class="form-group" style="grid-column: span 2;">
+                  <label for="visitRemarks">Remarks / Purpose</label>
+                  <input id="visitRemarks" type="text" placeholder="Purpose of official foreign visit" required />
+                </div>
               </div>
             </div>
 
-            <button type="submit" class="btn">Save Record</button>
+            <!-- Section 2: Actual & Approved Dates -->
+            <div class="form-section">
+              <div class="form-section-title">Actual &amp; Approved Dates</div>
+              <div class="date-pair-grid">
+                <div class="date-subgroup">
+                  <div class="date-subgroup-label">Approved Travel Dates</div>
+                  <div class="date-subgroup-fields">
+                    <div class="form-group">
+                      <label for="visitFrom">Approved Departure Date</label>
+                      <input id="visitFrom" type="date" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="visitTo">Approved Arrival Date</label>
+                      <input id="visitTo" type="date" required />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="date-subgroup">
+                  <div class="date-subgroup-label">Actual Travel Dates (Optional)</div>
+                  <div class="date-subgroup-fields">
+                    <div class="form-group">
+                      <label for="visitActualFrom">Actual Departure Date</label>
+                      <input id="visitActualFrom" type="date" />
+                    </div>
+                    <div class="form-group">
+                      <label for="visitActualTo">Actual Arrival Date</label>
+                      <input id="visitActualTo" type="date" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 3: Allowance Details -->
+            <div class="form-section">
+              <div class="form-section-title">Allowance Details</div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="visitTa">TA Provided by NEA</label>
+                  <select id="visitTa">
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="visitDa">DA Provided by NEA</label>
+                  <select id="visitDa">
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="visitDp">DP (Daily Per Diem)</label>
+                  <input id="visitDp" type="text" placeholder="e.g. Category A / Grade I" />
+                  <span class="field-hint">Applicable per diem category or reference rate.</span>
+                </div>
+
+                <div class="form-group">
+                  <label for="visitPerDayAllowance">Per Day Allowance</label>
+                  <input id="visitPerDayAllowance" type="number" min="0" step="0.01" placeholder="e.g. 150.00" />
+                </div>
+
+                <div class="form-group">
+                  <label for="visitCurrency">Allowance Currency</label>
+                  <select id="visitCurrency">
+                    <option value="USD">USD ($)</option>
+                    <option value="NPR">NPR (Rs.)</option>
+                    <option value="EUR">EUR (&euro;)</option>
+                    <option value="GBP">GBP (&pound;)</option>
+                    <option value="INR">INR (&#8377;)</option>
+                    <option value="JPY">JPY (&yen;)</option>
+                    <option value="SGD">SGD (S$)</option>
+                    <option value="CNY">CNY (&yen;)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 4: Travel Allowance Summary -->
+            <div class="allowance-summary" id="addVisitSummary" aria-live="polite">
+              <div class="allowance-summary-header">
+                <h4>Travel Allowance Summary</h4>
+                <span class="allowance-summary-note">Calculated from Per Day Allowance &times; Eligible Travel Days</span>
+              </div>
+              <div class="summary-grid">
+                <div class="summary-item">
+                  <span class="summary-label">Approved Duration</span>
+                  <strong class="summary-value" id="sumApprovedDuration">-</strong>
+                  <span class="summary-sub">Approved Arrival &minus; Departure</span>
+                </div>
+                <div class="summary-item">
+                  <span class="summary-label">Actual Duration</span>
+                  <strong class="summary-value" id="sumActualDuration">Not recorded</strong>
+                  <span class="summary-sub">Actual Arrival &minus; Departure</span>
+                </div>
+                <div class="summary-item">
+                  <span class="summary-label">Duration Difference</span>
+                  <strong class="summary-value" id="sumDurationDiff">-</strong>
+                  <span class="summary-sub">Actual vs. Approved</span>
+                </div>
+                <div class="summary-item">
+                  <span class="summary-label">Daily Per Diem (DP)</span>
+                  <strong class="summary-value" id="sumDpRate">-</strong>
+                  <span class="summary-sub">Category / Reference</span>
+                </div>
+                <div class="summary-item">
+                  <span class="summary-label">Per Day Allowance</span>
+                  <strong class="summary-value" id="sumPerDayAllowance">-</strong>
+                  <span class="summary-sub">Daily allowance rate</span>
+                </div>
+                <div class="summary-item">
+                  <span class="summary-label">Estimated Total Allowance</span>
+                  <strong class="summary-value" id="sumTotalAllowance">-</strong>
+                  <span class="summary-sub" id="sumEligibleDaysNote">Awaiting dates &amp; rate</span>
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn">Save Foreign Visit</button>
           </form>
         </section>
 
-        <!-- Records Table & Filter -->
+        <!-- Records Table & Filters -->
         <section class="card">
-          <h3>Foreign Visit Records</h3>
+          <div class="card-header">
+            <h3>Foreign Visit Records</h3>
+            <span class="pill" id="visitCountBadge">0 record(s)</span>
+          </div>
 
           <div class="filters">
-            <input type="text" placeholder="Search by EID or Employee Name..." />
-            <select aria-label="Office-wise filter">
-              <option>All Offices</option>
-              <option>Transmission Directorate</option>
-              <option>Generation Directorate</option>
-              <option>Distribution &amp; Consumer Directorate</option>
-              <option>Engineering Directorate</option>
-              <option>Admin &amp; HR Directorate</option>
+            <input type="text" id="visitSearch" placeholder="Search by EID, employee, country, or remarks..." />
+            <select id="visitCountryFilter" aria-label="Filter by country">
+              <option value="ALL">All Countries</option>
             </select>
-            <select aria-label="Fiscal Year">
-              <option>FY 2082/83</option>
-              <option>FY 2081/82</option>
+            <select id="visitOfficeFilter" aria-label="Filter by sending office">
+              <option value="ALL">All Sending Offices</option>
             </select>
+            <select id="visitStatusFilter" aria-label="Filter by visit status">
+              <option value="ALL">All Statuses</option>
+              <option value="Upcoming">Upcoming</option>
+              <option value="Ongoing">Ongoing</option>
+              <option value="Completed">Completed</option>
+            </select>
+            <select id="visitTaDaFilter" aria-label="Filter by TA/DA status">
+              <option value="ALL">All TA / DA</option>
+              <option value="BOTH">Both TA &amp; DA Provided</option>
+              <option value="TA_YES">TA Provided</option>
+              <option value="DA_YES">DA Provided</option>
+              <option value="NONE">Neither TA nor DA</option>
+            </select>
+            <input type="date" id="visitDateFromFilter" title="Visits starting on or after" aria-label="Visit start date filter" />
           </div>
 
           <div class="table-box">
@@ -137,72 +221,192 @@
               <thead>
                 <tr>
                   <th>EID</th>
-                  <th>PAN No</th>
                   <th>Name &amp; Designation</th>
                   <th>Working Office</th>
                   <th>Sending Office</th>
-                  <th>TA by NEA</th>
-                  <th>DA by NEA</th>
+                  <th>TA</th>
+                  <th>DA</th>
                   <th>Country</th>
-                  <th>From - To</th>
-                  <th>Remarks</th>
+                  <th>Approved Dates</th>
+                  <th>Duration</th>
+                  <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <td><strong>NEA-4089</strong></td>
-                  <td>601248932</td>
-                  <td>Er. Ramesh Adhikari (Director)</td>
-                  <td>Grid Operation Dept.</td>
-                  <td>Transmission Directorate</td>
-                  <td><span class="yes">Yes</span></td>
-                  <td><span class="yes">Yes</span></td>
-                  <td>Japan</td>
-                  <td>2082/04/10 - 2082/04/18</td>
-                  <td>400kV Substation Study</td>
-                </tr>
-                <tr>
-                  <td><strong>NEA-5120</strong></td>
-                  <td>602891445</td>
-                  <td>Sita Devi Shrestha (Sr. Engineer)</td>
-                  <td>Hydropower Dev. Dept.</td>
-                  <td>Generation Directorate</td>
-                  <td><span class="no">No</span></td>
-                  <td><span class="yes">Yes</span></td>
-                  <td>Germany</td>
-                  <td>2082/05/15 - 2082/05/25</td>
-                  <td>Hydro Turbine Workshop</td>
-                </tr>
-                <tr>
-                  <td><strong>NEA-3211</strong></td>
-                  <td>600491823</td>
-                  <td>Dr. Narayan P. Karki (DMD)</td>
-                  <td>Substation Design Div.</td>
-                  <td>Engineering Directorate</td>
-                  <td><span class="yes">Yes</span></td>
-                  <td><span class="yes">Yes</span></td>
-                  <td>South Korea</td>
-                  <td>2082/06/05 - 2082/06/12</td>
-                  <td>Grid Modernization Meeting</td>
-                </tr>
-                <tr>
-                  <td><strong>NEA-4588</strong></td>
-                  <td>601994320</td>
-                  <td>Anita Thapa (Accounts Officer)</td>
-                  <td>Central Admin Dept.</td>
-                  <td>Admin &amp; HR Directorate</td>
-                  <td><span class="no">No</span></td>
-                  <td><span class="no">No</span></td>
-                  <td>USA</td>
-                  <td>2082/08/10 - 2082/08/20</td>
-                  <td>Utility Finance Seminar</td>
-                </tr>
-              </tbody>
+              <tbody id="visitsTableBody"></tbody>
             </table>
           </div>
         </section>
       </div>
     </main>
   </div>
+
+  <!-- View Visit Modal -->
+  <div class="modal-backdrop" id="viewVisitModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Foreign Visit Details</h3>
+        <button type="button" class="modal-close" data-close-modal="viewVisitModal">&times;</button>
+      </div>
+      <div id="viewVisitBody"></div>
+    </div>
+  </div>
+
+  <!-- Edit Visit Modal -->
+  <div class="modal-backdrop" id="editVisitModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Edit Foreign Visit</h3>
+        <button type="button" class="modal-close" data-close-modal="editVisitModal">&times;</button>
+      </div>
+      <div id="editVisitMsg" class="form-message" hidden></div>
+      <form id="editVisitForm" novalidate>
+        <input type="hidden" id="editVisitId" />
+
+        <div class="form-section">
+          <div class="form-section-title">Travel Information</div>
+          <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="form-group">
+              <label for="editVisitEmployee">Employee</label>
+              <select id="editVisitEmployee" required></select>
+            </div>
+            <div class="form-group">
+              <label for="editVisitSendingOffice">Sending Office</label>
+              <select id="editVisitSendingOffice" required></select>
+            </div>
+            <div class="form-group">
+              <label for="editVisitCountry">Country</label>
+              <input id="editVisitCountry" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="editVisitDuration">Duration (Days)</label>
+              <input id="editVisitDuration" type="number" min="0" step="1" placeholder="Auto-calculated" />
+            </div>
+            <div class="form-group" style="grid-column: span 2;">
+              <label for="editVisitRemarks">Remarks / Purpose</label>
+              <input id="editVisitRemarks" type="text" required />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">Actual &amp; Approved Dates</div>
+          <div class="date-pair-grid">
+            <div class="date-subgroup">
+              <div class="date-subgroup-label">Approved Travel Dates</div>
+              <div class="date-subgroup-fields">
+                <div class="form-group">
+                  <label for="editVisitFrom">Approved Departure</label>
+                  <input id="editVisitFrom" type="date" required />
+                </div>
+                <div class="form-group">
+                  <label for="editVisitTo">Approved Arrival</label>
+                  <input id="editVisitTo" type="date" required />
+                </div>
+              </div>
+            </div>
+            <div class="date-subgroup">
+              <div class="date-subgroup-label">Actual Travel Dates (Optional)</div>
+              <div class="date-subgroup-fields">
+                <div class="form-group">
+                  <label for="editVisitActualFrom">Actual Departure</label>
+                  <input id="editVisitActualFrom" type="date" />
+                </div>
+                <div class="form-group">
+                  <label for="editVisitActualTo">Actual Arrival</label>
+                  <input id="editVisitActualTo" type="date" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-title">Allowance Details</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="editVisitTa">TA Provided</label>
+              <select id="editVisitTa">
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="editVisitDa">DA Provided</label>
+              <select id="editVisitDa">
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="editVisitDp">DP (Daily Per Diem)</label>
+              <input id="editVisitDp" type="text" placeholder="e.g. Category A" />
+            </div>
+            <div class="form-group">
+              <label for="editVisitPerDayAllowance">Per Day Allowance</label>
+              <input id="editVisitPerDayAllowance" type="number" min="0" step="0.01" placeholder="e.g. 150.00" />
+            </div>
+            <div class="form-group">
+              <label for="editVisitCurrency">Currency</label>
+              <select id="editVisitCurrency">
+                <option value="USD">USD ($)</option>
+                <option value="NPR">NPR (Rs.)</option>
+                <option value="EUR">EUR (&euro;)</option>
+                <option value="GBP">GBP (&pound;)</option>
+                <option value="INR">INR (&#8377;)</option>
+                <option value="JPY">JPY (&yen;)</option>
+                <option value="SGD">SGD (S$)</option>
+                <option value="CNY">CNY (&yen;)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="allowance-summary" id="editVisitSummary" aria-live="polite">
+          <div class="allowance-summary-header">
+            <h4>Travel Allowance Summary</h4>
+            <span class="allowance-summary-note">Per Day Allowance &times; Eligible Travel Days</span>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-item">
+              <span class="summary-label">Approved Duration</span>
+              <strong class="summary-value" id="editSumApprovedDuration">-</strong>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Actual Duration</span>
+              <strong class="summary-value" id="editSumActualDuration">Not recorded</strong>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Duration Difference</span>
+              <strong class="summary-value" id="editSumDurationDiff">-</strong>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Daily Per Diem (DP)</span>
+              <strong class="summary-value" id="editSumDpRate">-</strong>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Per Day Allowance</span>
+              <strong class="summary-value" id="editSumPerDayAllowance">-</strong>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Estimated Total Allowance</span>
+              <strong class="summary-value" id="editSumTotalAllowance">-</strong>
+              <span class="summary-sub" id="editSumEligibleDaysNote">Awaiting dates &amp; rate</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="editVisitModal">Cancel</button>
+          <button type="submit" class="btn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/foreign-visits.js"></script>
 </body>
 </html>
