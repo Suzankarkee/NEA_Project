@@ -222,7 +222,9 @@
     return {
       approvedDuration: approvedDuration,
       actualDuration: actualDuration,
-      durationDays: explicitDuration !== null ? explicitDuration : eligibleDays,
+      // Always derive duration from dates when available. A stored/manual
+      // duration is only used when no complete date pair exists.
+      durationDays: eligibleDays,
       eligibleDays: eligibleDays,
       eligibleSource: eligibleSource,
       dpRate: v.dp_rate || "",

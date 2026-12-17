@@ -67,6 +67,62 @@ a {
   color: #334155;
 }
 
+.required-star {
+  color: #dc2626;
+  margin-left: 2px;
+  font-weight: 700;
+}
+
+.required-note {
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 12px;
+}
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap input {
+  padding-right: 40px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  padding: 4px;
+  margin: 0;
+  cursor: pointer;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.password-toggle-btn:hover {
+  color: #0f3d73;
+  background: #f1f5f9;
+}
+
+.password-toggle-btn:focus-visible {
+  outline: 2px solid #0f3d73;
+  outline-offset: 1px;
+}
+
+.password-toggle-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
 .form-group input,
 .form-group select {
   width: 100%;
@@ -1045,6 +1101,34 @@ td {
 
 .toast.error {
     background: #b91c1c;
+}
+
+/* Frontend PDF export (html2canvas + jsPDF) */
+.pdf-exporting .sidebar,
+.pdf-exporting .no-print {
+    display: none !important;
+}
+
+.pdf-exporting .content {
+    padding: 0 !important;
+}
+
+.pdf-report-heading {
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #0f3d73;
+}
+
+.pdf-report-heading h2 {
+    margin: 0 0 4px;
+    color: #0f3d73;
+    font-size: 20px;
+}
+
+.pdf-report-heading p {
+    margin: 0;
+    color: #64748b;
+    font-size: 12px;
 }
 
 /* Print-friendly Reports */

@@ -5,6 +5,7 @@ from .models import ActivityLog
 
 class ActivityLogSerializer(serializers.ModelSerializer):
     username = serializers.SerializerMethodField()
+    role = serializers.SerializerMethodField()
 
     class Meta:
         model = ActivityLog
@@ -12,6 +13,7 @@ class ActivityLogSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "username",
+            "role",
             "action",
             "model_name",
             "object_id",
@@ -22,3 +24,15 @@ class ActivityLogSerializer(serializers.ModelSerializer):
 
     def get_username(self, obj):
         return obj.user.username if obj.user else None
+
+    def get_role(self, obj):
+        if not obj.user:
+            return "SYSTEM"
+
+        if obj.user.is_superuser:
+            return "ADMIN"
+
+        try:
+            return obj.user.profile.role
+        except Exception:
+            return "USER"

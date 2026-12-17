@@ -3,7 +3,51 @@
 (function (window) {
   "use strict";
 
+  var EYE_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>' +
+    '<circle cx="12" cy="12" r="3"></circle>' +
+    "</svg>";
+
+  var EYE_OFF_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>' +
+    '<path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>' +
+    '<line x1="1" y1="1" x2="23" y2="23"></line>' +
+    "</svg>";
+
+  function initPasswordToggles(root) {
+    var scope = root || document;
+    var inputs = scope.querySelectorAll('input[type="password"]');
+    for (var i = 0; i < inputs.length; i++) {
+      var input = inputs[i];
+      if (input.dataset.pwdToggleReady === "1") continue;
+      if (input.parentNode && input.parentNode.classList.contains("password-input-wrap")) {
+        input.dataset.pwdToggleReady = "1";
+        continue;
+      }
+
+      var wrap = document.createElement("div");
+      wrap.className = "password-input-wrap";
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "password-toggle-btn";
+      btn.setAttribute("aria-label", "Show password");
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("title", "Show password");
+      btn.innerHTML = EYE_ICON;
+      wrap.appendChild(btn);
+
+      input.dataset.pwdToggleReady = "1";
+    }
+  }
+
   window.addEventListener("DOMContentLoaded", function () {
+    initPasswordToggles(document);
+
     var splash = document.getElementById("splashScreen");
     var login = document.getElementById("loginContainer");
 
@@ -20,8 +64,23 @@
       login.style.display = "block";
     }
 
-    // Close modal when clicking backdrop or [data-close-modal]
+    // Password visibility toggle & modal backdrop close
     document.addEventListener("click", function (event) {
+      var toggleBtn = event.target.closest(".password-toggle-btn");
+      if (toggleBtn) {
+        var wrap = toggleBtn.closest(".password-input-wrap");
+        var input = wrap ? wrap.querySelector("input") : null;
+        if (input) {
+          var showing = input.type === "text";
+          input.type = showing ? "password" : "text";
+          toggleBtn.setAttribute("aria-pressed", showing ? "false" : "true");
+          toggleBtn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+          toggleBtn.setAttribute("title", showing ? "Show password" : "Hide password");
+          toggleBtn.innerHTML = showing ? EYE_ICON : EYE_OFF_ICON;
+        }
+        return;
+      }
+
       var closeTrigger = event.target.closest("[data-close-modal]");
       if (closeTrigger) {
         var modalId = closeTrigger.getAttribute("data-close-modal");
@@ -100,6 +159,7 @@
     showToast: showToast,
     openModal: openModal,
     closeModal: closeModal,
-    confirmDialog: confirmDialog
+    confirmDialog: confirmDialog,
+    initPasswordToggles: initPasswordToggles
   };
 })(window);
