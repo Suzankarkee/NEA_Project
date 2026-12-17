@@ -242,3 +242,7 @@ media/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local test/session artifacts
+cookies.txt
+*_cookies.txt
