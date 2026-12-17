@@ -25,4 +25,5 @@ urlpatterns = [
     path('api/accounts/', include('apps.accounts.account_urls')),
     path('api/employees/', include('apps.employees.urls')),
     path('api/foreign-visits/', include('apps.foreign_visits.urls')),
+    path('api/dashboard/', include('apps.dashboard.urls')),
 ]
