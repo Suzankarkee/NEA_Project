@@ -3,12 +3,20 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.http import JsonResponse
+from django.views.decorators.csrf import ensure_csrf_cookie
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
 from apps.employees.permissions import get_user_profile
 from apps.dashboard.utils import log_activity
+
+
+@ensure_csrf_cookie
+def csrf_cookie(request):
+    """Ensure the browser receives a CSRF cookie for session-auth requests."""
+    return JsonResponse({"detail": "CSRF cookie set."})
 
 
 class LoginAPIView(APIView):
