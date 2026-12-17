@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from rest_framework.test import APITestCase
@@ -96,6 +97,11 @@ class ForeignVisitModelTests(TestCase):
 
 class ForeignVisitAPITests(APITestCase):
     def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            username="visit_api_admin",
+            password="AdminPass!987",
+        )
+        self.client.force_authenticate(user=self.admin)
         self.directorate = Directorate.objects.create(
             name="API Directorate",
             code="API",

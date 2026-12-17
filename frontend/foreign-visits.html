@@ -28,22 +28,23 @@
           <div id="addVisitMsg" class="form-message" hidden></div>
 
           <form id="addVisitForm" novalidate>
+            <p class="required-note"><span class="required-star" aria-hidden="true">*</span> Indicates required fields</p>
             <!-- Section 1: Travel Information -->
             <div class="form-section">
               <div class="form-section-title">Travel Information</div>
               <div class="form-grid">
                 <div class="form-group">
-                  <label for="visitEmployee">Employee (EID — Name)</label>
+                  <label for="visitEmployee">Employee (EID — Name) <span class="required-star" aria-hidden="true">*</span></label>
                   <select id="visitEmployee" required></select>
                 </div>
 
                 <div class="form-group">
-                  <label for="visitSendingOffice">Sending Office (Directorate)</label>
+                  <label for="visitSendingOffice">Sending Office (Directorate) <span class="required-star" aria-hidden="true">*</span></label>
                   <select id="visitSendingOffice" required></select>
                 </div>
 
                 <div class="form-group">
-                  <label for="visitCountry">Visiting Country</label>
+                  <label for="visitCountry">Visiting Country <span class="required-star" aria-hidden="true">*</span></label>
                   <input id="visitCountry" type="text" placeholder="e.g. Japan" required />
                 </div>
 
@@ -54,7 +55,7 @@
                 </div>
 
                 <div class="form-group" style="grid-column: span 2;">
-                  <label for="visitRemarks">Remarks / Purpose</label>
+                  <label for="visitRemarks">Remarks / Purpose <span class="required-star" aria-hidden="true">*</span></label>
                   <input id="visitRemarks" type="text" placeholder="Purpose of official foreign visit" required />
                 </div>
               </div>
@@ -68,11 +69,11 @@
                   <div class="date-subgroup-label">Approved Travel Dates</div>
                   <div class="date-subgroup-fields">
                     <div class="form-group">
-                      <label for="visitFrom">Approved Departure Date</label>
+                      <label for="visitFrom">Approved Departure Date <span class="required-star" aria-hidden="true">*</span></label>
                       <input id="visitFrom" type="date" required />
                     </div>
                     <div class="form-group">
-                      <label for="visitTo">Approved Arrival Date</label>
+                      <label for="visitTo">Approved Arrival Date <span class="required-star" aria-hidden="true">*</span></label>
                       <input id="visitTo" type="date" required />
                     </div>
                   </div>
@@ -262,20 +263,21 @@
       <div id="editVisitMsg" class="form-message" hidden></div>
       <form id="editVisitForm" novalidate>
         <input type="hidden" id="editVisitId" />
+        <p class="required-note"><span class="required-star" aria-hidden="true">*</span> Indicates required fields</p>
 
         <div class="form-section">
           <div class="form-section-title">Travel Information</div>
           <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
             <div class="form-group">
-              <label for="editVisitEmployee">Employee</label>
+              <label for="editVisitEmployee">Employee <span class="required-star" aria-hidden="true">*</span></label>
               <select id="editVisitEmployee" required></select>
             </div>
             <div class="form-group">
-              <label for="editVisitSendingOffice">Sending Office</label>
+              <label for="editVisitSendingOffice">Sending Office <span class="required-star" aria-hidden="true">*</span></label>
               <select id="editVisitSendingOffice" required></select>
             </div>
             <div class="form-group">
-              <label for="editVisitCountry">Country</label>
+              <label for="editVisitCountry">Country <span class="required-star" aria-hidden="true">*</span></label>
               <input id="editVisitCountry" type="text" required />
             </div>
             <div class="form-group">
@@ -283,7 +285,7 @@
               <input id="editVisitDuration" type="number" min="0" step="1" placeholder="Auto-calculated" />
             </div>
             <div class="form-group" style="grid-column: span 2;">
-              <label for="editVisitRemarks">Remarks / Purpose</label>
+              <label for="editVisitRemarks">Remarks / Purpose <span class="required-star" aria-hidden="true">*</span></label>
               <input id="editVisitRemarks" type="text" required />
             </div>
           </div>
@@ -296,11 +298,11 @@
               <div class="date-subgroup-label">Approved Travel Dates</div>
               <div class="date-subgroup-fields">
                 <div class="form-group">
-                  <label for="editVisitFrom">Approved Departure</label>
+                  <label for="editVisitFrom">Approved Departure <span class="required-star" aria-hidden="true">*</span></label>
                   <input id="editVisitFrom" type="date" required />
                 </div>
                 <div class="form-group">
-                  <label for="editVisitTo">Approved Arrival</label>
+                  <label for="editVisitTo">Approved Arrival <span class="required-star" aria-hidden="true">*</span></label>
                   <input id="editVisitTo" type="date" required />
                 </div>
               </div>
@@ -406,7 +408,8 @@
 
   <script src="js/store.js"></script>
   <script src="js/main.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/foreign-visits.js"></script>
+  <script src="js/api.js?v=3"></script>
+  <script src="js/auth.js?v=2"></script>
+  <script src="js/foreign-visits.js?v=4"></script>
 </body>
 </html>

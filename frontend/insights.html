@@ -24,7 +24,8 @@
           <div class="card-header">
             <h3>Report Filters &amp; Export</h3>
             <div class="quick-actions">
-              <button type="button" class="btn btn-sm" id="btnExportExcel">Export Excel (.xls)</button>
+              <button type="button" class="btn btn-sm" id="btnExportPdf">Export PDF</button>
+              <button type="button" class="btn btn-light btn-sm" id="btnExportExcel">Export Excel (.xls)</button>
               <button type="button" class="btn btn-light btn-sm" id="btnExportCsv">Export CSV</button>
               <button type="button" class="btn btn-light btn-sm" id="btnPrintReport">Print / Save PDF</button>
             </div>
@@ -131,8 +132,11 @@
 
   <script src="js/store.js"></script>
   <script src="js/main.js"></script>
-  <script src="js/auth.js"></script>
+  <script src="js/api.js?v=3"></script>
+  <script src="js/auth.js?v=2"></script>
+  <script src="vendor/html2canvas.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
   <script src="js/charts.js"></script>
-  <script src="js/insights.js"></script>
+  <script src="js/insights.js?v=4"></script>
 </body>
 </html>

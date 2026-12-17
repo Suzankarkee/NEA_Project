@@ -25,34 +25,35 @@
           <div id="addEmpMsg" class="form-message" hidden></div>
 
           <form id="addEmployeeForm" novalidate>
+            <p class="required-note"><span class="required-star" aria-hidden="true">*</span> Indicates required fields</p>
             <div class="form-grid">
               <div class="form-group">
-                <label for="empEid">Employee ID (EID)</label>
+                <label for="empEid">Employee ID (EID) <span class="required-star" aria-hidden="true">*</span></label>
                 <input id="empEid" type="text" placeholder="e.g. NEA-7012" required />
               </div>
 
               <div class="form-group">
-                <label for="empPan">PAN Number</label>
+                <label for="empPan">PAN Number <span class="required-star" aria-hidden="true">*</span></label>
                 <input id="empPan" type="text" placeholder="e.g. 601248932" maxlength="10" required />
               </div>
 
               <div class="form-group">
-                <label for="empFullName">Full Name</label>
+                <label for="empFullName">Full Name <span class="required-star" aria-hidden="true">*</span></label>
                 <input id="empFullName" type="text" placeholder="e.g. Er. Hari Prasad Regmi" required />
               </div>
 
               <div class="form-group">
-                <label for="empDesignation">Designation</label>
+                <label for="empDesignation">Designation <span class="required-star" aria-hidden="true">*</span></label>
                 <input id="empDesignation" type="text" placeholder="e.g. Sr. Engineer" required />
               </div>
 
               <div class="form-group">
-                <label for="empWorkingOffice">Working Office</label>
+                <label for="empWorkingOffice">Working Office <span class="required-star" aria-hidden="true">*</span></label>
                 <input id="empWorkingOffice" type="text" placeholder="e.g. Grid Operation Dept." required />
               </div>
 
               <div class="form-group">
-                <label for="empDirectorate">Assigned Directorate</label>
+                <label for="empDirectorate">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
                 <select id="empDirectorate" required></select>
               </div>
             </div>
@@ -120,29 +121,30 @@
       <div id="editEmpMsg" class="form-message" hidden></div>
       <form id="editEmployeeForm">
         <input type="hidden" id="editEmpId" />
+        <p class="required-note"><span class="required-star" aria-hidden="true">*</span> Indicates required fields</p>
         <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
           <div class="form-group">
-            <label for="editEmpEid">Employee ID (EID)</label>
+            <label for="editEmpEid">Employee ID (EID) <span class="required-star" aria-hidden="true">*</span></label>
             <input id="editEmpEid" type="text" required />
           </div>
           <div class="form-group">
-            <label for="editEmpPan">PAN Number</label>
+            <label for="editEmpPan">PAN Number <span class="required-star" aria-hidden="true">*</span></label>
             <input id="editEmpPan" type="text" maxlength="10" required />
           </div>
           <div class="form-group">
-            <label for="editEmpFullName">Full Name</label>
+            <label for="editEmpFullName">Full Name <span class="required-star" aria-hidden="true">*</span></label>
             <input id="editEmpFullName" type="text" required />
           </div>
           <div class="form-group">
-            <label for="editEmpDesignation">Designation</label>
+            <label for="editEmpDesignation">Designation <span class="required-star" aria-hidden="true">*</span></label>
             <input id="editEmpDesignation" type="text" required />
           </div>
           <div class="form-group">
-            <label for="editEmpWorkingOffice">Working Office</label>
+            <label for="editEmpWorkingOffice">Working Office <span class="required-star" aria-hidden="true">*</span></label>
             <input id="editEmpWorkingOffice" type="text" required />
           </div>
           <div class="form-group">
-            <label for="editEmpDirectorate">Assigned Directorate</label>
+            <label for="editEmpDirectorate">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
             <select id="editEmpDirectorate" required></select>
           </div>
         </div>
@@ -156,7 +158,8 @@
 
   <script src="js/store.js"></script>
   <script src="js/main.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/employees.js"></script>
+  <script src="js/api.js?v=3"></script>
+  <script src="js/auth.js?v=2"></script>
+  <script src="js/employees.js?v=3"></script>
 </body>
 </html>

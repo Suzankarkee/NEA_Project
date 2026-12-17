@@ -6,6 +6,17 @@
 
   var Store = window.NEAStore;
   var Charts = window.NEACharts;
+  var Api = window.NEAApi;
+
+  function showLoadError(error) {
+    console.error("Unable to load report data:", error);
+    if (window.NEAUI && window.NEAUI.showToast) {
+      window.NEAUI.showToast(
+        error.message || "Unable to load report data. Please try again.",
+        "error"
+      );
+    }
+  }
 
   function groupCount(items, keyFn) {
     var map = {};
@@ -45,8 +56,8 @@
       .map(function (yr) { return { label: yr, value: map[yr] }; });
   }
 
-  window.addEventListener("DOMContentLoaded", function () {
-    var user = window.NEAAuth.requireAuth(["ADMIN", "DIRECTORATE"]);
+  window.addEventListener("DOMContentLoaded", async function () {
+    var user = await window.NEAAuth.requireAuth(["ADMIN", "DIRECTORATE"]);
     if (!user) return;
 
     var pill = document.getElementById("insightsRolePill");
@@ -60,6 +71,46 @@
     var countrySelect = document.getElementById("repCountryFilter");
     var dirCompareCard = document.getElementById("repDirCompareCard");
     var reportBody = document.getElementById("repTableBody");
+
+    var employees = [];
+    var foreignVisits = [];
+    var directorates = [];
+
+    function currentDb() {
+      return {
+        employees: employees,
+        foreignVisits: foreignVisits,
+        directorates: directorates
+      };
+    }
+
+    async function loadData() {
+      var requests = [
+        Api.get("/employees/"),
+        Api.get("/foreign-visits/")
+      ];
+
+      if (user.role === "ADMIN") {
+        requests.push(Api.get("/dashboard/directorates/"));
+      }
+
+      var results = await Promise.all(requests);
+      employees = results[0].map(Api.mapEmployee);
+      foreignVisits = results[1].map(Api.mapVisit);
+
+      if (user.role === "ADMIN") {
+        directorates = results[2].map(Api.mapDirectorate);
+      } else {
+        directorates = [
+          {
+            id: user.directorateId,
+            name: user.directorateName,
+            code: "",
+            isActive: true
+          }
+        ];
+      }
+    }
 
     if (user.role === "DIRECTORATE") {
       if (dirSelect) dirSelect.style.display = "none";
@@ -100,8 +151,8 @@
     var lastDb = null;
 
     function applyFiltersAndRender() {
-      var db = Store.loadData();
-      var scoped = Store.getScopedVisits(user, db);
+      var db = currentDb();
+      var scoped = foreignVisits.slice();
       lastDb = db;
 
       var fromVal = fromInput ? fromInput.value : "";
@@ -117,7 +168,7 @@
           if (cVal !== "ALL" && v.country !== cVal) return false;
           return true;
         })
-        .sort(function (a, b) { return b.visit_from.localeCompare(a.visit_from); });
+        .sort(function (a, b) { return String(b.visit_from).localeCompare(String(a.visit_from)); });
 
       lastFiltered = filtered;
 
@@ -246,10 +297,112 @@
       return { headers: headers, rows: rows };
     }
 
+    var pdfBtn = document.getElementById("btnExportPdf");
     var csvBtn = document.getElementById("btnExportCsv");
     var excelBtn = document.getElementById("btnExportExcel");
     var printBtn = document.getElementById("btnPrintReport");
     var clearBtn = document.getElementById("btnClearRepFilters");
+
+    if (pdfBtn) {
+      pdfBtn.addEventListener("click", async function () {
+        if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
+          window.NEAUI.showToast("PDF libraries failed to load.", "error");
+          return;
+        }
+
+        var reportContent = document.querySelector(".main .content");
+        if (!reportContent) return;
+
+        var originalLabel = pdfBtn.textContent;
+        pdfBtn.disabled = true;
+        pdfBtn.textContent = "Generating PDF...";
+
+        var heading = document.createElement("div");
+        heading.className = "pdf-report-heading";
+        heading.innerHTML =
+          "<h2>NEA Foreign Visit Report</h2>" +
+          "<p>Generated: " + Store.escapeHtml(new Date().toLocaleString()) +
+          " &middot; Records: " + lastFiltered.length + "</p>";
+        reportContent.insertBefore(heading, reportContent.firstChild);
+        document.body.classList.add("pdf-exporting");
+
+        try {
+          await new Promise(function (resolve) {
+            window.requestAnimationFrame(function () {
+              window.requestAnimationFrame(resolve);
+            });
+          });
+
+          var scale = reportContent.scrollHeight > 5000 ? 1.5 : 2;
+          var canvas = await window.html2canvas(reportContent, {
+            scale: scale,
+            backgroundColor: "#ffffff",
+            useCORS: true,
+            logging: false,
+            windowWidth: document.documentElement.scrollWidth
+          });
+
+          var jsPDF = window.jspdf.jsPDF;
+          var pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+          var pageWidth = pdf.internal.pageSize.getWidth();
+          var pageHeight = pdf.internal.pageSize.getHeight();
+          var margin = 8;
+          var bottomMargin = 14;
+          var usableWidth = pageWidth - margin * 2;
+          var usableHeight = pageHeight - margin - bottomMargin;
+          var pxPerMm = canvas.width / usableWidth;
+          var pageHeightPx = Math.floor(usableHeight * pxPerMm);
+          var totalPages = Math.ceil(canvas.height / pageHeightPx);
+
+          for (var page = 0; page < totalPages; page++) {
+            if (page > 0) pdf.addPage();
+            var sourceY = page * pageHeightPx;
+            var sliceHeight = Math.min(pageHeightPx, canvas.height - sourceY);
+            var pageCanvas = document.createElement("canvas");
+            pageCanvas.width = canvas.width;
+            pageCanvas.height = sliceHeight;
+            var ctx = pageCanvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+            ctx.drawImage(
+              canvas,
+              0, sourceY, canvas.width, sliceHeight,
+              0, 0, canvas.width, sliceHeight
+            );
+            pdf.addImage(
+              pageCanvas.toDataURL("image/jpeg", 0.95),
+              "JPEG",
+              margin,
+              margin,
+              usableWidth,
+              sliceHeight / pxPerMm
+            );
+            pdf.setFontSize(8);
+            pdf.setTextColor(120, 120, 120);
+            pdf.text(
+              "Page " + (page + 1) + " of " + totalPages,
+              pageWidth / 2,
+              pageHeight - 6,
+              { align: "center" }
+            );
+          }
+
+          pdf.save("nea-foreign-visit-report-" + Store.todayIso() + ".pdf");
+          window.NEAUI.showToast("PDF report downloaded.", "success");
+        } catch (error) {
+          console.error("Unable to generate PDF:", error);
+          window.NEAUI.showToast(
+            error.message || "Unable to generate PDF report.",
+            "error"
+          );
+        } finally {
+          document.body.classList.remove("pdf-exporting");
+          if (heading.parentNode) heading.parentNode.removeChild(heading);
+          pdfBtn.disabled = false;
+          pdfBtn.textContent = originalLabel;
+        }
+      });
+    }
 
     if (csvBtn) {
       csvBtn.addEventListener("click", function () {
@@ -296,8 +449,18 @@
       });
     }
 
-    var initDb = Store.loadData();
-    populateFilters(initDb, Store.getScopedVisits(user, initDb));
+    try {
+      await loadData();
+    } catch (error) {
+      showLoadError(error);
+      if (reportBody) {
+        reportBody.innerHTML =
+          '<tr><td colspan="10"><div class="empty-state"><strong>Unable to load report data</strong>Please refresh the page or try again.</div></td></tr>';
+      }
+      return;
+    }
+
+    populateFilters(currentDb(), foreignVisits);
     [fromInput, toInput, dirSelect, countrySelect].forEach(function (el) {
       if (el) el.addEventListener("change", applyFiltersAndRender);
     });

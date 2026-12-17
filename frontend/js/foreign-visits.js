@@ -5,6 +5,7 @@
   "use strict";
 
   var Store = window.NEAStore;
+  var Api = window.NEAApi;
 
   function showMsg(el, type, text) {
     if (!el) return;
@@ -13,14 +14,24 @@
     el.hidden = false;
   }
 
+  function showLoadError(error) {
+    console.error("Unable to load foreign visit data:", error);
+    if (window.NEAUI && window.NEAUI.showToast) {
+      window.NEAUI.showToast(
+        error.message || "Unable to load foreign visit data. Please try again.",
+        "error"
+      );
+    }
+  }
+
   function statusBadge(status) {
     if (status === "Upcoming") return '<span class="badge badge-upcoming">Upcoming</span>';
     if (status === "Ongoing") return '<span class="badge badge-ongoing">Ongoing</span>';
     return '<span class="badge badge-completed">Completed</span>';
   }
 
-  window.addEventListener("DOMContentLoaded", function () {
-    var user = window.NEAAuth.requireAuth(["ADMIN", "DIRECTORATE"]);
+  window.addEventListener("DOMContentLoaded", async function () {
+    var user = await window.NEAAuth.requireAuth(["ADMIN", "DIRECTORATE"]);
     if (!user) return;
 
     var pill = document.getElementById("visitRolePill");
@@ -41,16 +52,69 @@
     var dateFromFilter = document.getElementById("visitDateFromFilter");
     var tableBody = document.getElementById("visitsTableBody");
 
-    function populateFormDropdowns() {
-      var db = Store.loadData();
-      var scopedEmps = Store.getScopedEmployees(user, db);
+    var employees = [];
+    var visits = [];
+    var directorates = [];
 
+    function currentDb() {
+      return {
+        employees: employees,
+        foreignVisits: visits,
+        directorates: directorates
+      };
+    }
+
+    function findEmployee(id) {
+      return Store.findEmployeeById(Number(id), currentDb());
+    }
+
+    function findDirectorate(id) {
+      return Store.findDirectorateById(Number(id), currentDb());
+    }
+
+    function findVisit(id) {
+      var numericId = Number(id);
+      for (var i = 0; i < visits.length; i++) {
+        if (visits[i].id === numericId) return visits[i];
+      }
+      return null;
+    }
+
+    async function loadData() {
+      var requests = [
+        Api.get("/employees/"),
+        Api.get("/foreign-visits/")
+      ];
+
+      if (user.role === "ADMIN") {
+        requests.push(Api.get("/dashboard/directorates/"));
+      }
+
+      var results = await Promise.all(requests);
+      employees = results[0].map(Api.mapEmployee);
+      visits = results[1].map(Api.mapVisit);
+
+      if (user.role === "ADMIN") {
+        directorates = results[2].map(Api.mapDirectorate);
+      } else {
+        directorates = [
+          {
+            id: user.directorateId,
+            name: user.directorateName,
+            code: "",
+            isActive: true
+          }
+        ];
+      }
+    }
+
+    function populateFormDropdowns() {
       [addEmpSelect, editEmpSelect].forEach(function (sel) {
         if (!sel) return;
         sel.innerHTML = '<option value="">-- Select Employee --</option>';
-        scopedEmps.forEach(function (emp) {
+        employees.forEach(function (emp) {
           var opt = document.createElement("option");
-          opt.value = emp.id;
+          opt.value = String(emp.id);
           opt.textContent = emp.employee_id + " — " + emp.full_name + " (" + emp.designation + ")";
           sel.appendChild(opt);
         });
@@ -60,80 +124,103 @@
         if (!sel) return;
         sel.innerHTML = "";
         if (user.role === "DIRECTORATE") {
-          var own = Store.findDirectorateById(user.directorateId, db);
-          var opt = document.createElement("option");
-          opt.value = user.directorateId;
-          opt.textContent = own ? own.name : user.directorateName;
-          sel.appendChild(opt);
+          var ownOption = document.createElement("option");
+          ownOption.value = String(user.directorateId);
+          ownOption.textContent = user.directorateName;
+          sel.appendChild(ownOption);
+          sel.value = String(user.directorateId);
           sel.disabled = true;
         } else {
-          db.directorates.forEach(function (d) {
-            var opt = document.createElement("option");
-            opt.value = d.id;
-            opt.textContent = d.name;
-            sel.appendChild(opt);
-          });
-          sel.disabled = false;
+          if (directorates.length === 0) {
+            var emptyOption = document.createElement("option");
+            emptyOption.value = "";
+            emptyOption.textContent = "No directorates available";
+            sel.appendChild(emptyOption);
+            sel.disabled = true;
+          } else {
+            directorates.forEach(function (d) {
+              var opt = document.createElement("option");
+              opt.value = String(d.id);
+              opt.textContent = d.name;
+              sel.appendChild(opt);
+            });
+            sel.disabled = false;
+          }
         }
       });
     }
 
+    function matchSendingOffice(empSelect, sendingSelect) {
+      if (!empSelect || !sendingSelect || user.role !== "ADMIN") return;
+      var emp = findEmployee(empSelect.value);
+      if (emp && emp.directorateId != null) {
+        sendingSelect.value = String(emp.directorateId);
+      }
+    }
+
     // Auto-match sending office when Admin selects an employee
-    if (addEmpSelect && user.role === "ADMIN") {
+    if (addEmpSelect) {
       addEmpSelect.addEventListener("change", function () {
-        var emp = Store.findEmployeeById(addEmpSelect.value);
-        if (emp && addSendingSelect) addSendingSelect.value = emp.directorateId;
+        matchSendingOffice(addEmpSelect, addSendingSelect);
+      });
+    }
+    if (editEmpSelect) {
+      editEmpSelect.addEventListener("change", function () {
+        matchSendingOffice(editEmpSelect, editSendingSelect);
       });
     }
 
-    function populateFilterOptions(visits) {
+    function populateFilterOptions(scopedVisits) {
       var countries = {};
       var offices = {};
-      visits.forEach(function (v) {
+      scopedVisits.forEach(function (v) {
         if (v.country) countries[v.country] = true;
         if (v.sending_office) offices[v.sending_office] = true;
       });
 
-      var curCountry = countryFilter.value;
-      countryFilter.innerHTML = '<option value="ALL">All Countries</option>';
-      Object.keys(countries).sort().forEach(function (c) {
-        var opt = document.createElement("option");
-        opt.value = c;
-        opt.textContent = c;
-        countryFilter.appendChild(opt);
-      });
-      if (countries[curCountry]) countryFilter.value = curCountry;
-
-      if (user.role === "DIRECTORATE") {
-        officeFilter.style.display = "none";
-      } else {
-        var curOffice = officeFilter.value;
-        officeFilter.innerHTML = '<option value="ALL">All Sending Offices</option>';
-        Object.keys(offices).sort().forEach(function (o) {
+      if (countryFilter) {
+        var curCountry = countryFilter.value;
+        countryFilter.innerHTML = '<option value="ALL">All Countries</option>';
+        Object.keys(countries).sort().forEach(function (c) {
           var opt = document.createElement("option");
-          opt.value = o;
-          opt.textContent = o;
-          officeFilter.appendChild(opt);
+          opt.value = c;
+          opt.textContent = c;
+          countryFilter.appendChild(opt);
         });
-        if (offices[curOffice]) officeFilter.value = curOffice;
+        if (countries[curCountry]) countryFilter.value = curCountry;
+      }
+
+      if (officeFilter) {
+        if (user.role === "DIRECTORATE") {
+          officeFilter.style.display = "none";
+        } else {
+          var curOffice = officeFilter.value;
+          officeFilter.innerHTML = '<option value="ALL">All Sending Offices</option>';
+          Object.keys(offices).sort().forEach(function (o) {
+            var opt = document.createElement("option");
+            opt.value = o;
+            opt.textContent = o;
+            officeFilter.appendChild(opt);
+          });
+          if (offices[curOffice]) officeFilter.value = curOffice;
+        }
       }
     }
 
     function renderVisits() {
-      var db = Store.loadData();
-      var scoped = Store.getScopedVisits(user, db);
-      populateFilterOptions(scoped);
+      var db = currentDb();
+      populateFilterOptions(visits);
 
       var q = searchEl ? searchEl.value.trim().toLowerCase() : "";
-      var cVal = countryFilter.value;
-      var oVal = user.role === "DIRECTORATE" ? "ALL" : officeFilter.value;
-      var sVal = statusFilter.value;
-      var tdVal = tadaFilter.value;
+      var cVal = countryFilter ? countryFilter.value : "ALL";
+      var oVal = user.role === "DIRECTORATE" || !officeFilter ? "ALL" : officeFilter.value;
+      var sVal = statusFilter ? statusFilter.value : "ALL";
+      var tdVal = tadaFilter ? tadaFilter.value : "ALL";
       var fromDateVal = dateFromFilter ? dateFromFilter.value : "";
 
-      var filtered = scoped
+      var filtered = visits
         .slice()
-        .sort(function (a, b) { return b.visit_from.localeCompare(a.visit_from); })
+        .sort(function (a, b) { return String(b.visit_from).localeCompare(String(a.visit_from)); })
         .filter(function (v) {
           var emp = Store.findEmployeeById(v.employeeId, db);
           var status = Store.getVisitStatus(v);
@@ -303,6 +390,8 @@
             durInput.value = metrics.actualDuration;
           } else if (metrics.approvedDuration !== null && metrics.approvedDuration >= 0) {
             durInput.value = metrics.approvedDuration;
+          } else {
+            durInput.value = "";
           }
         }
         vals = readVisitFormValues(ids);
@@ -353,11 +442,12 @@
     function bindSummaryListeners(ids) {
       [ids.approvedFrom, ids.approvedTo, ids.actualFrom, ids.actualTo].forEach(function (id) {
         var el = document.getElementById(id);
-        if (el) {
-          el.addEventListener("change", function () {
+        if (!el) return;
+        ["input", "change"].forEach(function (evt) {
+          el.addEventListener(evt, function () {
             syncDurationAndSummary(ids, true);
           });
-        }
+        });
       });
       [ids.duration, ids.dp, ids.perDay, ids.currency].forEach(function (id) {
         var el = document.getElementById(id);
@@ -373,11 +463,14 @@
     function validateVisitPayload(vals, db) {
       var emp = Store.findEmployeeById(vals.empId, db);
       if (!emp) return { ok: false, error: "Please select a valid employee." };
-      if (user.role === "DIRECTORATE" && emp.directorateId !== user.directorateId) {
+      if (user.role === "DIRECTORATE" && Number(emp.directorateId) !== Number(user.directorateId)) {
         return { ok: false, error: "You can only create visits for employees in your Directorate." };
       }
       var dir = Store.findDirectorateById(vals.dirId, db);
       if (!dir) return { ok: false, error: "Please select a valid sending office." };
+      if (Number(emp.directorateId) !== Number(dir.id)) {
+        return { ok: false, error: "Selected sending office must match the employee's directorate." };
+      }
       if (!vals.country) return { ok: false, error: "Visiting country is required." };
       if (!vals.approved_departure_date || !vals.approved_arrival_date) {
         return { ok: false, error: "Both Approved Departure Date and Approved Arrival Date are required." };
@@ -398,25 +491,24 @@
       return { ok: true, employee: emp, directorate: dir };
     }
 
-    function applyVisitFields(target, vals, check) {
-      var metrics = Store.calculateVisitMetrics(vals);
-      target.employeeId = check.employee.id;
-      target.directorateId = check.directorate.id;
-      target.sending_office = check.directorate.name;
-      target.country = vals.country;
-      target.ta_provided = vals.ta_provided;
-      target.da_provided = vals.da_provided;
-      target.visit_from = vals.approved_departure_date;
-      target.visit_to = vals.approved_arrival_date;
-      target.approved_departure_date = vals.approved_departure_date;
-      target.approved_arrival_date = vals.approved_arrival_date;
-      target.actual_departure_date = vals.actual_departure_date;
-      target.actual_arrival_date = vals.actual_arrival_date;
-      target.duration_days = vals.duration_days !== null ? vals.duration_days : metrics.eligibleDays;
-      target.dp_rate = vals.dp_rate;
-      target.per_day_allowance = vals.per_day_allowance;
-      target.allowance_currency = vals.allowance_currency;
-      target.remarks = vals.remarks;
+    function buildVisitPayload(vals, check) {
+      return {
+        employee: check.employee.id,
+        directorate: check.directorate.id,
+        sending_office: check.directorate.name,
+        country: vals.country,
+        visit_from: vals.approved_departure_date,
+        visit_to: vals.approved_arrival_date,
+        actual_departure_date: vals.actual_departure_date || null,
+        actual_arrival_date: vals.actual_arrival_date || null,
+        duration_days: vals.duration_days !== null ? vals.duration_days : null,
+        ta_provided: vals.ta_provided,
+        da_provided: vals.da_provided,
+        dp_rate: vals.dp_rate,
+        per_day_allowance: vals.per_day_allowance !== null ? vals.per_day_allowance : null,
+        allowance_currency: vals.allowance_currency,
+        remarks: vals.remarks
+      };
     }
 
     bindSummaryListeners(ADD_FORM_IDS);
@@ -426,34 +518,33 @@
     var addForm = document.getElementById("addVisitForm");
     var addMsg = document.getElementById("addVisitMsg");
     if (addForm) {
-      addForm.addEventListener("submit", function (e) {
+      addForm.addEventListener("submit", async function (e) {
         e.preventDefault();
-        var db = Store.loadData();
         var vals = readVisitFormValues(ADD_FORM_IDS);
-
-        var check = validateVisitPayload(vals, db);
+        var check = validateVisitPayload(vals, currentDb());
         if (!check.ok) {
           showMsg(addMsg, "error", check.error);
           return;
         }
 
-        var newVisit = { id: Store.nextId(db.foreignVisits) };
-        applyVisitFields(newVisit, vals, check);
+        var submitBtn = addForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
 
-        db.foreignVisits.push(newVisit);
-        Store.saveData(db);
-        Store.addActivityLog(
-          user,
-          "CREATE_VISIT",
-          "Recorded visit for " + check.employee.employee_id + " (" + check.employee.full_name + ") to " + vals.country + "."
-        );
+        try {
+          var created = await Api.post("/foreign-visits/", buildVisitPayload(vals, check));
+          visits.push(Api.mapVisit(created));
 
-        addForm.reset();
-        populateFormDropdowns();
-        syncDurationAndSummary(ADD_FORM_IDS, false);
-        addMsg.hidden = true;
-        window.NEAUI.showToast("Foreign visit record saved.", "success");
-        renderVisits();
+          addForm.reset();
+          populateFormDropdowns();
+          syncDurationAndSummary(ADD_FORM_IDS, false);
+          addMsg.hidden = true;
+          window.NEAUI.showToast("Foreign visit record saved.", "success");
+          renderVisits();
+        } catch (error) {
+          showMsg(addMsg, "error", error.message || "Unable to save foreign visit record.");
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
       });
     }
 
@@ -461,40 +552,43 @@
     var editForm = document.getElementById("editVisitForm");
     var editMsg = document.getElementById("editVisitMsg");
     if (editForm) {
-      editForm.addEventListener("submit", function (e) {
+      editForm.addEventListener("submit", async function (e) {
         e.preventDefault();
-        var db = Store.loadData();
         var visitId = Number(document.getElementById("editVisitId").value);
-        var visit = null;
-        for (var i = 0; i < db.foreignVisits.length; i++) {
-          if (db.foreignVisits[i].id === visitId) {
-            visit = db.foreignVisits[i];
-            break;
-          }
-        }
-        if (!visit || (user.role === "DIRECTORATE" && visit.directorateId !== user.directorateId)) {
+        var visit = findVisit(visitId);
+        if (!visit || (user.role === "DIRECTORATE" && Number(visit.directorateId) !== Number(user.directorateId))) {
           showMsg(editMsg, "error", "Permission denied for this visit record.");
           return;
         }
 
         var vals = readVisitFormValues(EDIT_FORM_IDS);
-        var check = validateVisitPayload(vals, db);
+        var check = validateVisitPayload(vals, currentDb());
         if (!check.ok) {
           showMsg(editMsg, "error", check.error);
           return;
         }
 
-        applyVisitFields(visit, vals, check);
+        var submitBtn = editForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
 
-        Store.saveData(db);
-        Store.addActivityLog(
-          user,
-          "UPDATE_VISIT",
-          "Updated foreign visit #" + visit.id + " for " + check.employee.employee_id + " (" + vals.country + ")."
-        );
-        window.NEAUI.closeModal("editVisitModal");
-        window.NEAUI.showToast("Foreign visit updated.", "success");
-        renderVisits();
+        try {
+          var updated = await Api.put("/foreign-visits/" + visitId + "/", buildVisitPayload(vals, check));
+          for (var i = 0; i < visits.length; i++) {
+            if (visits[i].id === visitId) {
+              visits[i] = Api.mapVisit(updated);
+              break;
+            }
+          }
+
+          editMsg.hidden = true;
+          window.NEAUI.closeModal("editVisitModal");
+          window.NEAUI.showToast("Foreign visit updated.", "success");
+          renderVisits();
+        } catch (error) {
+          showMsg(editMsg, "error", error.message || "Unable to update foreign visit.");
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
       });
     }
 
@@ -503,18 +597,11 @@
       var viewId = e.target.getAttribute("data-view-visit");
       var editId = e.target.getAttribute("data-edit-visit");
       var delId = e.target.getAttribute("data-del-visit");
-      var db = Store.loadData();
-
-      function findVisit(id) {
-        for (var i = 0; i < db.foreignVisits.length; i++) {
-          if (db.foreignVisits[i].id === Number(id)) return db.foreignVisits[i];
-        }
-        return null;
-      }
+      var db = currentDb();
 
       if (viewId) {
         var v = findVisit(viewId);
-        if (!v || (user.role === "DIRECTORATE" && v.directorateId !== user.directorateId)) return;
+        if (!v || (user.role === "DIRECTORATE" && Number(v.directorateId) !== Number(user.directorateId))) return;
         var emp = Store.findEmployeeById(v.employeeId, db);
         var st = Store.getVisitStatus(v);
         var m = Store.calculateVisitMetrics(v);
@@ -548,11 +635,11 @@
         window.NEAUI.openModal("viewVisitModal");
       } else if (editId) {
         var ev = findVisit(editId);
-        if (!ev || (user.role === "DIRECTORATE" && ev.directorateId !== user.directorateId)) return;
+        if (!ev || (user.role === "DIRECTORATE" && Number(ev.directorateId) !== Number(user.directorateId))) return;
         populateFormDropdowns();
         document.getElementById("editVisitId").value = ev.id;
-        editEmpSelect.value = ev.employeeId;
-        editSendingSelect.value = ev.directorateId;
+        editEmpSelect.value = String(ev.employeeId);
+        editSendingSelect.value = String(ev.directorateId);
         document.getElementById("editVisitCountry").value = ev.country;
         document.getElementById("editVisitDuration").value = ev.duration_days !== undefined && ev.duration_days !== null ? ev.duration_days : "";
         document.getElementById("editVisitTa").value = ev.ta_provided ? "yes" : "no";
@@ -566,27 +653,25 @@
           ev.per_day_allowance !== undefined && ev.per_day_allowance !== null ? ev.per_day_allowance : "";
         document.getElementById("editVisitCurrency").value = ev.allowance_currency || "USD";
         document.getElementById("editVisitRemarks").value = ev.remarks;
-        syncDurationAndSummary(EDIT_FORM_IDS, false);
+        syncDurationAndSummary(EDIT_FORM_IDS, true);
         editMsg.hidden = true;
         window.NEAUI.openModal("editVisitModal");
       } else if (delId) {
         var dv = findVisit(delId);
-        if (!dv || (user.role === "DIRECTORATE" && dv.directorateId !== user.directorateId)) return;
+        if (!dv || (user.role === "DIRECTORATE" && Number(dv.directorateId) !== Number(user.directorateId))) return;
         var demp = Store.findEmployeeById(dv.employeeId, db);
         window.NEAUI.confirmDialog(
           "Delete Foreign Visit",
           "Delete foreign visit to " + dv.country + " for " + (demp ? demp.full_name : "this employee") + "?",
-          function () {
-            var latest = Store.loadData();
-            latest.foreignVisits = latest.foreignVisits.filter(function (item) { return item.id !== dv.id; });
-            Store.saveData(latest);
-            Store.addActivityLog(
-              user,
-              "DELETE_VISIT",
-              "Deleted foreign visit #" + dv.id + " (" + dv.country + ")."
-            );
-            window.NEAUI.showToast("Foreign visit record deleted.", "success");
-            renderVisits();
+          async function () {
+            try {
+              await Api.delete("/foreign-visits/" + dv.id + "/");
+              visits = visits.filter(function (item) { return item.id !== dv.id; });
+              window.NEAUI.showToast("Foreign visit record deleted.", "success");
+              renderVisits();
+            } catch (error) {
+              window.NEAUI.showToast(error.message || "Unable to delete foreign visit record.", "error");
+            }
           }
         );
       }
@@ -596,6 +681,17 @@
       if (!el) return;
       el.addEventListener(el.tagName === "INPUT" && el.type === "text" ? "input" : "change", renderVisits);
     });
+
+    try {
+      await loadData();
+    } catch (error) {
+      showLoadError(error);
+      if (tableBody) {
+        tableBody.innerHTML =
+          '<tr><td colspan="11"><div class="empty-state"><strong>Unable to load foreign visits</strong>Please refresh the page or try again.</div></td></tr>';
+      }
+      return;
+    }
 
     populateFormDropdowns();
     renderVisits();

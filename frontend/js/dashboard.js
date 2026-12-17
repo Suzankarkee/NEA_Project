@@ -1,3 +1,4 @@
+
 // Shared Dashboard controller for both Admin (dashboard.html) and Directorate (directorate.html).
 
 (function (window) {
@@ -5,6 +6,17 @@
 
   var Store = window.NEAStore;
   var Charts = window.NEACharts;
+  var Api = window.NEAApi;
+
+  function showLoadError(error) {
+    console.error("Unable to load dashboard data:", error);
+    if (window.NEAUI && window.NEAUI.showToast) {
+      window.NEAUI.showToast(
+        error.message || "Unable to load dashboard data. Please try again.",
+        "error"
+      );
+    }
+  }
 
   function statusBadge(status) {
     if (status === "Upcoming") return '<span class="badge badge-upcoming">Upcoming</span>';
@@ -194,13 +206,36 @@
     }
   }
 
-  function initAdminDashboard() {
-    var user = window.NEAAuth.requireAuth(["ADMIN"]);
+  // Admin dashboard
+  async function initAdminDashboard() {
+    var user = await window.NEAAuth.requireAuth(["ADMIN"]);
     if (!user) return;
 
-    var db = Store.loadData();
-    var employees = Store.getScopedEmployees(user, db);
-    var visits = Store.getScopedVisits(user, db);
+    var results;
+    try {
+      results = await Promise.all([
+        Api.get("/dashboard/summary/"),
+        Api.get("/employees/"),
+        Api.get("/foreign-visits/"),
+        Api.get("/employees/directorates/"),
+        Api.get("/dashboard/activities/?limit=10")
+      ]);
+    } catch (error) {
+      showLoadError(error);
+      return;
+    }
+
+    var summary = results[0];
+    var employees = results[1].map(Api.mapEmployee);
+    var visits = results[2].map(Api.mapVisit);
+    var directorates = results[3].map(Api.mapDirectorate);
+    var activityLogs = results[4].map(Api.mapActivity);
+    var db = {
+      employees: employees,
+      foreignVisits: visits,
+      directorates: directorates,
+      activityLogs: activityLogs
+    };
 
     var upcomingCount = 0;
     var completedCount = 0;
@@ -236,15 +271,15 @@
     });
 
     var avgSpent = fundedVisitsCount > 0 ? totalSpent / fundedVisitsCount : 0;
-    var activeDirs = db.directorates.filter(function (d) { return d.isActive; }).length;
+    var activeDirs = directorates.filter(function (d) { return d.isActive; }).length;
 
-    document.getElementById("kpiEmployees").textContent = employees.length;
-    document.getElementById("kpiVisits").textContent = visits.length;
-    document.getElementById("kpiDirectorates").textContent = db.directorates.length;
+    document.getElementById("kpiEmployees").textContent = summary.total_employees;
+    document.getElementById("kpiVisits").textContent = summary.total_foreign_visits;
+    document.getElementById("kpiDirectorates").textContent = summary.total_directorates;
     document.getElementById("kpiDirectoratesSub").textContent = activeDirs + " active accounts";
-    document.getElementById("kpiUpcoming").textContent = upcomingCount;
-    document.getElementById("kpiUpcomingSub").textContent = ongoingCount + " currently ongoing";
-    document.getElementById("kpiCompleted").textContent = completedCount;
+    document.getElementById("kpiUpcoming").textContent = summary.upcoming_visits;
+    document.getElementById("kpiUpcomingSub").textContent = summary.ongoing_visits + " currently ongoing";
+    document.getElementById("kpiCompleted").textContent = summary.completed_visits;
     document.getElementById("kpiTotalSpent").textContent = formatMoneyCompact(totalSpent, primaryCurrency);
     document.getElementById("kpiTotalSpentSub").textContent = fundedVisitsCount + " funded visits • " + totalFundedDays + " days";
     document.getElementById("kpiAvgSpent").textContent = formatMoneyCompact(avgSpent, primaryCurrency);
@@ -291,7 +326,7 @@
     // Recent activity feed
     var activityList = document.getElementById("recentActivitiesList");
     if (activityList) {
-      var recentLogs = db.activityLogs.slice(0, 6);
+      var recentLogs = activityLogs.slice(0, 6);
       if (recentLogs.length === 0) {
         activityList.innerHTML = '<div class="empty-state"><strong>No recent activity</strong>Actions performed in the portal will appear here.</div>';
       } else {
@@ -316,13 +351,32 @@
     renderDashboardTables(visits, db);
   }
 
-  function initDirectorateDashboard() {
-    var user = window.NEAAuth.requireAuth(["DIRECTORATE"]);
+  // Directorate dashboard
+  async function initDirectorateDashboard() {
+    var user = await window.NEAAuth.requireAuth(["DIRECTORATE"]);
     if (!user) return;
 
-    var db = Store.loadData();
-    var employees = Store.getScopedEmployees(user, db);
-    var visits = Store.getScopedVisits(user, db);
+    var results;
+    try {
+      results = await Promise.all([
+        Api.get("/dashboard/summary/"),
+        Api.get("/employees/"),
+        Api.get("/foreign-visits/")
+      ]);
+    } catch (error) {
+      showLoadError(error);
+      return;
+    }
+
+    var summary = results[0];
+    var employees = results[1].map(Api.mapEmployee);
+    var visits = results[2].map(Api.mapVisit);
+    var db = {
+      employees: employees,
+      foreignVisits: visits,
+      directorates: [],
+      activityLogs: []
+    };
 
     var pill = document.getElementById("directoratePill");
     if (pill) pill.textContent = user.directorateName + " • FY 2082/83";
@@ -345,11 +399,11 @@
       if (visits[i].da_provided) daCount++;
     }
 
-    document.getElementById("kpiDirVisits").textContent = visits.length;
-    document.getElementById("kpiDirEmployees").textContent = employees.length;
-    document.getElementById("kpiDirUpcoming").textContent = upcomingCount;
-    document.getElementById("kpiDirOngoing").textContent = ongoingCount;
-    document.getElementById("kpiDirCompleted").textContent = completedCount;
+    document.getElementById("kpiDirVisits").textContent = summary.total_foreign_visits;
+    document.getElementById("kpiDirEmployees").textContent = summary.total_employees;
+    document.getElementById("kpiDirUpcoming").textContent = summary.upcoming_visits;
+    document.getElementById("kpiDirOngoing").textContent = summary.ongoing_visits;
+    document.getElementById("kpiDirCompleted").textContent = summary.completed_visits;
     document.getElementById("kpiDirTaDa").textContent = taCount + " / " + daCount;
 
     Charts.renderVerticalBarChart(document.getElementById("chartDirMonthly"), buildMonthlyTrends(visits));
@@ -363,9 +417,16 @@
     renderDashboardTables(visits, db);
   }
 
-  window.addEventListener("DOMContentLoaded", function () {
+  window.addEventListener("DOMContentLoaded", async function () {
     var pageType = document.body.getAttribute("data-page");
-    if (pageType === "admin-dashboard") initAdminDashboard();
-    if (pageType === "directorate-dashboard") initDirectorateDashboard();
+
+    if (pageType === "admin-dashboard") {
+      await initAdminDashboard();
+    }
+
+    if (pageType === "directorate-dashboard") {
+      await initDirectorateDashboard();
+    }
   });
+
 })(window);

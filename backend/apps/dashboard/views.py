@@ -153,9 +153,20 @@ class RecentActivityAPIView(APIView):
         else:
             activities = ActivityLog.objects.none()
 
+        try:
+            limit = int(request.query_params.get("limit", 10))
+        except (TypeError, ValueError):
+            limit = 10
+
+        if limit < 1:
+            limit = 10
+        if limit > 1000:
+            limit = 1000
+
         activities = activities.select_related(
-            "user"
-        ).order_by("-timestamp")[:10]
+            "user",
+            "user__profile",
+        ).order_by("-timestamp")[:limit]
 
         serializer = ActivityLogSerializer(
             activities,

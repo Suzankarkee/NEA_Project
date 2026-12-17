@@ -4,12 +4,23 @@
   "use strict";
 
   var Store = window.NEAStore;
+  var Api = window.NEAApi;
 
   function showFormMsg(el, type, text) {
     if (!el) return;
     el.className = "form-message " + type;
     el.textContent = text;
     el.hidden = false;
+  }
+
+  function showLoadError(error) {
+    console.error("Unable to load employee data:", error);
+    if (window.NEAUI && window.NEAUI.showToast) {
+      window.NEAUI.showToast(
+        error.message || "Unable to load employee data. Please try again.",
+        "error"
+      );
+    }
   }
 
   function uniqueValues(list, getter) {
@@ -38,8 +49,8 @@
     if (values.indexOf(current) !== -1) selectEl.value = current;
   }
 
-  window.addEventListener("DOMContentLoaded", function () {
-    var user = window.NEAAuth.requireAuth(["ADMIN", "DIRECTORATE"]);
+  window.addEventListener("DOMContentLoaded", async function () {
+    var user = await window.NEAAuth.requireAuth(["ADMIN", "DIRECTORATE"]);
     if (!user) return;
 
     var pill = document.getElementById("empRolePill");
@@ -56,33 +67,90 @@
     var addDirSelect = document.getElementById("empDirectorate");
     var editDirSelect = document.getElementById("editEmpDirectorate");
 
+    var employees = [];
+    var foreignVisits = [];
+    var directorates = [];
+
+    function currentDb() {
+      return {
+        employees: employees,
+        foreignVisits: foreignVisits,
+        directorates: directorates
+      };
+    }
+
+    function findEmployee(id) {
+      return Store.findEmployeeById(Number(id), currentDb());
+    }
+
+    async function loadData() {
+      var requests = [
+        Api.get("/employees/"),
+        Api.get("/foreign-visits/")
+      ];
+
+      if (user.role === "ADMIN") {
+        requests.push(Api.get("/dashboard/directorates/"));
+      }
+
+      var results = await Promise.all(requests);
+      employees = results[0].map(Api.mapEmployee);
+      foreignVisits = results[1].map(Api.mapVisit);
+
+      if (user.role === "ADMIN") {
+        directorates = results[2].map(Api.mapDirectorate);
+      } else {
+        directorates = [
+          {
+            id: user.directorateId,
+            name: user.directorateName,
+            code: "",
+            isActive: true
+          }
+        ];
+      }
+    }
+
     function populateDirectorateDropdowns() {
-      var db = Store.loadData();
       [addDirSelect, editDirSelect].forEach(function (sel) {
         if (!sel) return;
+
+        var previous = sel.value;
         sel.innerHTML = "";
+
         if (user.role === "DIRECTORATE") {
-          var own = Store.findDirectorateById(user.directorateId, db);
-          var opt = document.createElement("option");
-          opt.value = user.directorateId;
-          opt.textContent = own ? own.name : user.directorateName;
-          sel.appendChild(opt);
+          var ownOption = document.createElement("option");
+          ownOption.value = String(user.directorateId);
+          ownOption.textContent = user.directorateName;
+          sel.appendChild(ownOption);
+          sel.value = String(user.directorateId);
           sel.disabled = true;
         } else {
-          db.directorates.forEach(function (d) {
-            var opt = document.createElement("option");
-            opt.value = d.id;
-            opt.textContent = d.name;
-            sel.appendChild(opt);
-          });
-          sel.disabled = false;
+          if (directorates.length === 0) {
+            var emptyOption = document.createElement("option");
+            emptyOption.value = "";
+            emptyOption.textContent = "No directorates available";
+            sel.appendChild(emptyOption);
+            sel.disabled = true;
+          } else {
+            directorates.forEach(function (d) {
+              var opt = document.createElement("option");
+              opt.value = String(d.id);
+              opt.textContent = d.name;
+              sel.appendChild(opt);
+            });
+            sel.disabled = false;
+            if (previous) {
+              sel.value = previous;
+            }
+          }
         }
       });
     }
 
     function refreshFiltersAndTable() {
-      var db = Store.loadData();
-      var scoped = Store.getScopedEmployees(user, db);
+      var db = currentDb();
+      var scoped = employees.slice();
 
       populateSelect(desigFilter, uniqueValues(scoped, function (e) { return e.designation; }), "All Designations");
       populateSelect(officeFilter, uniqueValues(scoped, function (e) { return e.working_office; }), "All Working Offices");
@@ -96,9 +164,9 @@
         if (oVal !== "ALL" && emp.working_office !== oVal) return false;
         if (!q) return true;
         return (
-          emp.employee_id.toLowerCase().indexOf(q) !== -1 ||
-          emp.full_name.toLowerCase().indexOf(q) !== -1 ||
-          emp.pan_number.toLowerCase().indexOf(q) !== -1
+          String(emp.employee_id || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.full_name || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.pan_number || "").toLowerCase().indexOf(q) !== -1
         );
       });
 
@@ -114,7 +182,7 @@
       tableBody.innerHTML = filtered
         .map(function (emp) {
           var dir = Store.findDirectorateById(emp.directorateId, db);
-          var visitCount = db.foreignVisits.filter(function (v) { return v.employeeId === emp.id; }).length;
+          var visitCount = foreignVisits.filter(function (v) { return v.employeeId === emp.id; }).length;
           return (
             "<tr>" +
             "<td><strong>" + Store.escapeHtml(emp.employee_id) + "</strong></td>" +
@@ -135,10 +203,10 @@
         .join("");
     }
 
-    function checkEidExists(eid, excludeId, db) {
+    function checkEidExists(eid, excludeId) {
       var norm = eid.trim().toLowerCase();
-      for (var i = 0; i < db.employees.length; i++) {
-        if (db.employees[i].id !== excludeId && db.employees[i].employee_id.toLowerCase() === norm) {
+      for (var i = 0; i < employees.length; i++) {
+        if (employees[i].id !== excludeId && String(employees[i].employee_id || "").toLowerCase() === norm) {
           return true;
         }
       }
@@ -149,44 +217,53 @@
     var addForm = document.getElementById("addEmployeeForm");
     var addMsg = document.getElementById("addEmpMsg");
     if (addForm) {
-      addForm.addEventListener("submit", function (e) {
+      addForm.addEventListener("submit", async function (e) {
         e.preventDefault();
         var eid = document.getElementById("empEid").value.trim().toUpperCase();
         var pan = document.getElementById("empPan").value.trim();
         var fullName = document.getElementById("empFullName").value.trim();
         var designation = document.getElementById("empDesignation").value.trim();
         var workingOffice = document.getElementById("empWorkingOffice").value.trim();
-        var directorateId = user.role === "DIRECTORATE" ? user.directorateId : Number(addDirSelect.value);
+        var directorateId = user.role === "DIRECTORATE" ? user.directorateId : Number(addDirSelect ? addDirSelect.value : 0);
 
         if (!eid || !pan || !fullName || !designation || !workingOffice || !directorateId) {
           showFormMsg(addMsg, "error", "Please fill in all required employee fields.");
           return;
         }
 
-        var db = Store.loadData();
-        if (checkEidExists(eid, null, db)) {
+        if (checkEidExists(eid, null)) {
           showFormMsg(addMsg, "error", "Employee ID '" + eid + "' already exists.");
           return;
         }
 
-        var newEmp = {
-          id: Store.nextId(db.employees),
-          employee_id: eid,
-          pan_number: pan,
-          full_name: fullName,
-          designation: designation,
-          working_office: workingOffice,
-          directorateId: directorateId
-        };
+        var submitBtn = addForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
 
-        db.employees.push(newEmp);
-        Store.saveData(db);
-        Store.addActivityLog(user, "CREATE_EMPLOYEE", "Added employee " + eid + " (" + fullName + ").");
-        addForm.reset();
-        populateDirectorateDropdowns();
-        addMsg.hidden = true;
-        window.NEAUI.showToast("Employee " + eid + " added.", "success");
-        refreshFiltersAndTable();
+        try {
+          var created = await Api.post("/employees/", {
+            employee_id: eid,
+            pan_number: pan,
+            full_name: fullName,
+            designation: designation,
+            working_office: workingOffice,
+            directorate: directorateId
+          });
+
+          employees.push(Api.mapEmployee(created));
+          employees.sort(function (a, b) {
+            return String(a.employee_id).localeCompare(String(b.employee_id));
+          });
+
+          addForm.reset();
+          populateDirectorateDropdowns();
+          addMsg.hidden = true;
+          window.NEAUI.showToast("Employee " + eid + " added.", "success");
+          refreshFiltersAndTable();
+        } catch (error) {
+          showFormMsg(addMsg, "error", error.message || "Unable to add employee.");
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
       });
     }
 
@@ -194,7 +271,7 @@
     var editForm = document.getElementById("editEmployeeForm");
     var editMsg = document.getElementById("editEmpMsg");
     if (editForm) {
-      editForm.addEventListener("submit", function (e) {
+      editForm.addEventListener("submit", async function (e) {
         e.preventDefault();
         var id = Number(document.getElementById("editEmpId").value);
         var eid = document.getElementById("editEmpEid").value.trim().toUpperCase();
@@ -202,37 +279,56 @@
         var fullName = document.getElementById("editEmpFullName").value.trim();
         var designation = document.getElementById("editEmpDesignation").value.trim();
         var workingOffice = document.getElementById("editEmpWorkingOffice").value.trim();
-        var directorateId = user.role === "DIRECTORATE" ? user.directorateId : Number(editDirSelect.value);
+        var directorateId = user.role === "DIRECTORATE" ? user.directorateId : Number(editDirSelect ? editDirSelect.value : 0);
 
-        if (!eid || !pan || !fullName || !designation || !workingOffice) {
+        if (!eid || !pan || !fullName || !designation || !workingOffice || !directorateId) {
           showFormMsg(editMsg, "error", "All employee fields are required.");
           return;
         }
 
-        var db = Store.loadData();
-        var target = Store.findEmployeeById(id, db);
+        var target = findEmployee(id);
         if (!target || (user.role === "DIRECTORATE" && target.directorateId !== user.directorateId)) {
           showFormMsg(editMsg, "error", "Permission denied for this employee record.");
           return;
         }
 
-        if (checkEidExists(eid, id, db)) {
+        if (checkEidExists(eid, id)) {
           showFormMsg(editMsg, "error", "Employee ID '" + eid + "' is already used by another employee.");
           return;
         }
 
-        target.employee_id = eid;
-        target.pan_number = pan;
-        target.full_name = fullName;
-        target.designation = designation;
-        target.working_office = workingOffice;
-        target.directorateId = directorateId;
+        var submitBtn = editForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
 
-        Store.saveData(db);
-        Store.addActivityLog(user, "UPDATE_EMPLOYEE", "Updated employee " + eid + " (" + fullName + ").");
-        window.NEAUI.closeModal("editEmployeeModal");
-        window.NEAUI.showToast("Employee updated.", "success");
-        refreshFiltersAndTable();
+        try {
+          var updated = await Api.put("/employees/" + id + "/", {
+            employee_id: eid,
+            pan_number: pan,
+            full_name: fullName,
+            designation: designation,
+            working_office: workingOffice,
+            directorate: directorateId
+          });
+
+          for (var i = 0; i < employees.length; i++) {
+            if (employees[i].id === id) {
+              employees[i] = Api.mapEmployee(updated);
+              break;
+            }
+          }
+          employees.sort(function (a, b) {
+            return String(a.employee_id).localeCompare(String(b.employee_id));
+          });
+
+          editMsg.hidden = true;
+          window.NEAUI.closeModal("editEmployeeModal");
+          window.NEAUI.showToast("Employee updated.", "success");
+          refreshFiltersAndTable();
+        } catch (error) {
+          showFormMsg(editMsg, "error", error.message || "Unable to update employee.");
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
       });
     }
 
@@ -241,13 +337,13 @@
       var viewId = e.target.getAttribute("data-view-emp");
       var editId = e.target.getAttribute("data-edit-emp");
       var delId = e.target.getAttribute("data-del-emp");
-      var db = Store.loadData();
+      var db = currentDb();
 
       if (viewId) {
-        var emp = Store.findEmployeeById(viewId, db);
+        var emp = findEmployee(viewId);
         if (!emp || (user.role === "DIRECTORATE" && emp.directorateId !== user.directorateId)) return;
         var dir = Store.findDirectorateById(emp.directorateId, db);
-        var empVisits = db.foreignVisits.filter(function (v) { return v.employeeId === emp.id; });
+        var empVisits = foreignVisits.filter(function (v) { return v.employeeId === emp.id; });
 
         var detailsHtml =
           '<dl class="detail-list">' +
@@ -279,7 +375,7 @@
         document.getElementById("viewEmployeeBody").innerHTML = detailsHtml;
         window.NEAUI.openModal("viewEmployeeModal");
       } else if (editId) {
-        var editEmp = Store.findEmployeeById(editId, db);
+        var editEmp = findEmployee(editId);
         if (!editEmp || (user.role === "DIRECTORATE" && editEmp.directorateId !== user.directorateId)) return;
         populateDirectorateDropdowns();
         document.getElementById("editEmpId").value = editEmp.id;
@@ -288,25 +384,28 @@
         document.getElementById("editEmpFullName").value = editEmp.full_name;
         document.getElementById("editEmpDesignation").value = editEmp.designation;
         document.getElementById("editEmpWorkingOffice").value = editEmp.working_office;
-        document.getElementById("editEmpDirectorate").value = editEmp.directorateId;
+        document.getElementById("editEmpDirectorate").value = String(editEmp.directorateId);
         editMsg.hidden = true;
         window.NEAUI.openModal("editEmployeeModal");
       } else if (delId) {
-        var delEmp = Store.findEmployeeById(delId, db);
+        var delEmp = findEmployee(delId);
         if (!delEmp || (user.role === "DIRECTORATE" && delEmp.directorateId !== user.directorateId)) return;
-        var linkedCount = db.foreignVisits.filter(function (v) { return v.employeeId === delEmp.id; }).length;
-        var extraWarn = linkedCount > 0 ? " This will also remove " + linkedCount + " linked foreign visit record(s)." : "";
+        var linkedCount = foreignVisits.filter(function (v) { return v.employeeId === delEmp.id; }).length;
+        var extraWarn = linkedCount > 0
+          ? " This employee has " + linkedCount + " linked foreign visit record(s); employees with visit history cannot be deleted."
+          : "";
         window.NEAUI.confirmDialog(
           "Delete Employee",
           "Delete employee " + delEmp.employee_id + " (" + delEmp.full_name + ")?" + extraWarn,
-          function () {
-            var latest = Store.loadData();
-            latest.employees = latest.employees.filter(function (item) { return item.id !== delEmp.id; });
-            latest.foreignVisits = latest.foreignVisits.filter(function (v) { return v.employeeId !== delEmp.id; });
-            Store.saveData(latest);
-            Store.addActivityLog(user, "DELETE_EMPLOYEE", "Deleted employee " + delEmp.employee_id + " (" + delEmp.full_name + ").");
-            window.NEAUI.showToast("Employee deleted.", "success");
-            refreshFiltersAndTable();
+          async function () {
+            try {
+              await Api.delete("/employees/" + delEmp.id + "/");
+              employees = employees.filter(function (item) { return item.id !== delEmp.id; });
+              window.NEAUI.showToast("Employee deleted.", "success");
+              refreshFiltersAndTable();
+            } catch (error) {
+              window.NEAUI.showToast(error.message || "Unable to delete employee.", "error");
+            }
           }
         );
       }
@@ -315,6 +414,17 @@
     if (searchEl) searchEl.addEventListener("input", refreshFiltersAndTable);
     if (desigFilter) desigFilter.addEventListener("change", refreshFiltersAndTable);
     if (officeFilter) officeFilter.addEventListener("change", refreshFiltersAndTable);
+
+    try {
+      await loadData();
+    } catch (error) {
+      showLoadError(error);
+      if (tableBody) {
+        tableBody.innerHTML =
+          '<tr><td colspan="7"><div class="empty-state"><strong>Unable to load employees</strong>Please refresh the page or try again.</div></td></tr>';
+      }
+      return;
+    }
 
     populateDirectorateDropdowns();
     refreshFiltersAndTable();

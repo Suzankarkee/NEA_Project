@@ -1,9 +1,12 @@
 from datetime import date
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
+
+from apps.dashboard.models import ActivityLog
+from apps.foreign_visits.models import ForeignVisit
 
 from .models import Directorate, Employee, UserProfile
 
@@ -95,6 +98,11 @@ class UserProfileTests(TestCase):
 
 class EmployeeAPITests(APITestCase):
     def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            username="employee_api_admin",
+            password="AdminPass!987",
+        )
+        self.client.force_authenticate(user=self.admin)
         self.directorate = Directorate.objects.create(
             name="API Directorate",
             code="API",
@@ -192,3 +200,347 @@ class EmployeeAPITests(APITestCase):
         self.assertEqual(response.status_code, 409)
         self.assertIn("error", response.data)
         self.assertTrue(Employee.objects.filter(pk=self.employee.id).exists())
+
+
+class DirectorateAccountAPITests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_superuser(
+            username="admin_api",
+            password="AdminPass!987",
+        )
+        self.directorate = Directorate.objects.create(
+            name="Existing Directorate",
+            code="EXIST",
+        )
+        self.dir_user = User.objects.create_user(
+            username="existing_dir",
+            password="ExistingPass!987",
+        )
+        UserProfile.objects.create(
+            user=self.dir_user,
+            role="DIRECTORATE",
+            directorate=self.directorate,
+        )
+        self.list_url = "/api/employees/directorates/"
+        self.detail_url = f"{self.list_url}{self.directorate.id}/"
+        self.reset_url = f"{self.detail_url}reset-password/"
+        self.client.force_authenticate(user=self.admin)
+
+    def create_payload(self, **overrides):
+        payload = {
+            "name": "Planning Directorate",
+            "code": "PLAN",
+            "username": "planning_dir",
+            "password": "StrongPass!987",
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_admin_list_returns_accounts_with_usage_counts(self):
+        employee = Employee.objects.create(
+            employee_id="NEA-ACC-1",
+            directorate=self.directorate,
+            pan_number="123456789",
+            full_name="Account Employee",
+            designation="Engineer",
+            working_office="Office",
+        )
+        ForeignVisit.objects.create(
+            employee=employee,
+            directorate=self.directorate,
+            sending_office=self.directorate.name,
+            country="Japan",
+            visit_from=date(2026, 1, 1),
+            visit_to=date(2026, 1, 5),
+            ta_provided=True,
+            da_provided=False,
+            remarks="Account list test",
+        )
+
+        response = self.client.get(self.list_url)
+        self.assertEqual(response.status_code, 200)
+        account = next(
+            item for item in response.data
+            if item["id"] == self.directorate.id
+        )
+        self.assertEqual(account["username"], "existing_dir")
+        self.assertTrue(account["is_active"])
+        self.assertEqual(account["employee_count"], 1)
+        self.assertEqual(account["visit_count"], 1)
+        self.assertIsNotNone(account["created_at"])
+
+    def test_admin_can_create_account_and_login(self):
+        response = self.client.post(
+            self.list_url,
+            self.create_payload(),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["name"], "Planning Directorate")
+        self.assertEqual(response.data["code"], "PLAN")
+        self.assertEqual(response.data["username"], "planning_dir")
+        self.assertTrue(response.data["is_active"])
+
+        created = Directorate.objects.get(code="PLAN")
+        profile = UserProfile.objects.select_related("user").get(
+            directorate=created
+        )
+        self.assertEqual(profile.role, "DIRECTORATE")
+        self.assertEqual(profile.user.username, "planning_dir")
+        self.assertIsNotNone(
+            authenticate(
+                username="planning_dir",
+                password="StrongPass!987",
+            )
+        )
+        self.assertTrue(
+            ActivityLog.objects.filter(
+                action="CREATE_DIRECTORATE",
+                object_id=str(created.id),
+            ).exists()
+        )
+
+    def test_create_rejects_duplicate_username_and_weak_password(self):
+        duplicate = self.client.post(
+            self.list_url,
+            self.create_payload(username="existing_dir"),
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertTrue(
+            any("already in use" in msg for msg in duplicate.data["errors"])
+        )
+
+        weak = self.client.post(
+            self.list_url,
+            self.create_payload(
+                name="Weak Password Directorate",
+                code="WEAK",
+                username="weak_dir",
+                password="123",
+            ),
+            format="json",
+        )
+        self.assertEqual(weak.status_code, 400)
+        self.assertTrue(weak.data["errors"])
+        self.assertFalse(
+            Directorate.objects.filter(code="WEAK").exists()
+        )
+
+    def test_partial_patch_preserves_username_and_updates_visit_snapshot(self):
+        employee = Employee.objects.create(
+            employee_id="NEA-ACC-2",
+            directorate=self.directorate,
+            pan_number="123456780",
+            full_name="Snapshot Employee",
+            designation="Engineer",
+            working_office="Office",
+        )
+        visit = ForeignVisit.objects.create(
+            employee=employee,
+            directorate=self.directorate,
+            sending_office=self.directorate.name,
+            country="India",
+            visit_from=date(2026, 2, 1),
+            visit_to=date(2026, 2, 5),
+            ta_provided=False,
+            da_provided=False,
+            remarks="Snapshot test",
+        )
+
+        response = self.client.patch(
+            self.detail_url,
+            {"name": "Renamed Directorate"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["name"], "Renamed Directorate")
+        self.assertEqual(response.data["username"], "existing_dir")
+        visit.refresh_from_db()
+        self.assertEqual(visit.sending_office, "Renamed Directorate")
+        self.assertTrue(
+            ActivityLog.objects.filter(
+                action="UPDATE_DIRECTORATE",
+                model_name="Directorate",
+            ).exists()
+        )
+
+    def test_patch_deactivates_and_reactivates_account(self):
+        deactivated = self.client.patch(
+            self.detail_url,
+            {"is_active": False},
+            format="json",
+        )
+        self.assertEqual(deactivated.status_code, 200)
+        self.assertFalse(deactivated.data["is_active"])
+        self.dir_user.refresh_from_db()
+        self.assertFalse(self.dir_user.is_active)
+        self.assertIsNone(
+            authenticate(
+                username="existing_dir",
+                password="ExistingPass!987",
+            )
+        )
+        self.assertTrue(
+            ActivityLog.objects.filter(
+                action="DEACTIVATE_DIRECTORATE"
+            ).exists()
+        )
+
+        reactivated = self.client.patch(
+            self.detail_url,
+            {"is_active": "true"},
+            format="json",
+        )
+        self.assertEqual(reactivated.status_code, 200)
+        self.assertTrue(reactivated.data["is_active"])
+        self.dir_user.refresh_from_db()
+        self.assertTrue(self.dir_user.is_active)
+        self.assertIsNotNone(
+            authenticate(
+                username="existing_dir",
+                password="ExistingPass!987",
+            )
+        )
+        self.assertTrue(
+            ActivityLog.objects.filter(
+                action="ACTIVATE_DIRECTORATE"
+            ).exists()
+        )
+
+    def test_combined_identity_and_status_update_logs_update(self):
+        response = self.client.patch(
+            self.detail_url,
+            {
+                "name": "Combined Directorate",
+                "is_active": False,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["name"], "Combined Directorate")
+        self.assertFalse(response.data["is_active"])
+        self.assertEqual(response.data["username"], "existing_dir")
+        log = ActivityLog.objects.filter(
+            action="UPDATE_DIRECTORATE"
+        ).order_by("-id").first()
+        self.assertIsNotNone(log)
+        self.assertIn("deactivated", log.description)
+        self.assertFalse(
+            ActivityLog.objects.filter(
+                action="DEACTIVATE_DIRECTORATE"
+            ).exists()
+        )
+
+    def test_reset_password_validates_and_changes_login(self):
+        mismatch = self.client.post(
+            self.reset_url,
+            {
+                "new_password": "NewStrong!987",
+                "confirm_password": "Different!987",
+            },
+            format="json",
+        )
+        self.assertEqual(mismatch.status_code, 400)
+        self.assertTrue(mismatch.data["errors"])
+
+        response = self.client.post(
+            self.reset_url,
+            {
+                "new_password": "NewStrong!987",
+                "confirm_password": "NewStrong!987",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(
+            authenticate(
+                username="existing_dir",
+                password="ExistingPass!987",
+            )
+        )
+        self.assertIsNotNone(
+            authenticate(
+                username="existing_dir",
+                password="NewStrong!987",
+            )
+        )
+        self.assertTrue(
+            ActivityLog.objects.filter(action="RESET_PASSWORD").exists()
+        )
+
+    def test_delete_unused_account_removes_user_and_directorate(self):
+        created = self.client.post(
+            self.list_url,
+            self.create_payload(),
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        created_id = created.data["id"]
+
+        response = self.client.delete(f"{self.list_url}{created_id}/")
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Directorate.objects.filter(pk=created_id).exists())
+        self.assertFalse(
+            get_user_model().objects.filter(username="planning_dir").exists()
+        )
+        self.assertIsNone(
+            authenticate(
+                username="planning_dir",
+                password="StrongPass!987",
+            )
+        )
+
+    def test_delete_blocked_when_employees_exist(self):
+        Employee.objects.create(
+            employee_id="NEA-ACC-3",
+            directorate=self.directorate,
+            pan_number="123456781",
+            full_name="Protected Employee",
+            designation="Engineer",
+            working_office="Office",
+        )
+
+        response = self.client.delete(self.detail_url)
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("error", response.data)
+        self.assertTrue(
+            Directorate.objects.filter(pk=self.directorate.id).exists()
+        )
+        self.dir_user.refresh_from_db()
+        self.assertTrue(self.dir_user.is_active)
+
+    def test_non_admin_cannot_manage_directorate_accounts(self):
+        client = APIClient()
+        client.force_authenticate(user=self.dir_user)
+
+        self.assertEqual(client.get(self.list_url).status_code, 403)
+        self.assertEqual(
+            client.post(
+                self.list_url,
+                self.create_payload(),
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            client.patch(
+                self.detail_url,
+                {"name": "Forbidden"},
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            client.post(
+                self.reset_url,
+                {
+                    "new_password": "NewStrong!987",
+                    "confirm_password": "NewStrong!987",
+                },
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(client.delete(self.detail_url).status_code, 403)

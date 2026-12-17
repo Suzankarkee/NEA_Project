@@ -1,190 +1,259 @@
+
 // Authentication, session management, role-based access enforcement, and shared navigation.
 
 (function (window) {
   "use strict";
 
   var Store = window.NEAStore;
+  var currentUser = null;
 
-  function getSession() {
-    try {
-      var raw = window.sessionStorage.getItem(Store.SESSION_KEY) || window.localStorage.getItem(Store.SESSION_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw);
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function setSession(userObj) {
-    var serialized = JSON.stringify(userObj);
-    try {
-      window.sessionStorage.setItem(Store.SESSION_KEY, serialized);
-      window.localStorage.setItem(Store.SESSION_KEY, serialized);
-    } catch (e) {
-      // Ignore storage errors
-    }
-  }
+  // --------------------------------------------------
+  // Session management
+  // Django session cookies are the authentication source.
+  // --------------------------------------------------
 
   function clearSession() {
+    currentUser = null;
+
+    // Remove old mock sessions so they cannot be reused.
     try {
-      window.sessionStorage.removeItem(Store.SESSION_KEY);
-      window.localStorage.removeItem(Store.SESSION_KEY);
+      if (Store.SESSION_KEY) {
+        window.sessionStorage.removeItem(Store.SESSION_KEY);
+        window.localStorage.removeItem(Store.SESSION_KEY);
+      }
     } catch (e) {
-      // Ignore
+      // Ignore storage errors.
     }
   }
 
-  function getCurrentUser() {
-    var session = getSession();
-    if (!session) return null;
+  // Convert the Django /auth/me/ response into the
+  // frontend user structure used by existing pages.
+  function mapBackendUser(data) {
+    if (!data || !data.username) return null;
 
-    var data = Store.loadData();
-    if (session.role === "ADMIN") {
-      for (var i = 0; i < data.users.length; i++) {
-        if (data.users[i].id === session.userId && data.users[i].role === "ADMIN") {
-          return data.users[i].isActive
-            ? {
-                userId: data.users[i].id,
-                username: data.users[i].username,
-                displayName: data.users[i].displayName,
-                role: "ADMIN",
-                directorateId: null,
-                directorateName: "Central Administration"
-              }
-            : null;
-        }
-      }
-      return null;
+    var role = null;
+
+    if (data.is_superuser === true) {
+      role = "ADMIN";
+    } else if (data.role === "ADMIN" && !data.directorate) {
+      role = "ADMIN";
+    } else if (
+      data.role === "DIRECTORATE" &&
+      data.directorate &&
+      data.directorate.id != null &&
+      data.directorate.name
+    ) {
+      role = "DIRECTORATE";
     }
 
-    if (session.role === "DIRECTORATE") {
-      for (var j = 0; j < data.directorates.length; j++) {
-        var dir = data.directorates[j];
-        if (dir.id === session.directorateId) {
-          if (!dir.isActive) return null;
-          return {
-            userId: dir.id,
-            username: dir.username,
-            displayName: dir.name,
-            role: "DIRECTORATE",
-            directorateId: dir.id,
-            directorateName: dir.name
-          };
-        }
-      }
-    }
+    if (!role) return null;
 
-    return null;
+    return {
+      userId: null,
+      username: data.username,
+      displayName:
+        role === "DIRECTORATE"
+          ? data.directorate.name
+          : "Central Administration",
+      role: role,
+      directorateId:
+        role === "DIRECTORATE" ? data.directorate.id : null,
+      directorateName:
+        role === "DIRECTORATE"
+          ? data.directorate.name
+          : "Central Administration"
+    };
   }
 
-  function authenticate(username, password, selectedRole) {
+  // --------------------------------------------------
+  // Current user
+  // --------------------------------------------------
+
+  async function getCurrentUser() {
+    try {
+      var data = await window.NEAApi.get("/employees/auth/me/");
+
+      currentUser = mapBackendUser(data);
+
+      return currentUser;
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) {
+        currentUser = null;
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  // --------------------------------------------------
+  // Login
+  // --------------------------------------------------
+
+  async function authenticate(username, password, selectedRole) {
     var uname = String(username || "").trim();
     var pwd = String(password || "");
-    var portal = selectedRole ? String(selectedRole).toLowerCase() : "";
+    var portal = selectedRole
+      ? String(selectedRole).toLowerCase()
+      : "";
+
     if (!uname || !pwd) {
-      return { ok: false, error: "Please enter both username and password." };
+      return {
+        ok: false,
+        error: "Please enter both username and password."
+      };
     }
 
-    var data = Store.loadData();
-    var hashed = Store.hashPassword(pwd);
+    try {
+      // Authenticate against Django.
+      await window.NEAApi.post("/employees/auth/login/", {
+        username: uname,
+        password: pwd
+      });
 
-    // Check Admin accounts
-    for (var i = 0; i < data.users.length; i++) {
-      var u = data.users[i];
-      if (u.username.toLowerCase() === uname.toLowerCase()) {
-        if (portal && portal !== "admin") {
-          return { ok: false, error: "This account belongs to Admin Portal. Please select 'प्रशासन (Admin Portal)'." };
-        }
-        if (!u.isActive) {
-          return { ok: false, error: "This account is deactivated. Contact system administrator." };
-        }
-        if (u.passwordHash !== hashed) {
-          return { ok: false, error: "Invalid username or password." };
-        }
-        var adminSession = {
-          userId: u.id,
-          username: u.username,
-          displayName: u.displayName,
-          role: "ADMIN",
-          directorateId: null,
-          directorateName: "Central Administration"
+      // Fetch the authenticated user's actual role.
+      var data = await window.NEAApi.get("/employees/auth/me/");
+      var user = mapBackendUser(data);
+
+      if (!user) {
+        await window.NEAApi.post("/employees/auth/logout/", {});
+        return {
+          ok: false,
+          error:
+            "Your account does not have a valid portal role. Contact the system administrator."
         };
-        setSession(adminSession);
-        Store.addActivityLog(adminSession, "LOGIN", "Admin user '" + u.username + "' logged in.");
-        return { ok: true, user: adminSession };
       }
-    }
 
-    // Check Directorate accounts
-    for (var j = 0; j < data.directorates.length; j++) {
-      var dir = data.directorates[j];
-      if (dir.username.toLowerCase() === uname.toLowerCase()) {
-        if (portal && portal !== "directorate") {
-          return { ok: false, error: "This account belongs to Directorate Portal. Please select 'निर्देशनालय (Directorate Portal)'." };
-        }
-        if (!dir.isActive) {
-          return { ok: false, error: "This Directorate account has been deactivated by Admin." };
-        }
-        if (dir.passwordHash !== hashed) {
-          return { ok: false, error: "Invalid username or password." };
-        }
-        var dirSession = {
-          userId: dir.id,
-          username: dir.username,
-          displayName: dir.name,
-          role: "DIRECTORATE",
-          directorateId: dir.id,
-          directorateName: dir.name
+      // Validate the selected login portal.
+      var expectedRole = null;
+
+      if (portal === "admin") {
+        expectedRole = "ADMIN";
+      } else if (portal === "directorate") {
+        expectedRole = "DIRECTORATE";
+      }
+
+      if (expectedRole && user.role !== expectedRole) {
+        await window.NEAApi.post("/employees/auth/logout/", {});
+
+        return {
+          ok: false,
+          error:
+            user.role === "ADMIN"
+              ? "This account belongs to Admin Portal. Please select 'प्रशासन (Admin Portal)'."
+              : "This account belongs to Directorate Portal. Please select 'निर्देशनालय (Directorate Portal)'."
         };
-        setSession(dirSession);
-        Store.addActivityLog(dirSession, "LOGIN", "Directorate '" + dir.name + "' (" + dir.username + ") logged in.");
-        return { ok: true, user: dirSession };
       }
-    }
 
-    return { ok: false, error: "Invalid username or password." };
+      currentUser = user;
+
+      return {
+        ok: true,
+        user: user
+      };
+    } catch (error) {
+      currentUser = null;
+
+      return {
+        ok: false,
+        error:
+          error.message ||
+          "Unable to sign in. Please check your connection and try again."
+      };
+    }
   }
 
-  function logout() {
-    var user = getCurrentUser();
-    if (user) {
-      Store.addActivityLog(user, "LOGOUT", "User '" + user.username + "' logged out.");
+  // --------------------------------------------------
+  // Logout
+  // --------------------------------------------------
+
+  async function logout() {
+    try {
+      await window.NEAApi.post("/employees/auth/logout/", {});
+    } catch (error) {
+      console.error("Logout request failed:", error);
+    } finally {
+      clearSession();
+      window.location.href = "index.html";
     }
-    clearSession();
-    window.location.href = "index.html";
   }
+
+  // --------------------------------------------------
+  // Role-based redirects
+  // --------------------------------------------------
 
   function redirectByRole(user) {
     if (!user) {
       window.location.href = "index.html";
       return;
     }
-    window.location.href = user.role === "ADMIN" ? "dashboard.html" : "directorate.html";
+
+    if (user.role === "ADMIN") {
+      window.location.href = "dashboard.html";
+    } else if (user.role === "DIRECTORATE") {
+      window.location.href = "directorate.html";
+    } else {
+      window.location.href = "index.html";
+    }
   }
 
-  // Enforce authentication & allowed roles on every protected page
-  function requireAuth(allowedRoles) {
-    var user = getCurrentUser();
+  // --------------------------------------------------
+  // Protected page authentication
+  // --------------------------------------------------
+
+  async function requireAuth(allowedRoles) {
+    var user;
+
+    try {
+      user = await getCurrentUser();
+    } catch (error) {
+      console.error("Unable to verify authentication:", error);
+
+      if (window.NEAUI && window.NEAUI.showToast) {
+        window.NEAUI.showToast(
+          "Unable to connect to the server. Please try again.",
+          "error"
+        );
+      }
+
+      return null;
+    }
+
     if (!user) {
       clearSession();
       window.location.href = "index.html?reason=auth";
       return null;
     }
 
-    if (allowedRoles && allowedRoles.length > 0 && allowedRoles.indexOf(user.role) === -1) {
-      window.location.href = user.role === "ADMIN" ? "dashboard.html?denied=1" : "directorate.html?denied=1";
+    if (
+      allowedRoles &&
+      allowedRoles.length > 0 &&
+      allowedRoles.indexOf(user.role) === -1
+    ) {
+      window.location.href =
+        user.role === "ADMIN"
+          ? "dashboard.html?denied=1"
+          : "directorate.html?denied=1";
+
       return null;
     }
 
     renderSidebar(user);
+
     return user;
   }
+
+  // --------------------------------------------------
+  // Shared sidebar
+  // Existing navigation and layout preserved.
+  // --------------------------------------------------
 
   function renderSidebar(user) {
     var aside = document.getElementById("appSidebar");
     if (!aside) return;
 
-    var currentPage = window.location.pathname.split("/").pop() || "dashboard.html";
+    var currentPage =
+      window.location.pathname.split("/").pop() || "dashboard.html";
 
     var navItems =
       user.role === "ADMIN"
@@ -207,11 +276,23 @@
     var linksHtml = navItems
       .map(function (item) {
         var cls = item.href === currentPage ? ' class="active"' : "";
-        return '<a href="' + item.href + '"' + cls + ">" + Store.escapeHtml(item.label) + "</a>";
+
+        return (
+          '<a href="' +
+          item.href +
+          '"' +
+          cls +
+          ">" +
+          Store.escapeHtml(item.label) +
+          "</a>"
+        );
       })
       .join("");
 
-    var roleSubtitle = user.role === "ADMIN" ? "प्रशासन (Admin)" : "निर्देशनालय (Directorate)";
+    var roleSubtitle =
+      user.role === "ADMIN"
+        ? "प्रशासन (Admin)"
+        : "निर्देशनालय (Directorate)";
 
     aside.innerHTML =
       "<div>" +
@@ -221,10 +302,18 @@
       '<button type="button" class="sidebar-close-btn" id="btnCloseSidebar" aria-label="Close navigation">&times;</button>' +
       "</div>" +
       '<div class="sidebar-user">' +
-      "<strong>" + Store.escapeHtml(user.displayName) + "</strong>" +
-      "<span>" + Store.escapeHtml(roleSubtitle) + " • @" + Store.escapeHtml(user.username) + "</span>" +
+      "<strong>" +
+      Store.escapeHtml(user.displayName) +
+      "</strong>" +
+      "<span>" +
+      Store.escapeHtml(roleSubtitle) +
+      " • @" +
+      Store.escapeHtml(user.username) +
+      "</span>" +
       "</div>" +
-      '<nav class="menu">' + linksHtml + "</nav>" +
+      '<nav class="menu">' +
+      linksHtml +
+      "</nav>" +
       "</div>" +
       '<div class="sidebar-footer">' +
       '<button type="button" class="btn btn-light btn-sm" id="btnChangeOwnPwd" style="width:100%;">Change Password</button>' +
@@ -232,6 +321,7 @@
       "</div>";
 
     var backdrop = document.getElementById("sidebarBackdrop");
+
     if (!backdrop) {
       backdrop = document.createElement("div");
       backdrop.id = "sidebarBackdrop";
@@ -245,20 +335,25 @@
     }
 
     var headerEl = document.querySelector(".main .header");
+
     if (headerEl && !document.getElementById("btnToggleSidebar")) {
       var toggleBtn = document.createElement("button");
+
       toggleBtn.type = "button";
       toggleBtn.id = "btnToggleSidebar";
       toggleBtn.className = "sidebar-toggle-btn";
       toggleBtn.setAttribute("aria-label", "Open navigation");
       toggleBtn.innerHTML = "&#9776;";
+
       toggleBtn.addEventListener("click", function () {
         setSidebarOpen(!aside.classList.contains("open"));
       });
+
       headerEl.insertBefore(toggleBtn, headerEl.firstChild);
     }
 
     var closeSidebarBtn = document.getElementById("btnCloseSidebar");
+
     if (closeSidebarBtn) {
       closeSidebarBtn.addEventListener("click", function () {
         setSidebarOpen(false);
@@ -282,6 +377,7 @@
     });
 
     var logoutBtn = document.getElementById("btnLogout");
+
     if (logoutBtn) {
       logoutBtn.addEventListener("click", function (e) {
         e.preventDefault();
@@ -290,6 +386,7 @@
     }
 
     var pwdBtn = document.getElementById("btnChangeOwnPwd");
+
     if (pwdBtn) {
       pwdBtn.addEventListener("click", function () {
         openChangePasswordModal(user);
@@ -297,51 +394,98 @@
     }
   }
 
+  // --------------------------------------------------
+  // Change password
+  // Existing modal design preserved.
+  // --------------------------------------------------
+
+  function getPasswordError(error) {
+    var data = error.data;
+
+    if (data) {
+      if (typeof data.detail === "string") return data.detail;
+      if (typeof data.error === "string") return data.error;
+      if (typeof data.message === "string") return data.message;
+
+      if (data.errors && typeof data.errors === "object") {
+        return Object.keys(data.errors)
+          .map(function (key) {
+            var value = data.errors[key];
+            return Array.isArray(value) ? value.join(" ") : String(value);
+          })
+          .join(" ");
+      }
+
+      var messages = Object.keys(data)
+        .map(function (key) {
+          var value = data[key];
+          return Array.isArray(value) ? value.join(" ") : String(value);
+        })
+        .filter(Boolean);
+
+      if (messages.length) return messages.join(" ");
+    }
+
+    return error.message || "Unable to update password. Please try again.";
+  }
+
   function openChangePasswordModal(user) {
     var existing = document.getElementById("ownPasswordModal");
+
     if (!existing) {
       existing = document.createElement("div");
       existing.id = "ownPasswordModal";
       existing.className = "modal-backdrop";
+
       existing.innerHTML =
         '<div class="modal" style="max-width:440px;">' +
         '<div class="modal-header"><h3>Change Account Password</h3>' +
         '<button type="button" class="modal-close" data-close-modal="ownPasswordModal">&times;</button></div>' +
         '<div id="ownPwdMsg" class="form-message" hidden></div>' +
         '<form id="ownPwdForm">' +
-        '<div class="form-group"><label for="ownCurrentPwd">Current Password</label>' +
+        '<div class="form-group"><label for="ownCurrentPwd">Current Password <span class="required-star" aria-hidden="true">*</span></label>' +
         '<input id="ownCurrentPwd" type="password" required /></div>' +
-        '<div class="form-group"><label for="ownNewPwd">New Password (min 6 characters)</label>' +
-        '<input id="ownNewPwd" type="password" minlength="6" required /></div>' +
-        '<div class="form-group"><label for="ownConfirmPwd">Confirm New Password</label>' +
-        '<input id="ownConfirmPwd" type="password" minlength="6" required /></div>' +
+        '<div class="form-group"><label for="ownNewPwd">New Password (min 8 characters) <span class="required-star" aria-hidden="true">*</span></label>' +
+        '<input id="ownNewPwd" type="password" minlength="8" required /></div>' +
+        '<div class="form-group"><label for="ownConfirmPwd">Confirm New Password <span class="required-star" aria-hidden="true">*</span></label>' +
+        '<input id="ownConfirmPwd" type="password" minlength="8" required /></div>' +
         '<div class="form-actions" style="justify-content:flex-end;">' +
         '<button type="button" class="btn btn-light" data-close-modal="ownPasswordModal">Cancel</button>' +
         '<button type="submit" class="btn">Update Password</button>' +
         "</div></form></div>";
+
       document.body.appendChild(existing);
+    }
+
+    if (window.NEAUI && typeof window.NEAUI.initPasswordToggles === "function") {
+      window.NEAUI.initPasswordToggles(existing);
     }
 
     var msgBox = document.getElementById("ownPwdMsg");
     msgBox.hidden = true;
+
     var form = document.getElementById("ownPwdForm");
     form.reset();
 
     var cloned = form.cloneNode(true);
     form.parentNode.replaceChild(cloned, form);
-    cloned.addEventListener("submit", function (e) {
+
+    cloned.addEventListener("submit", async function (e) {
       e.preventDefault();
+
       var currentPwd = document.getElementById("ownCurrentPwd").value;
       var newPwd = document.getElementById("ownNewPwd").value;
       var confirmPwd = document.getElementById("ownConfirmPwd").value;
       var msg = document.getElementById("ownPwdMsg");
+      var submitBtn = cloned.querySelector('button[type="submit"]');
 
-      if (newPwd.length < 6) {
+      if (newPwd.length < 8) {
         msg.className = "form-message error";
-        msg.textContent = "New password must be at least 6 characters.";
+        msg.textContent = "New password must be at least 8 characters.";
         msg.hidden = false;
         return;
       }
+
       if (newPwd !== confirmPwd) {
         msg.className = "form-message error";
         msg.textContent = "New password and confirmation do not match.";
@@ -349,103 +493,143 @@
         return;
       }
 
-      var db = Store.loadData();
-      var currentHash = Store.hashPassword(currentPwd);
-      var newHash = Store.hashPassword(newPwd);
-      var updated = false;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Updating...";
 
-      if (user.role === "ADMIN") {
-        for (var i = 0; i < db.users.length; i++) {
-          if (db.users[i].id === user.userId) {
-            if (db.users[i].passwordHash !== currentHash) {
-              msg.className = "form-message error";
-              msg.textContent = "Current password is incorrect.";
-              msg.hidden = false;
-              return;
-            }
-            db.users[i].passwordHash = newHash;
-            updated = true;
-            break;
-          }
-        }
-      } else {
-        for (var j = 0; j < db.directorates.length; j++) {
-          if (db.directorates[j].id === user.directorateId) {
-            if (db.directorates[j].passwordHash !== currentHash) {
-              msg.className = "form-message error";
-              msg.textContent = "Current password is incorrect.";
-              msg.hidden = false;
-              return;
-            }
-            db.directorates[j].passwordHash = newHash;
-            updated = true;
-            break;
-          }
-        }
-      }
+      try {
+        await window.NEAApi.post("/employees/auth/change-password/", {
+          old_password: currentPwd,
+          new_password: newPwd,
+          confirm_password: confirmPwd
+        });
 
-      if (updated) {
-        Store.saveData(db);
-        Store.addActivityLog(user, "CHANGE_PASSWORD", "Account '@" + user.username + "' updated its password.");
         window.NEAUI.closeModal("ownPasswordModal");
-        window.NEAUI.showToast("Password updated successfully.", "success");
+        window.NEAUI.showToast(
+          "Password updated successfully.",
+          "success"
+        );
+      } catch (error) {
+        msg.className = "form-message error";
+        msg.textContent = getPasswordError(error);
+        msg.hidden = false;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Update Password";
       }
     });
 
     window.NEAUI.openModal("ownPasswordModal");
   }
 
-  // Initialize Login Page when present
+  // --------------------------------------------------
+  // Login page initialization
+  // --------------------------------------------------
+
   window.addEventListener("DOMContentLoaded", function () {
     var loginForm = document.getElementById("loginForm");
     if (!loginForm) return;
 
-    var existingUser = getCurrentUser();
-    if (existingUser) {
-      redirectByRole(existingUser);
-      return;
-    }
+    var loginMsg = document.getElementById("loginMessage");
+    var submitBtn = loginForm.querySelector('button[type="submit"]');
 
     var params = new URLSearchParams(window.location.search);
-    var loginMsg = document.getElementById("loginMessage");
+
     if (params.get("reason") === "auth" && loginMsg) {
       loginMsg.className = "form-message error";
-      loginMsg.textContent = "Please sign in to access the NEA Foreign Visit Portal.";
+      loginMsg.textContent =
+        "Please sign in to access the NEA Foreign Visit Portal.";
       loginMsg.hidden = false;
     }
 
-    loginForm.addEventListener("submit", function (e) {
+    if (params.get("denied") === "1" && loginMsg) {
+      loginMsg.className = "form-message error";
+      loginMsg.textContent =
+        "You do not have permission to access that page.";
+      loginMsg.hidden = false;
+    }
+
+    // Check whether the user already has a valid Django session.
+    (async function () {
+      try {
+        var existingUser = await getCurrentUser();
+
+        if (existingUser) {
+          redirectByRole(existingUser);
+        }
+      } catch (error) {
+        console.error("Unable to check existing session:", error);
+
+        if (loginMsg) {
+          loginMsg.className = "form-message error";
+          loginMsg.textContent =
+            "Unable to connect to the server. Please try again.";
+          loginMsg.hidden = false;
+        }
+      }
+    })();
+
+    loginForm.addEventListener("submit", async function (e) {
       e.preventDefault();
+
       var roleEl = document.getElementById("role");
       var selectedRole = roleEl ? roleEl.value : "";
       var username = document.getElementById("username").value;
       var password = document.getElementById("password").value;
 
-      var result = authenticate(username, password, selectedRole);
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Signing In...";
+      }
+
+      if (loginMsg) {
+        loginMsg.hidden = true;
+      }
+
+      var result = await authenticate(
+        username,
+        password,
+        selectedRole
+      );
+
       if (!result.ok) {
         if (loginMsg) {
           loginMsg.className = "form-message error";
           loginMsg.textContent = result.error;
           loginMsg.hidden = false;
         }
+
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Sign In";
+        }
+
         return;
       }
 
       redirectByRole(result.user);
     });
 
+    // Retain the existing local demo-data reset feature.
+    // This does not affect Django authentication.
     var resetBtn = document.getElementById("resetDemoBtn");
+
     if (resetBtn) {
       resetBtn.addEventListener("click", function () {
         Store.resetDemoData();
+
         if (loginMsg) {
           loginMsg.className = "form-message success";
-          loginMsg.textContent = "Demo database reset to initial state.";
+          loginMsg.textContent =
+            "Demo database reset to initial state.";
           loginMsg.hidden = false;
         }
       });
     }
   });
+
+  // --------------------------------------------------
+  // Public authentication interface
+  // --------------------------------------------------
 
   window.NEAAuth = {
     getCurrentUser: getCurrentUser,
@@ -454,4 +638,5 @@
     requireAuth: requireAuth,
     redirectByRole: redirectByRole
   };
+
 })(window);

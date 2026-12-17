@@ -41,6 +41,11 @@ class DashboardAPITests(APITestCase):
             username="dashboard_user",
             password="testpass",
         )
+        self.admin = get_user_model().objects.create_superuser(
+            username="dashboard_admin",
+            password="AdminPass!987",
+        )
+        self.client.force_authenticate(user=self.admin)
         ActivityLog.objects.create(
             user=self.user,
             action="LOGIN",
@@ -90,5 +95,24 @@ class DashboardAPITests(APITestCase):
             activity["action"]: activity["username"]
             for activity in response.data
         }
+        roles = {
+            activity["action"]: activity["role"]
+            for activity in response.data
+        }
         self.assertEqual(usernames["LOGIN"], "dashboard_user")
         self.assertIsNone(usernames["LOGOUT"])
+        self.assertEqual(roles["LOGIN"], "USER")
+        self.assertEqual(roles["LOGOUT"], "SYSTEM")
+
+    def test_recent_activities_limit_query(self):
+        limited = self.client.get("/api/dashboard/activities/?limit=1")
+        self.assertEqual(limited.status_code, 200)
+        self.assertEqual(len(limited.data), 1)
+
+        invalid = self.client.get("/api/dashboard/activities/?limit=not-a-number")
+        self.assertEqual(invalid.status_code, 200)
+        self.assertEqual(len(invalid.data), 2)
+
+        clamped = self.client.get("/api/dashboard/activities/?limit=5000")
+        self.assertEqual(clamped.status_code, 200)
+        self.assertEqual(len(clamped.data), 2)

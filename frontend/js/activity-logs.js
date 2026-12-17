@@ -4,6 +4,7 @@
   "use strict";
 
   var Store = window.NEAStore;
+  var Api = window.NEAApi;
 
   function matchesCategory(action, category) {
     if (category === "ALL") return true;
@@ -15,27 +16,38 @@
     return true;
   }
 
-  window.addEventListener("DOMContentLoaded", function () {
-    var user = window.NEAAuth.requireAuth(["ADMIN"]);
+  function showLoadError(error) {
+    console.error("Unable to load activity logs:", error);
+    if (window.NEAUI && window.NEAUI.showToast) {
+      window.NEAUI.showToast(
+        error.message || "Unable to load activity logs. Please try again.",
+        "error"
+      );
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", async function () {
+    var user = await window.NEAAuth.requireAuth(["ADMIN"]);
     if (!user) return;
 
     var searchEl = document.getElementById("logSearch");
     var categoryEl = document.getElementById("logCategoryFilter");
     var bodyEl = document.getElementById("activityLogsBody");
     var countBadge = document.getElementById("logCountBadge");
+    var logs = [];
 
     function renderLogs() {
-      var db = Store.loadData();
       var q = searchEl ? searchEl.value.trim().toLowerCase() : "";
       var cat = categoryEl ? categoryEl.value : "ALL";
 
-      var filtered = db.activityLogs.filter(function (log) {
-        if (!matchesCategory(log.action, cat)) return false;
+      var filtered = logs.filter(function (log) {
+        var action = String(log.action || "");
+        if (!matchesCategory(action, cat)) return false;
         if (!q) return true;
         return (
-          log.user.toLowerCase().indexOf(q) !== -1 ||
-          log.action.toLowerCase().indexOf(q) !== -1 ||
-          log.description.toLowerCase().indexOf(q) !== -1
+          String(log.user || "").toLowerCase().indexOf(q) !== -1 ||
+          action.toLowerCase().indexOf(q) !== -1 ||
+          String(log.description || "").toLowerCase().indexOf(q) !== -1
         );
       });
 
@@ -64,6 +76,19 @@
 
     if (searchEl) searchEl.addEventListener("input", renderLogs);
     if (categoryEl) categoryEl.addEventListener("change", renderLogs);
+
+    try {
+      var data = await Api.get("/dashboard/activities/?limit=1000");
+      logs = data.map(Api.mapActivity);
+    } catch (error) {
+      showLoadError(error);
+      if (bodyEl) {
+        bodyEl.innerHTML =
+          '<tr><td colspan="5"><div class="empty-state"><strong>Unable to load activity logs</strong>Please refresh the page or try again.</div></td></tr>';
+      }
+      return;
+    }
+
     renderLogs();
   });
 })(window);

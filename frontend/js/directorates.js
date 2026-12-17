@@ -4,19 +4,7 @@
   "use strict";
 
   var Store = window.NEAStore;
-
-  function usernameExists(username, excludeDirectorateId, db) {
-    var lower = String(username || "").trim().toLowerCase();
-    for (var i = 0; i < db.users.length; i++) {
-      if (db.users[i].username.toLowerCase() === lower) return true;
-    }
-    for (var j = 0; j < db.directorates.length; j++) {
-      if (db.directorates[j].id !== excludeDirectorateId && db.directorates[j].username.toLowerCase() === lower) {
-        return true;
-      }
-    }
-    return false;
-  }
+  var Api = window.NEAApi;
 
   function showMessage(el, type, text) {
     if (!el) return;
@@ -25,12 +13,35 @@
     el.hidden = false;
   }
 
+  function showLoadError(error) {
+    console.error("Unable to load directorate accounts:", error);
+    if (window.NEAUI && window.NEAUI.showToast) {
+      window.NEAUI.showToast(
+        error.message || "Unable to load directorate accounts. Please try again.",
+        "error"
+      );
+    }
+  }
+
+  function setSubmitting(form, isSubmitting, busyLabel) {
+    var btn = form ? form.querySelector('button[type="submit"]') : null;
+    if (!btn) return;
+    if (isSubmitting) {
+      btn.dataset.originalLabel = btn.textContent;
+      btn.disabled = true;
+      if (busyLabel) btn.textContent = busyLabel;
+    } else {
+      btn.disabled = false;
+      if (btn.dataset.originalLabel) btn.textContent = btn.dataset.originalLabel;
+    }
+  }
+
   function initCreateDirectorate(user) {
     var form = document.getElementById("createDirectorateForm");
     var msgEl = document.getElementById("createDirMessage");
     if (!form) return;
 
-    form.addEventListener("submit", function (e) {
+    form.addEventListener("submit", async function (e) {
       e.preventDefault();
       var name = document.getElementById("dirName").value.trim();
       var code = document.getElementById("dirCode").value.trim();
@@ -46,8 +57,8 @@
         showMessage(msgEl, "error", "Username must be 3-30 characters (letters, numbers, _, ., -).");
         return;
       }
-      if (password.length < 6) {
-        showMessage(msgEl, "error", "Temporary password must be at least 6 characters.");
+      if (password.length < 8) {
+        showMessage(msgEl, "error", "Temporary password must be at least 8 characters.");
         return;
       }
       if (password !== confirmPassword) {
@@ -55,37 +66,30 @@
         return;
       }
 
-      var db = Store.loadData();
-      if (usernameExists(username, null, db)) {
-        showMessage(msgEl, "error", "Username '" + username + "' is already in use. Choose a unique username.");
-        return;
+      setSubmitting(form, true, "Creating...");
+
+      try {
+        var created = await Api.post("/employees/directorates/", {
+          name: name,
+          code: code,
+          username: username,
+          password: password
+        });
+
+        form.reset();
+        var createdName = created && created.name ? created.name : name;
+        var createdUsername = created && created.username ? created.username : username;
+        showMessage(
+          msgEl,
+          "success",
+          "Directorate account '" + createdName + "' (@" + createdUsername + ") created successfully. Share the credentials securely with the Directorate."
+        );
+        window.NEAUI.showToast("Directorate account created.", "success");
+      } catch (error) {
+        showMessage(msgEl, "error", error.message || "Unable to create directorate account.");
+      } finally {
+        setSubmitting(form, false);
       }
-
-      var newDir = {
-        id: Store.nextId(db.directorates),
-        name: name,
-        code: code || name.split(" ").map(function (w) { return w[0] || ""; }).join("").toUpperCase().slice(0, 6),
-        username: username,
-        passwordHash: Store.hashPassword(password),
-        isActive: true,
-        createdAt: new Date().toISOString()
-      };
-
-      db.directorates.push(newDir);
-      Store.saveData(db);
-      Store.addActivityLog(
-        user,
-        "CREATE_DIRECTORATE",
-        "Created Directorate account '@" + username + "' for " + name + "."
-      );
-
-      form.reset();
-      showMessage(
-        msgEl,
-        "success",
-        "Directorate account '" + name + "' (@" + username + ") created successfully. Share the credentials securely with the Directorate."
-      );
-      window.NEAUI.showToast("Directorate account created.", "success");
     });
   }
 
@@ -95,25 +99,37 @@
     var statusFilter = document.getElementById("dirStatusFilter");
     if (!tableBody) return;
 
+    var directorates = [];
+
+    function findDirectorate(id) {
+      var numericId = Number(id);
+      for (var i = 0; i < directorates.length; i++) {
+        if (directorates[i].id === numericId) return directorates[i];
+      }
+      return null;
+    }
+
     function renderTable() {
-      var db = Store.loadData();
       var q = searchInput ? searchInput.value.trim().toLowerCase() : "";
       var st = statusFilter ? statusFilter.value : "ALL";
 
-      var list = db.directorates.filter(function (d) {
+      var list = directorates.filter(function (d) {
         if (st === "ACTIVE" && !d.isActive) return false;
         if (st === "INACTIVE" && d.isActive) return false;
         if (!q) return true;
         return (
-          d.name.toLowerCase().indexOf(q) !== -1 ||
-          d.username.toLowerCase().indexOf(q) !== -1 ||
-          (d.code || "").toLowerCase().indexOf(q) !== -1
+          String(d.name || "").toLowerCase().indexOf(q) !== -1 ||
+          String(d.username || "").toLowerCase().indexOf(q) !== -1 ||
+          String(d.code || "").toLowerCase().indexOf(q) !== -1
         );
       });
 
-      document.getElementById("dirTotalCount").textContent = db.directorates.length;
-      document.getElementById("dirActiveCount").textContent = db.directorates.filter(function (d) { return d.isActive; }).length;
-      document.getElementById("dirInactiveCount").textContent = db.directorates.filter(function (d) { return !d.isActive; }).length;
+      var totalEl = document.getElementById("dirTotalCount");
+      var activeEl = document.getElementById("dirActiveCount");
+      var inactiveEl = document.getElementById("dirInactiveCount");
+      if (totalEl) totalEl.textContent = directorates.length;
+      if (activeEl) activeEl.textContent = directorates.filter(function (d) { return d.isActive; }).length;
+      if (inactiveEl) inactiveEl.textContent = directorates.filter(function (d) { return !d.isActive; }).length;
 
       if (list.length === 0) {
         tableBody.innerHTML =
@@ -123,18 +139,21 @@
 
       tableBody.innerHTML = list
         .map(function (d) {
-          var empCount = db.employees.filter(function (e) { return e.directorateId === d.id; }).length;
-          var visitCount = db.foreignVisits.filter(function (v) { return v.directorateId === d.id; }).length;
+          var empCount = Number(d.employeeCount) || 0;
+          var visitCount = Number(d.visitCount) || 0;
           var statusHtml = d.isActive
             ? '<span class="badge badge-active">Active</span>'
             : '<span class="badge badge-inactive">Deactivated</span>';
           var toggleLabel = d.isActive ? "Deactivate" : "Activate";
           var toggleClass = d.isActive ? "btn-warning" : "btn-success";
+          var usernameHtml = d.username
+            ? "<code>@" + Store.escapeHtml(d.username) + "</code>"
+            : "<span style='color:#94a3b8;'>No account</span>";
 
           return (
             "<tr>" +
             "<td><strong>" + Store.escapeHtml(d.name) + "</strong><br /><span style='color:#64748b;font-size:11px;'>Code: " + Store.escapeHtml(d.code || "-") + "</span></td>" +
-            "<td><code>@" + Store.escapeHtml(d.username) + "</code></td>" +
+            "<td>" + usernameHtml + "</td>" +
             "<td>" + empCount + " employees / " + visitCount + " visits</td>" +
             "<td>" + Store.escapeHtml(Store.formatDateTime(d.createdAt)) + "</td>" +
             "<td>" + statusHtml + "</td>" +
@@ -150,10 +169,22 @@
         .join("");
     }
 
+    async function loadDirectorates() {
+      try {
+        var data = await Api.get("/employees/directorates/");
+        directorates = data.map(Api.mapDirectorate);
+        renderTable();
+      } catch (error) {
+        showLoadError(error);
+        tableBody.innerHTML =
+          '<tr><td colspan="7"><div class="empty-state"><strong>Unable to load Directorate accounts</strong>Please refresh the page or try again.</div></td></tr>';
+      }
+    }
+
     // Edit Directorate modal
     var editForm = document.getElementById("editDirectorateForm");
     if (editForm) {
-      editForm.addEventListener("submit", function (e) {
+      editForm.addEventListener("submit", async function (e) {
         e.preventDefault();
         var id = Number(document.getElementById("editDirId").value);
         var name = document.getElementById("editDirName").value.trim();
@@ -165,52 +196,46 @@
           showMessage(msg, "error", "Directorate name and username are required.");
           return;
         }
-
-        var db = Store.loadData();
-        if (usernameExists(username, id, db)) {
-          showMessage(msg, "error", "Username '" + username + "' is already used by another account.");
+        if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+          showMessage(msg, "error", "Username must be 3-30 characters (letters, numbers, _, ., -).");
           return;
         }
 
-        var oldName = "";
-        for (var i = 0; i < db.directorates.length; i++) {
-          if (db.directorates[i].id === id) {
-            oldName = db.directorates[i].name;
-            db.directorates[i].name = name;
-            db.directorates[i].code = code;
-            db.directorates[i].username = username;
-            break;
-          }
-        }
-        // Keep sending_office consistent if Directorate name changed
-        if (oldName && oldName !== name) {
-          for (var k = 0; k < db.foreignVisits.length; k++) {
-            if (db.foreignVisits[k].directorateId === id) {
-              db.foreignVisits[k].sending_office = name;
-            }
-          }
-        }
+        setSubmitting(editForm, true, "Saving...");
 
-        Store.saveData(db);
-        Store.addActivityLog(user, "UPDATE_DIRECTORATE", "Updated Directorate '" + name + "' (@" + username + ").");
-        window.NEAUI.closeModal("editDirectorateModal");
-        window.NEAUI.showToast("Directorate details updated.", "success");
-        renderTable();
+        try {
+          await Api.patch("/employees/directorates/" + id + "/", {
+            name: name,
+            code: code,
+            username: username
+          });
+          window.NEAUI.closeModal("editDirectorateModal");
+          window.NEAUI.showToast("Directorate details updated.", "success");
+          await loadDirectorates();
+        } catch (error) {
+          showMessage(msg, "error", error.message || "Unable to update Directorate details.");
+        } finally {
+          setSubmitting(editForm, false);
+        }
       });
     }
 
     // Reset password modal
     var resetForm = document.getElementById("resetDirPasswordForm");
     if (resetForm) {
-      resetForm.addEventListener("submit", function (e) {
+      resetForm.addEventListener("submit", async function (e) {
         e.preventDefault();
         var id = Number(document.getElementById("resetDirId").value);
         var pwd = document.getElementById("resetTempPwd").value;
         var confirmPwd = document.getElementById("resetConfirmPwd").value;
         var msg = document.getElementById("resetDirMsg");
 
-        if (pwd.length < 6) {
-          showMessage(msg, "error", "Temporary password must be at least 6 characters.");
+        if (!id) {
+          showMessage(msg, "error", "Please select a Directorate account.");
+          return;
+        }
+        if (pwd.length < 8) {
+          showMessage(msg, "error", "Temporary password must be at least 8 characters.");
           return;
         }
         if (pwd !== confirmPwd) {
@@ -218,19 +243,21 @@
           return;
         }
 
-        var db = Store.loadData();
-        var targetName = "";
-        for (var i = 0; i < db.directorates.length; i++) {
-          if (db.directorates[i].id === id) {
-            db.directorates[i].passwordHash = Store.hashPassword(pwd);
-            targetName = db.directorates[i].name + " (@" + db.directorates[i].username + ")";
-            break;
-          }
+        setSubmitting(resetForm, true, "Resetting...");
+
+        try {
+          await Api.post("/employees/directorates/" + id + "/reset-password/", {
+            new_password: pwd,
+            confirm_password: confirmPwd
+          });
+          window.NEAUI.closeModal("resetDirPasswordModal");
+          window.NEAUI.showToast("Password reset successfully.", "success");
+          await loadDirectorates();
+        } catch (error) {
+          showMessage(msg, "error", error.message || "Unable to reset password.");
+        } finally {
+          setSubmitting(resetForm, false);
         }
-        Store.saveData(db);
-        Store.addActivityLog(user, "RESET_PASSWORD", "Admin reset password for Directorate " + targetName + ".");
-        window.NEAUI.closeModal("resetDirPasswordModal");
-        window.NEAUI.showToast("Password reset successfully.", "success");
       });
     }
 
@@ -241,86 +268,62 @@
       var delId = e.target.getAttribute("data-del-dir");
 
       if (editId) {
-        var dir = Store.findDirectorateById(editId);
+        var dir = findDirectorate(editId);
         if (!dir) return;
         document.getElementById("editDirId").value = dir.id;
         document.getElementById("editDirName").value = dir.name;
         document.getElementById("editDirCode").value = dir.code || "";
-        document.getElementById("editDirUsername").value = dir.username;
+        document.getElementById("editDirUsername").value = dir.username || "";
         document.getElementById("editDirMsg").hidden = true;
         window.NEAUI.openModal("editDirectorateModal");
       } else if (resetId) {
-        var resetDir = Store.findDirectorateById(resetId);
+        var resetDir = findDirectorate(resetId);
         if (!resetDir) return;
+        resetForm.reset();
         document.getElementById("resetDirId").value = resetDir.id;
-        document.getElementById("resetDirTarget").textContent = resetDir.name + " (@" + resetDir.username + ")";
-        document.getElementById("resetDirPasswordForm").reset();
+        document.getElementById("resetDirTarget").textContent = resetDir.name + " (@" + (resetDir.username || "") + ")";
         document.getElementById("resetDirMsg").hidden = true;
         window.NEAUI.openModal("resetDirPasswordModal");
       } else if (toggleId) {
-        var target = Store.findDirectorateById(toggleId);
+        var target = findDirectorate(toggleId);
         if (!target) return;
         var nextState = !target.isActive;
         var actionWord = nextState ? "Activate" : "Deactivate";
         window.NEAUI.confirmDialog(
           actionWord + " Directorate Account",
-          actionWord + " account '@" + target.username + "' (" + target.name + ")? " +
+          actionWord + " account '@" + (target.username || "") + "' (" + target.name + ")? " +
             (nextState ? "They will regain portal access." : "They will immediately be prevented from logging in."),
-          function () {
-            var db = Store.loadData();
-            for (var i = 0; i < db.directorates.length; i++) {
-              if (db.directorates[i].id === target.id) {
-                db.directorates[i].isActive = nextState;
-                break;
-              }
+          async function () {
+            try {
+              await Api.patch("/employees/directorates/" + target.id + "/", {
+                is_active: nextState
+              });
+              window.NEAUI.showToast("Account " + actionWord.toLowerCase() + "d.", "success");
+              await loadDirectorates();
+            } catch (error) {
+              window.NEAUI.showToast(error.message || "Unable to update account status.", "error");
             }
-            Store.saveData(db);
-            Store.addActivityLog(
-              user,
-              nextState ? "ACTIVATE_DIRECTORATE" : "DEACTIVATE_DIRECTORATE",
-              actionWord + "d Directorate account '@" + target.username + "' (" + target.name + ")."
-            );
-            window.NEAUI.showToast("Account " + actionWord.toLowerCase() + "d.", "success");
-            renderTable();
           }
         );
       } else if (delId) {
-        var delDir = Store.findDirectorateById(delId);
+        var delDir = findDirectorate(delId);
         if (!delDir) return;
-        var latestDb = Store.loadData();
-        var linkedEmpCount = latestDb.employees.filter(function (emp) { return emp.directorateId === delDir.id; }).length;
-        var linkedVisitCount = latestDb.foreignVisits.filter(function (v) { return v.directorateId === delDir.id; }).length;
-        var extraParts = [];
-        if (linkedEmpCount > 0) extraParts.push(linkedEmpCount + " employee(s)");
-        if (linkedVisitCount > 0) extraParts.push(linkedVisitCount + " foreign visit record(s)");
-        var extraWarn = extraParts.length > 0
-          ? " This will also remove " + extraParts.join(" and ") + " assigned to this directorate."
-          : "";
+        var linkedEmpCount = Number(delDir.employeeCount) || 0;
+        var linkedVisitCount = Number(delDir.visitCount) || 0;
+        var extraWarn = linkedEmpCount > 0 || linkedVisitCount > 0
+          ? " This directorate has " + linkedEmpCount + " employee(s) and " + linkedVisitCount + " foreign visit record(s); it cannot be deleted until those records are removed."
+          : " This action cannot be undone.";
         window.NEAUI.confirmDialog(
           "Delete Directorate Account",
-          "Permanently delete Directorate account '@" + delDir.username + "' (" + delDir.name + ")?" + extraWarn,
-          function () {
-            var db = Store.loadData();
-            var deletedEmpIds = {};
-            db.directorates = db.directorates.filter(function (item) { return item.id !== delDir.id; });
-            db.employees = db.employees.filter(function (emp) {
-              if (emp.directorateId === delDir.id) {
-                deletedEmpIds[emp.id] = true;
-                return false;
-              }
-              return true;
-            });
-            db.foreignVisits = db.foreignVisits.filter(function (v) {
-              return v.directorateId !== delDir.id && !deletedEmpIds[v.employeeId];
-            });
-            Store.saveData(db);
-            Store.addActivityLog(
-              user,
-              "DELETE_DIRECTORATE",
-              "Deleted Directorate account '@" + delDir.username + "' (" + delDir.name + ")."
-            );
-            window.NEAUI.showToast("Directorate account deleted.", "success");
-            renderTable();
+          "Permanently delete Directorate account '@" + (delDir.username || "") + "' (" + delDir.name + ")?" + extraWarn,
+          async function () {
+            try {
+              await Api.delete("/employees/directorates/" + delDir.id + "/");
+              window.NEAUI.showToast("Directorate account deleted.", "success");
+              await loadDirectorates();
+            } catch (error) {
+              window.NEAUI.showToast(error.message || "Unable to delete Directorate account.", "error");
+            }
           }
         );
       }
@@ -328,11 +331,11 @@
 
     if (searchInput) searchInput.addEventListener("input", renderTable);
     if (statusFilter) statusFilter.addEventListener("change", renderTable);
-    renderTable();
+    loadDirectorates();
   }
 
-  window.addEventListener("DOMContentLoaded", function () {
-    var user = window.NEAAuth.requireAuth(["ADMIN"]);
+  window.addEventListener("DOMContentLoaded", async function () {
+    var user = await window.NEAAuth.requireAuth(["ADMIN"]);
     if (!user) return;
 
     var page = document.body.getAttribute("data-page");
