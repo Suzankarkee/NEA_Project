@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Agency Management</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-page="agencies">
+  <div class="wrapper">
+    <aside class="sidebar" id="appSidebar"></aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Agency Master &amp; History</h1>
+        <div class="header-actions">
+          <span class="pill" id="agencyRolePill">Centralized Agencies</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- Admin-only Create Agency Form -->
+        <section class="card" id="addAgencyCard" hidden>
+          <h3>Add Agency</h3>
+          <div id="addAgencyMsg" class="form-message" hidden></div>
+
+          <form id="addAgencyForm" novalidate>
+            <p class="required-note"><span class="required-star" aria-hidden="true">*</span> Indicates required fields. Duplicate agency names are prevented automatically.</p>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="agencyName">Agency Name <span class="required-star" aria-hidden="true">*</span></label>
+                <input id="agencyName" type="text" placeholder="e.g. JICA" required />
+              </div>
+              <div class="form-group">
+                <label for="agencyType">Agency Type</label>
+                <select id="agencyType"></select>
+              </div>
+              <div class="form-group">
+                <label for="agencyCountry">Agency Country</label>
+                <input id="agencyCountry" type="text" placeholder="e.g. Japan" />
+              </div>
+              <div class="form-group">
+                <label for="agencyContact">Contact Person</label>
+                <input id="agencyContact" type="text" placeholder="Name or focal point" />
+              </div>
+              <div class="form-group">
+                <label for="agencyEmail">Email</label>
+                <input id="agencyEmail" type="email" placeholder="contact@agency.org" />
+              </div>
+              <div class="form-group">
+                <label for="agencyPhone">Phone</label>
+                <input id="agencyPhone" type="text" placeholder="+81-..." />
+              </div>
+              <div class="form-group">
+                <label for="agencyWebsite">Website</label>
+                <input id="agencyWebsite" type="url" placeholder="https://..." />
+              </div>
+              <div class="form-group" style="grid-column: span 2;">
+                <label for="agencyDescription">Description / Notes</label>
+                <input id="agencyDescription" type="text" placeholder="Brief description of cooperation or program" />
+              </div>
+            </div>
+            <button type="submit" class="btn">Add Agency</button>
+          </form>
+        </section>
+
+        <!-- Agency Directory -->
+        <section class="card">
+          <div class="card-header">
+            <h3>Agency Directory</h3>
+            <span class="pill" id="agencyCountBadge">0 agency(ies)</span>
+          </div>
+
+          <div class="filters">
+            <input type="text" id="agencySearch" placeholder="Search by agency name, country, contact, or description..." />
+            <select id="agencyTypeFilter" aria-label="Filter by agency type">
+              <option value="ALL">All Types</option>
+            </select>
+            <input type="text" id="agencyCountryFilter" placeholder="Filter by country..." style="max-width:200px;" />
+          </div>
+
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th>Agency Name</th>
+                  <th>Type</th>
+                  <th>Country</th>
+                  <th>Contact</th>
+                  <th>Visits</th>
+                  <th>Employees</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="agenciesTableBody"></tbody>
+            </table>
+          </div>
+          <div id="agenciesPagination" class="pagination-bar" hidden></div>
+        </section>
+
+        <!-- Selected Agency Historical Analytics -->
+        <section class="card" id="agencyHistoryCard" hidden>
+          <div class="card-header">
+            <h3 id="agencyHistoryTitle">Agency History</h3>
+            <button type="button" class="btn btn-light btn-sm" id="btnCloseAgencyHistory">Close Details</button>
+          </div>
+          <div id="agencyProfileBanner" class="profile-banner"></div>
+
+          <div class="stats-grid-extended">
+            <div class="stat-card">
+              <span>Total Associated Visits</span>
+              <strong id="agStatVisits">0</strong>
+            </div>
+            <div class="stat-card">
+              <span>Total Days Abroad</span>
+              <strong id="agStatDays">0</strong>
+            </div>
+            <div class="stat-card">
+              <span>Unique Employees</span>
+              <strong id="agStatEmployees">0</strong>
+            </div>
+            <div class="stat-card">
+              <span>Destination Countries</span>
+              <strong id="agStatCountries">0</strong>
+            </div>
+          </div>
+
+          <section class="two-col-grid">
+            <div class="card" style="margin-bottom:0;">
+              <h3>TA / DA Sponsorship History</h3>
+              <div id="agTaDaChart"></div>
+            </div>
+            <div class="card" style="margin-bottom:0;">
+              <h3>Fiscal-Year-wise Visits</h3>
+              <div class="chart-container" id="agFiscalChart"></div>
+            </div>
+          </section>
+
+          <h4 style="margin:18px 0 8px;color:#0f3d73;font-size:14px;">Employees Associated with Agency</h4>
+          <div id="agEmployeesBox"></div>
+
+          <h4 style="margin:18px 0 8px;color:#0f3d73;font-size:14px;">Previous Visit Records</h4>
+          <div id="agVisitsBox"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit Agency Modal (Admin only) -->
+  <div class="modal-backdrop" id="editAgencyModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Edit Agency</h3>
+        <button type="button" class="modal-close" data-close-modal="editAgencyModal">&times;</button>
+      </div>
+      <div id="editAgencyMsg" class="form-message" hidden></div>
+      <form id="editAgencyForm" novalidate>
+        <input type="hidden" id="editAgencyId" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="editAgencyName">Agency Name <span class="required-star" aria-hidden="true">*</span></label>
+            <input id="editAgencyName" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="editAgencyType">Agency Type</label>
+            <select id="editAgencyType"></select>
+          </div>
+          <div class="form-group">
+            <label for="editAgencyCountry">Country</label>
+            <input id="editAgencyCountry" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="editAgencyContact">Contact Person</label>
+            <input id="editAgencyContact" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="editAgencyEmail">Email</label>
+            <input id="editAgencyEmail" type="email" />
+          </div>
+          <div class="form-group">
+            <label for="editAgencyPhone">Phone</label>
+            <input id="editAgencyPhone" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="editAgencyWebsite">Website</label>
+            <input id="editAgencyWebsite" type="url" />
+          </div>
+          <div class="form-group">
+            <label for="editAgencyActive">Status</label>
+            <select id="editAgencyActive">
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editAgencyDescription">Description</label>
+            <input id="editAgencyDescription" type="text" />
+          </div>
+        </div>
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="editAgencyModal">Cancel</button>
+          <button type="submit" class="btn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/nepali-date.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/api.js?v=4"></script>
+  <script src="js/auth.js?v=3"></script>
+  <script src="js/charts.js?v=2"></script>
+  <script src="js/agencies.js?v=1"></script>
+</body>
+</html>

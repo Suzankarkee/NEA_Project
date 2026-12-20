@@ -19,6 +19,9 @@ class ActivityLog(models.Model):
         ("CREATE_VISIT", "Create visit"),
         ("UPDATE_VISIT", "Update visit"),
         ("DELETE_VISIT", "Delete visit"),
+        ("CREATE_AGENCY", "Create agency"),
+        ("UPDATE_AGENCY", "Update agency"),
+        ("DELETE_AGENCY", "Delete agency"),
     ]
 
     user = models.ForeignKey(

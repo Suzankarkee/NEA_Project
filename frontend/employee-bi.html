@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Employee BI</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-page="employee-bi">
+  <div class="wrapper">
+    <aside class="sidebar" id="appSidebar"></aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Employee-wise Business Intelligence</h1>
+        <div class="header-actions">
+          <span class="pill" id="empBiRolePill">Individual Analytics</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- Employee Search -->
+        <section class="card">
+          <div class="card-header">
+            <h3>Search &amp; Select Employee</h3>
+            <a href="employees.html" class="btn btn-light btn-sm">Manage Employees</a>
+          </div>
+          <div class="filters" style="margin-bottom:0;align-items:center;">
+            <input
+              type="text"
+              id="empBiSearch"
+              placeholder="Search employee by name, Employee ID (EID), PAN, designation, or department..."
+              autocomplete="off"
+            />
+            <select id="empBiFiscalYear" aria-label="Filter by Nepali Fiscal Year">
+              <option value="ALL">All Nepali Fiscal Years</option>
+            </select>
+            <button type="button" class="btn btn-sm" id="btnEmpBiSearch">Search</button>
+            <button type="button" class="btn btn-light btn-sm" id="btnEmpBiClear">Clear</button>
+          </div>
+          <div id="empBiSearchMeta" class="field-hint" style="margin-top:8px;"></div>
+          <div id="empBiSearchResults" class="bi-search-results" hidden></div>
+          <div id="empBiSearchPagination" class="pagination-bar" hidden></div>
+        </section>
+
+        <!-- Empty Prompt -->
+        <section class="card" id="empBiPlaceholder">
+          <div class="empty-state">
+            <strong>Select an employee to view analytics</strong>
+            Search by employee name or Employee ID (EID) above and click a matching profile to load database-driven foreign visit analytics.
+          </div>
+        </section>
+
+        <!-- Analytics Content -->
+        <div id="empBiAnalyticsSection" hidden>
+          <!-- Profile Header -->
+          <section class="card">
+            <div class="profile-banner" id="empBiProfileBanner"></div>
+
+            <!-- Summary KPIs -->
+            <div class="stats-grid-extended" style="margin-bottom:0;">
+              <div class="stat-card">
+                <span>Total Foreign Visits</span>
+                <strong id="biTotalVisits">0</strong>
+                <span class="stat-sub">Recorded in database</span>
+              </div>
+              <div class="stat-card">
+                <span>Total Days Abroad</span>
+                <strong id="biTotalDays">0</strong>
+                <span class="stat-sub">Sum of visit durations</span>
+              </div>
+              <div class="stat-card">
+                <span>Unique Countries</span>
+                <strong id="biUniqueCountries">0</strong>
+                <span class="stat-sub">Distinct destinations</span>
+              </div>
+              <div class="stat-card">
+                <span>Most Visited Country</span>
+                <strong id="biTopCountry" style="font-size:18px;">-</strong>
+                <span class="stat-sub" id="biTopCountrySub">No visits yet</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Charts Row 1 -->
+          <section class="two-col-grid">
+            <div class="card">
+              <h3>Fiscal-Year-wise Visit Statistics</h3>
+              <div class="chart-container" id="biFiscalYearChart"></div>
+            </div>
+            <div class="card">
+              <h3>Country-wise Visit Statistics</h3>
+              <div id="biCountryChart"></div>
+            </div>
+          </section>
+
+          <!-- Charts Row 2 -->
+          <section class="two-col-grid">
+            <div class="card">
+              <h3>TA / DA Category Distribution</h3>
+              <div id="biTaDaCategoryChart"></div>
+              <div class="two-col-grid" style="margin-top:14px;gap:12px;">
+                <div>
+                  <div style="font-size:11px;font-weight:bold;text-transform:uppercase;color:#64748b;margin-bottom:6px;">TA Provider</div>
+                  <div id="biTaProviderBreakdown"></div>
+                </div>
+                <div>
+                  <div style="font-size:11px;font-weight:bold;text-transform:uppercase;color:#64748b;margin-bottom:6px;">DA Provider</div>
+                  <div id="biDaProviderBreakdown"></div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Previous Sending Offices</h3>
+              <div id="biSendingOfficesContainer"></div>
+            </div>
+          </section>
+
+          <!-- Agency-wise Visit History -->
+          <section class="card">
+            <h3>Agency-wise Visit History</h3>
+            <div id="biAgencyStatsContainer"></div>
+          </section>
+
+          <!-- Complete Visit History -->
+          <section class="card">
+            <div class="card-header">
+              <h3>Complete Foreign Visit History</h3>
+              <span class="pill" id="biHistoryCount">0 visit(s)</span>
+            </div>
+            <div class="table-box">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fiscal Year</th>
+                    <th>Country</th>
+                    <th>Agency</th>
+                    <th>Sending Office</th>
+                    <th>Working Office</th>
+                    <th>Dates (Dep - Ret)</th>
+                    <th>Duration</th>
+                    <th>TA Provider</th>
+                    <th>DA Provider</th>
+                    <th>Purpose / Remarks</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="biHistoryTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/nepali-date.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/api.js?v=4"></script>
+  <script src="js/auth.js?v=3"></script>
+  <script src="js/charts.js?v=2"></script>
+  <script src="js/employee-bi.js?v=1"></script>
+</body>
+</html>

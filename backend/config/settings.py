@@ -23,6 +23,13 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
+def _split_csv_env(name: str, default: str) -> list[str]:
+    raw = os.getenv(name, default)
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+FRONTEND_DIR = BASE_DIR.parent / "frontend"
+
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     raise ImproperlyConfigured(f"SECRET_KEY is missing. Add it to {BASE_DIR / '.env'}.")
@@ -30,10 +37,10 @@ if not SECRET_KEY:
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "False").strip().lower() in {"true", "1", "yes", "on"}
 
-ALLOWED_HOSTS = os.getenv(
+ALLOWED_HOSTS = _split_csv_env(
     "ALLOWED_HOSTS",
-    "localhost,127.0.0.1"
-).split(",")
+    "localhost,127.0.0.1,.trycloudflare.com",
+)
 
 
 # Application definition
@@ -61,22 +68,41 @@ REST_FRAMEWORK = {
     ],
 }
 
-# CORS / CSRF for the static frontend served by VS Code Live Server.
-CORS_ALLOWED_ORIGINS = [
-    "http://127.0.0.1:5500",
-    "http://localhost:5500",
-    "http://127.0.0.1:5501",
-    "http://localhost:5501",
+# CORS / CSRF for local Live Server, same-origin Django, and Cloudflare Tunnel.
+CORS_ALLOWED_ORIGINS = _split_csv_env(
+    "CORS_ALLOWED_ORIGINS",
+    ",".join([
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:5501",
+        "http://localhost:5501",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+    ]),
+)
+
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://.*\.trycloudflare\.com$",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
 
-CSRF_TRUSTED_ORIGINS = [
-    "http://127.0.0.1:5500",
-    "http://localhost:5500",
-    "http://127.0.0.1:5501",
-    "http://localhost:5501",
-]
+CSRF_TRUSTED_ORIGINS = _split_csv_env(
+    "CSRF_TRUSTED_ORIGINS",
+    ",".join([
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:5501",
+        "http://localhost:5501",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+        "https://*.trycloudflare.com",
+    ]),
+)
+
+# Trust Cloudflare Tunnel reverse-proxy headers for HTTPS detection & host routing.
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # The frontend JavaScript must be able to read the CSRF token.
 CSRF_COOKIE_HTTPONLY = False
@@ -178,3 +204,34 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Confirmed visit-duration threshold filter conditions only. Thresholds are
+# independent "less than N days" filters, NOT arbitrary duration categories.
+# Additional thresholds require clarification from NEA before being added.
+VISIT_DURATION_THRESHOLDS = [
+    {"key": "LT_5", "days": 5, "label": "Less than 5 days"},
+    {"key": "LT_7", "days": 7, "label": "Less than 7 days"},
+]
+
+# Configurable official policy/category option lists. Empty defaults mean no
+# policy rules, categories, approving authorities or references are invented.
+# Administrators can supply official lists via environment/settings and/or by
+# recording values on visits; both sources feed dropdown options.
+FOREIGN_VISIT_CATEGORIES = _split_csv_env("FOREIGN_VISIT_CATEGORIES", "")
+FOREIGN_VISIT_POLICY_REFERENCES = _split_csv_env("FOREIGN_VISIT_POLICY_REFERENCES", "")
+FOREIGN_VISIT_APPROVING_AUTHORITIES = _split_csv_env(
+    "FOREIGN_VISIT_APPROVING_AUTHORITIES", ""
+)
+FOREIGN_VISIT_APPROVAL_REFERENCES = _split_csv_env(
+    "FOREIGN_VISIT_APPROVAL_REFERENCES", ""
+)
+
+# Configurable Nepali Fiscal Year transition in Gregorian calendar
+# (Shrawan 1 is approximately July 16). Confirm exact BS calendar rules with NEA
+# if statutory date-boundary accuracy is required.
+FISCAL_YEAR_START_MONTH = 7
+FISCAL_YEAR_START_DAY = 16
+
+# Pagination defaults for opt-in paginated list endpoints.
+DEFAULT_PAGINATION_PAGE_SIZE = 20
+MAX_PAGINATION_PAGE_SIZE = 200

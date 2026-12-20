@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 
 from .models import Directorate, Employee, UserProfile
@@ -20,16 +19,20 @@ class EmployeeAdmin(admin.ModelAdmin):
         "pan_number",
         "full_name",
         "designation",
+        "department",
         "working_office",
         "directorate",
+        "is_active",
     )
-    list_filter = ("directorate", "designation")
+    list_filter = ("directorate", "designation", "department", "is_active")
     search_fields = (
         "employee_id",
         "pan_number",
         "full_name",
         "designation",
+        "department",
         "working_office",
+        "email",
     )
     list_select_related = ("directorate",)
     ordering = ("employee_id",)
@@ -39,6 +42,11 @@ class EmployeeAdmin(admin.ModelAdmin):
 class UserProfileAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "role", "directorate")
     list_filter = ("role", "directorate")
-    search_fields = ("user__username", "user__first_name", "user__last_name", "user__email")
+    search_fields = (
+        "user__username",
+        "user__first_name",
+        "user__last_name",
+        "user__email",
+    )
     list_select_related = ("user", "directorate")
     autocomplete_fields = ("user", "directorate")

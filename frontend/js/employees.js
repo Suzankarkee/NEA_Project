@@ -55,7 +55,8 @@
 
     var pill = document.getElementById("empRolePill");
     if (pill) {
-      pill.textContent = user.role === "ADMIN" ? "All Directorates • Admin" : user.directorateName;
+      pill.textContent =
+        user.role === "ADMIN" ? "All Directorates • Admin" : user.directorateName;
     }
 
     var searchEl = document.getElementById("empSearch");
@@ -86,7 +87,8 @@
     async function loadData() {
       var requests = [
         Api.get("/employees/"),
-        Api.get("/foreign-visits/")
+        Api.get("/foreign-visits/"),
+        Api.get("/foreign-visits/options/")
       ];
 
       if (user.role === "ADMIN") {
@@ -96,9 +98,10 @@
       var results = await Promise.all(requests);
       employees = results[0].map(Api.mapEmployee);
       foreignVisits = results[1].map(Api.mapVisit);
+      var options = results[2] || {};
 
       if (user.role === "ADMIN") {
-        directorates = results[2].map(Api.mapDirectorate);
+        directorates = results[3].map(Api.mapDirectorate);
       } else {
         directorates = [
           {
@@ -108,6 +111,14 @@
             isActive: true
           }
         ];
+      }
+
+      if (pill) {
+        var fy = options.current_fiscal_year ? " • FY " + options.current_fiscal_year : "";
+        pill.textContent =
+          user.role === "ADMIN"
+            ? "All Directorates • Admin" + fy
+            : user.directorateName + fy;
       }
     }
 
