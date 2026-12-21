@@ -302,6 +302,11 @@
     var dateToFilter = document.getElementById("visitDateToFilter");
     var sortSelect = document.getElementById("visitSort");
     var resetFiltersBtn = document.getElementById("btnResetVisitFilters");
+    var toggleAdvancedBtn = document.getElementById("btnToggleVisitFilters");
+    var advancedPanel = document.getElementById("visitAdvancedFilters");
+    var advancedFilterCount = document.getElementById("visitAdvancedFilterCount");
+    var activeFilterSummary = document.getElementById("visitActiveFilterSummary");
+    var activeFilterChips = document.getElementById("visitActiveFilterChips");
     var exportCsvBtn = document.getElementById("btnExportVisitsCsv");
     var exportExcelBtn = document.getElementById("btnExportVisitsExcel");
     var tableBody = document.getElementById("visitsTableBody");
@@ -630,10 +635,15 @@
 
       // Sending office filter (hidden for directorate users; backend also scopes).
       if (officeFilter) {
+        var officeField = officeFilter.closest
+          ? officeFilter.closest(".slicer-field")
+          : null;
         if (user.role === "DIRECTORATE") {
           officeFilter.hidden = true;
+          if (officeField) officeField.hidden = true;
         } else {
           officeFilter.hidden = false;
+          if (officeField) officeField.hidden = false;
           var offices = options.sending_offices || [];
           var curOffice = officeFilter.value;
           officeFilter.innerHTML = '<option value="ALL">All Sending Offices</option>';
@@ -1063,6 +1073,7 @@
     function renderVisits() {
       if (!tableBody) return;
       var total = meta ? meta.count : visits.length;
+      renderVisitFilterUI(total);
       if (countBadge) countBadge.textContent = total + " record(s)";
 
       if (visits.length === 0) {
@@ -1159,6 +1170,7 @@
 
     async function loadVisits() {
       var seq = ++requestSeq;
+      renderVisitFilterUI();
       try {
         var payload = await Api.get(
           "/foreign-visits/" + Api.buildQuery(buildVisitQuery())
@@ -1187,6 +1199,216 @@
     function reloadFromFirstPage() {
       currentPage = 1;
       loadVisits();
+    }
+
+    function selectedFilterLabel(selectEl, fallback) {
+      if (!selectEl) return fallback || "";
+      if (selectEl.selectedIndex >= 0 && selectEl.options[selectEl.selectedIndex]) {
+        return String(
+          selectEl.options[selectEl.selectedIndex].textContent ||
+            selectEl.value ||
+            fallback ||
+            ""
+        ).trim();
+      }
+      return String(selectEl.value || fallback || "").trim();
+    }
+
+    function dateFilterAd(picker, input) {
+      if (picker) return picker.getAdValue();
+      return input ? String(input.value || "").trim() : "";
+    }
+
+    function dateFilterDisplay(picker, input) {
+      if (input && String(input.value || "").trim()) return String(input.value).trim();
+      return picker ? picker.getAdValue() : "";
+    }
+
+    function getActiveVisitFilters() {
+      var items = [];
+      if (searchEl && searchEl.value.trim()) {
+        items.push({
+          key: "search",
+          label: "Search",
+          value: searchEl.value.trim(),
+          advanced: false
+        });
+      }
+
+      [
+        { key: "fiscal_year", el: fiscalYearFilter, label: "Fiscal Year", advanced: false },
+        { key: "status", el: statusFilter, label: "Status", advanced: false },
+        { key: "employee", el: employeeFilter, label: "Employee", advanced: false },
+        { key: "country", el: countryFilter, label: "Destination Country", advanced: false },
+        { key: "sending_office_directorate", el: officeFilter, label: "Sending Office (Directorate)", advanced: true },
+        { key: "directorate", el: directorateFilter, label: "Directorate", advanced: true },
+        { key: "working_office", el: workingOfficeFilter, label: "Working Office", advanced: true },
+        { key: "sending_arrangement", el: arrangementFilter, label: "Sending Arrangement", advanced: true },
+        { key: "sender", el: senderFilter, label: "Sending Office", advanced: true },
+        { key: "agency", el: agencyFilter, label: "Agency / Sponsor", advanced: true },
+        { key: "visit_type", el: visitTypeFilter, label: "Visit Type", advanced: true },
+        { key: "ta_da_category", el: tadaFilter, label: "TA / DA Category", advanced: true },
+        { key: "ta_provider", el: taProviderFilter, label: "TA Provider", advanced: true },
+        { key: "da_provider", el: daProviderFilter, label: "DA Provider", advanced: true },
+        { key: "duration", el: durationThresholdFilter, label: "Duration", advanced: true }
+      ].forEach(function (spec) {
+        if (!spec.el || spec.el.value === "ALL" || spec.el.value === "") return;
+        items.push({
+          key: spec.key,
+          label: spec.label,
+          value: selectedFilterLabel(spec.el, spec.el.value),
+          advanced: spec.advanced
+        });
+      });
+
+      var fromAd = dateFilterAd(filterFromPicker, dateFromFilter);
+      if (fromAd) {
+        items.push({
+          key: "date_from",
+          label: "Departure From",
+          value: dateFilterDisplay(filterFromPicker, dateFromFilter) || fromAd,
+          advanced: false
+        });
+      }
+      var toAd = dateFilterAd(filterToPicker, dateToFilter);
+      if (toAd) {
+        items.push({
+          key: "date_to",
+          label: "Return To",
+          value: dateFilterDisplay(filterToPicker, dateToFilter) || toAd,
+          advanced: false
+        });
+      }
+      return items;
+    }
+
+    function renderVisitFilterUI(totalCount) {
+      var items = getActiveVisitFilters();
+      var activeAdvanced = 0;
+      items.forEach(function (item) {
+        if (item.advanced) activeAdvanced++;
+      });
+
+      if (advancedFilterCount) {
+        advancedFilterCount.textContent = String(activeAdvanced);
+        advancedFilterCount.hidden = activeAdvanced === 0;
+      }
+
+      if (activeFilterSummary) {
+        if (items.length === 0) {
+          activeFilterSummary.textContent =
+            typeof totalCount === "number"
+              ? "No filters applied • " + totalCount + " record(s)"
+              : "No filters applied";
+        } else {
+          activeFilterSummary.textContent =
+            items.length +
+            " active filter" +
+            (items.length === 1 ? "" : "s") +
+            (typeof totalCount === "number" ? " • " + totalCount + " record(s)" : "");
+        }
+      }
+
+      if (activeFilterChips) {
+        activeFilterChips.hidden = items.length === 0;
+        activeFilterChips.innerHTML = items
+          .map(function (item) {
+            var label = Store.escapeHtml(item.label);
+            var value = Store.escapeHtml(item.value);
+            return (
+              '<button type="button" class="filter-chip" data-remove-visit-filter="' +
+              Store.escapeHtml(item.key) +
+              '" aria-label="Remove filter ' +
+              label +
+              ": " +
+              value +
+              '" title="Remove this filter">' +
+              '<span class="filter-chip-label">' + label + ":</span>" +
+              '<span class="filter-chip-value">' + value + "</span>" +
+              '<span class="filter-chip-x" aria-hidden="true">&times;</span>' +
+              "</button>"
+            );
+          })
+          .join("");
+      }
+
+      if (resetFiltersBtn) {
+        resetFiltersBtn.classList.toggle("is-active", items.length > 0);
+      }
+    }
+
+    function clearVisitFilter(key) {
+      if (key === "search") {
+        if (searchEl) searchEl.value = "";
+        return;
+      }
+      if (key === "date_from") {
+        if (dateFromFilter) dateFromFilter.value = "";
+        if (filterFromPicker) filterFromPicker.refreshPreview();
+        return;
+      }
+      if (key === "date_to") {
+        if (dateToFilter) dateToFilter.value = "";
+        if (filterToPicker) filterToPicker.refreshPreview();
+        return;
+      }
+      var selectMap = {
+        fiscal_year: fiscalYearFilter,
+        status: statusFilter,
+        employee: employeeFilter,
+        country: countryFilter,
+        sending_office_directorate: officeFilter,
+        directorate: directorateFilter,
+        working_office: workingOfficeFilter,
+        sending_arrangement: arrangementFilter,
+        sender: senderFilter,
+        agency: agencyFilter,
+        visit_type: visitTypeFilter,
+        ta_da_category: tadaFilter,
+        ta_provider: taProviderFilter,
+        da_provider: daProviderFilter,
+        duration: durationThresholdFilter
+      };
+      if (selectMap[key]) selectMap[key].value = "ALL";
+    }
+
+    function setAdvancedVisitFiltersOpen(open) {
+      if (!advancedPanel || !toggleAdvancedBtn) return;
+      advancedPanel.hidden = !open;
+      toggleAdvancedBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      var label = toggleAdvancedBtn.querySelector(".filter-more-label");
+      if (label) label.textContent = open ? "Hide Filters" : "More Filters";
+    }
+
+    function clearAllVisitFilters() {
+      if (searchEl) searchEl.value = "";
+      [
+        employeeFilter,
+        agencyFilter,
+        workingOfficeFilter,
+        countryFilter,
+        officeFilter,
+        directorateFilter,
+        fiscalYearFilter,
+        statusFilter,
+        tadaFilter,
+        taProviderFilter,
+        daProviderFilter,
+        arrangementFilter,
+        senderFilter,
+        visitTypeFilter,
+        categoryFilter,
+        policyFilter,
+        approvingAuthorityFilter,
+        durationThresholdFilter
+      ].forEach(function (sel) {
+        if (sel) sel.value = "ALL";
+      });
+      if (dateFromFilter) dateFromFilter.value = "";
+      if (dateToFilter) dateToFilter.value = "";
+      if (filterFromPicker) filterFromPicker.refreshPreview();
+      if (filterToPicker) filterToPicker.refreshPreview();
+      if (sortSelect) sortSelect.value = "-visit_from";
     }
 
     // --- Form helpers -----------------------------------------------------
@@ -1934,6 +2156,7 @@
         adBtn.classList.toggle("active", mode === "ad");
         bsBtn.classList.toggle("active", mode === "bs");
         NDP.setGroupMode([filterFromPicker, filterToPicker], mode);
+        renderVisitFilterUI(meta ? meta.count : visits.length);
       }
       adBtn.addEventListener("click", function () { applyFilterMode("ad"); });
       bsBtn.addEventListener("click", function () { applyFilterMode("bs"); });
@@ -2375,32 +2598,27 @@
       });
     }
 
+    if (toggleAdvancedBtn) {
+      toggleAdvancedBtn.addEventListener("click", function () {
+        setAdvancedVisitFiltersOpen(advancedPanel ? advancedPanel.hidden : false);
+      });
+    }
+
+    if (activeFilterChips) {
+      activeFilterChips.addEventListener("click", function (event) {
+        var chip = event.target.closest
+          ? event.target.closest("[data-remove-visit-filter]")
+          : null;
+        if (!chip) return;
+        clearVisitFilter(chip.getAttribute("data-remove-visit-filter"));
+        reloadFromFirstPage();
+      });
+    }
+
     if (resetFiltersBtn) {
       resetFiltersBtn.addEventListener("click", function () {
-        if (searchEl) searchEl.value = "";
-        if (employeeFilter) employeeFilter.value = "ALL";
-        if (agencyFilter) agencyFilter.value = "ALL";
-        if (workingOfficeFilter) workingOfficeFilter.value = "ALL";
-        if (countryFilter) countryFilter.value = "ALL";
-        if (officeFilter) officeFilter.value = "ALL";
-        if (directorateFilter) directorateFilter.value = "ALL";
-        if (fiscalYearFilter) fiscalYearFilter.value = "ALL";
-        if (statusFilter) statusFilter.value = "ALL";
-        if (tadaFilter) tadaFilter.value = "ALL";
-        if (taProviderFilter) taProviderFilter.value = "ALL";
-        if (daProviderFilter) daProviderFilter.value = "ALL";
-        if (arrangementFilter) arrangementFilter.value = "ALL";
-        if (senderFilter) senderFilter.value = "ALL";
-        if (visitTypeFilter) visitTypeFilter.value = "ALL";
-        if (categoryFilter) categoryFilter.value = "ALL";
-        if (policyFilter) policyFilter.value = "ALL";
-        if (approvingAuthorityFilter) approvingAuthorityFilter.value = "ALL";
-        if (durationThresholdFilter) durationThresholdFilter.value = "ALL";
-        if (dateFromFilter) dateFromFilter.value = "";
-        if (dateToFilter) dateToFilter.value = "";
-        if (filterFromPicker) filterFromPicker.refreshPreview();
-        if (filterToPicker) filterToPicker.refreshPreview();
-        if (sortSelect) sortSelect.value = "-visit_from";
+        clearAllVisitFilters();
+        setAdvancedVisitFiltersOpen(false);
         reloadFromFirstPage();
       });
     }

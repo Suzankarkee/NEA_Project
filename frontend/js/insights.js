@@ -216,6 +216,7 @@
         adBtn.classList.toggle("active", mode === "ad");
         bsBtn.classList.toggle("active", mode === "bs");
         NDP.setGroupMode([fromPicker, toPicker], mode);
+        updateFilterSummary(lastFiltered.length);
       }
       adBtn.addEventListener("click", function () { applyMode("ad"); });
       bsBtn.addEventListener("click", function () { applyMode("bs"); });
@@ -252,6 +253,11 @@
     var tableCountPill = document.getElementById("repTableCountPill");
     var tablePagination = document.getElementById("repTablePagination");
     var activeFilterSummary = document.getElementById("repActiveFilterSummary");
+    var activeFilterChips = document.getElementById("repActiveFilterChips");
+    var toggleAdvancedBtn = document.getElementById("btnToggleRepFilters");
+    var advancedPanel = document.getElementById("repAdvancedFilters");
+    var advancedFilterCount = document.getElementById("repAdvancedFilterCount");
+    var clearBtn = document.getElementById("btnClearRepFilters");
 
     var employees = [];
     var directorates = [];
@@ -436,29 +442,187 @@
       return '<span class="badge badge-completed">Completed</span>';
     }
 
-    function updateFilterSummary(totalCount) {
-      if (!activeFilterSummary) return;
-      var parts = [];
-      if (fiscalYearSelect && fiscalYearSelect.value !== "ALL") parts.push("FY " + fiscalYearSelect.value);
-      if (fromInput && fromInput.value) parts.push("From " + fromInput.value);
-      if (toInput && toInput.value) parts.push("To " + toInput.value);
-      if (countrySelect && countrySelect.value !== "ALL") {
-        parts.push(countrySelect.value === "__OTHER_COUNTRIES__" ? "Other Countries" : countrySelect.value);
+    function selectedReportFilterLabel(selectEl, fallback) {
+      if (!selectEl) return fallback || "";
+      if (selectEl.selectedIndex >= 0 && selectEl.options[selectEl.selectedIndex]) {
+        return String(
+          selectEl.options[selectEl.selectedIndex].textContent ||
+            selectEl.value ||
+            fallback ||
+            ""
+        ).trim();
       }
-      if (employeeSelect && employeeSelect.value !== "ALL") parts.push("Employee filtered");
-      if (user.role === "ADMIN" && dirSelect && dirSelect.value !== "ALL") parts.push("Directorate filtered");
-      if (agencySelect && agencySelect.value !== "ALL") parts.push("Agency filtered");
-      if (sendingOfficeSelect && sendingOfficeSelect.value !== "ALL") parts.push(sendingOfficeSelect.value);
-      if (workingOfficeSelect && workingOfficeSelect.value !== "ALL") parts.push(workingOfficeSelect.value);
-      if (durationSelect && durationSelect.value !== "ALL") parts.push("Duration filtered");
-      if (taDaSelect && taDaSelect.value !== "ALL") parts.push(taDaSelect.value);
-      if (taProviderSelect && taProviderSelect.value !== "ALL") parts.push("TA: " + taProviderSelect.value);
-      if (daProviderSelect && daProviderSelect.value !== "ALL") parts.push("DA: " + daProviderSelect.value);
+      return String(selectEl.value || fallback || "").trim();
+    }
 
-      activeFilterSummary.textContent =
-        parts.length > 0
-          ? "Active filters (" + parts.length + "): " + parts.join(" • ") + " — " + totalCount + " visit(s) matched"
-          : "Showing all recorded foreign visits (" + totalCount + " total)";
+    function reportDateFilterAd(picker, input) {
+      if (picker) return picker.getAdValue();
+      return input ? String(input.value || "").trim() : "";
+    }
+
+    function reportDateFilterDisplay(picker, input) {
+      if (input && String(input.value || "").trim()) return String(input.value).trim();
+      return picker ? picker.getAdValue() : "";
+    }
+
+    function getActiveReportFilters() {
+      var items = [];
+      [
+        { key: "fiscal_year", el: fiscalYearSelect, label: "Fiscal Year", advanced: false },
+        { key: "employee", el: employeeSelect, label: "Employee", advanced: false },
+        { key: "country", el: countrySelect, label: "Destination Country", advanced: false },
+        { key: "duration", el: durationSelect, label: "Duration Condition", advanced: true },
+        { key: "directorate", el: dirSelect, label: "Directorate", advanced: true },
+        { key: "sending_office", el: sendingOfficeSelect, label: "Sending Office", advanced: true },
+        { key: "working_office", el: workingOfficeSelect, label: "Working Office", advanced: true },
+        { key: "agency", el: agencySelect, label: "Agency / Sponsor", advanced: true },
+        { key: "ta_da_category", el: taDaSelect, label: "TA / DA Category", advanced: true },
+        { key: "ta_provider", el: taProviderSelect, label: "TA Provider", advanced: true },
+        { key: "da_provider", el: daProviderSelect, label: "DA Provider", advanced: true }
+      ].forEach(function (spec) {
+        if (!spec.el || spec.el.value === "ALL" || spec.el.value === "") return;
+        items.push({
+          key: spec.key,
+          label: spec.label,
+          value: selectedReportFilterLabel(spec.el, spec.el.value),
+          advanced: spec.advanced
+        });
+      });
+
+      var fromAd = reportDateFilterAd(fromPicker, fromInput);
+      if (fromAd) {
+        items.push({
+          key: "date_from",
+          label: "Departure From",
+          value: reportDateFilterDisplay(fromPicker, fromInput) || fromAd,
+          advanced: false
+        });
+      }
+      var toAd = reportDateFilterAd(toPicker, toInput);
+      if (toAd) {
+        items.push({
+          key: "date_to",
+          label: "Return To",
+          value: reportDateFilterDisplay(toPicker, toInput) || toAd,
+          advanced: false
+        });
+      }
+      return items;
+    }
+
+    function updateFilterSummary(totalCount) {
+      var items = getActiveReportFilters();
+      var activeAdvanced = 0;
+      items.forEach(function (item) {
+        if (item.advanced) activeAdvanced++;
+      });
+
+      if (advancedFilterCount) {
+        advancedFilterCount.textContent = String(activeAdvanced);
+        advancedFilterCount.hidden = activeAdvanced === 0;
+      }
+
+      if (activeFilterSummary) {
+        if (items.length === 0) {
+          activeFilterSummary.textContent =
+            typeof totalCount === "number"
+              ? "No filters applied • Showing all " + totalCount + " visit(s)"
+              : "No filters applied";
+        } else {
+          activeFilterSummary.textContent =
+            items.length +
+            " active filter" +
+            (items.length === 1 ? "" : "s") +
+            (typeof totalCount === "number" ? " • " + totalCount + " visit(s) matched" : "");
+        }
+      }
+
+      if (activeFilterChips) {
+        activeFilterChips.hidden = items.length === 0;
+        activeFilterChips.innerHTML = items
+          .map(function (item) {
+            var label = Store.escapeHtml(item.label);
+            var value = Store.escapeHtml(item.value);
+            return (
+              '<button type="button" class="filter-chip" data-remove-report-filter="' +
+              Store.escapeHtml(item.key) +
+              '" aria-label="Remove filter ' +
+              label +
+              ": " +
+              value +
+              '" title="Remove this filter">' +
+              '<span class="filter-chip-label">' + label + ":</span>" +
+              '<span class="filter-chip-value">' + value + "</span>" +
+              '<span class="filter-chip-x" aria-hidden="true">&times;</span>' +
+              "</button>"
+            );
+          })
+          .join("");
+      }
+
+      if (clearBtn) {
+        clearBtn.classList.toggle("is-active", items.length > 0);
+      }
+    }
+
+    function clearReportFilter(key) {
+      if (key === "date_from") {
+        if (fromInput) fromInput.value = "";
+        if (fromPicker) fromPicker.refreshPreview();
+        return;
+      }
+      if (key === "date_to") {
+        if (toInput) toInput.value = "";
+        if (toPicker) toPicker.refreshPreview();
+        return;
+      }
+      var selectMap = {
+        fiscal_year: fiscalYearSelect,
+        employee: employeeSelect,
+        country: countrySelect,
+        duration: durationSelect,
+        directorate: dirSelect,
+        sending_office: sendingOfficeSelect,
+        working_office: workingOfficeSelect,
+        agency: agencySelect,
+        ta_da_category: taDaSelect,
+        ta_provider: taProviderSelect,
+        da_provider: daProviderSelect
+      };
+      if (selectMap[key]) selectMap[key].value = "ALL";
+      if (key === "fiscal_year") updateFiscalYearHint();
+    }
+
+    function setAdvancedReportFiltersOpen(open) {
+      if (!advancedPanel || !toggleAdvancedBtn) return;
+      advancedPanel.hidden = !open;
+      toggleAdvancedBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      var label = toggleAdvancedBtn.querySelector(".filter-more-label");
+      if (label) label.textContent = open ? "Hide Filters" : "More Filters";
+    }
+
+    function clearAllReportFilters() {
+      if (fromInput) fromInput.value = "";
+      if (toInput) toInput.value = "";
+      if (fromPicker) fromPicker.refreshPreview();
+      if (toPicker) toPicker.refreshPreview();
+      if (tableSearchInput) tableSearchInput.value = "";
+      [
+        employeeSelect,
+        agencySelect,
+        dirSelect,
+        sendingOfficeSelect,
+        workingOfficeSelect,
+        countrySelect,
+        fiscalYearSelect,
+        durationSelect,
+        taDaSelect,
+        taProviderSelect,
+        daProviderSelect
+      ].forEach(function (sel) {
+        if (sel) sel.value = "ALL";
+      });
+      updateFiscalYearHint();
     }
 
     function renderVisitLogTable() {
@@ -1651,6 +1815,7 @@
 
     async function applyFiltersAndRender() {
       var seq = ++requestSeq;
+      updateFilterSummary();
       var query = Api.buildQuery(buildFilterParams());
       try {
         var analyticsPromise = Api.get("/dashboard/analytics/" + query).catch(function (error) {
@@ -1717,7 +1882,6 @@
     var csvBtn = document.getElementById("btnExportCsv");
     var excelBtn = document.getElementById("btnExportExcel");
     var printBtn = document.getElementById("btnPrintReport");
-    var clearBtn = document.getElementById("btnClearRepFilters");
 
     if (pdfBtn) {
       pdfBtn.addEventListener("click", async function () {
@@ -1845,29 +2009,27 @@
       });
     }
 
+    if (toggleAdvancedBtn) {
+      toggleAdvancedBtn.addEventListener("click", function () {
+        setAdvancedReportFiltersOpen(advancedPanel ? advancedPanel.hidden : false);
+      });
+    }
+
+    if (activeFilterChips) {
+      activeFilterChips.addEventListener("click", function (event) {
+        var chip = event.target.closest
+          ? event.target.closest("[data-remove-report-filter]")
+          : null;
+        if (!chip) return;
+        clearReportFilter(chip.getAttribute("data-remove-report-filter"));
+        applyFiltersAndRender();
+      });
+    }
+
     if (clearBtn) {
       clearBtn.addEventListener("click", function () {
-        if (fromInput) fromInput.value = "";
-        if (toInput) toInput.value = "";
-        if (fromPicker) fromPicker.refreshPreview();
-        if (toPicker) toPicker.refreshPreview();
-        if (tableSearchInput) tableSearchInput.value = "";
-        [
-          employeeSelect,
-          agencySelect,
-          dirSelect,
-          sendingOfficeSelect,
-          workingOfficeSelect,
-          countrySelect,
-          fiscalYearSelect,
-          durationSelect,
-          taDaSelect,
-          taProviderSelect,
-          daProviderSelect
-        ].forEach(function (sel) {
-          if (sel) sel.value = "ALL";
-        });
-        updateFiscalYearHint();
+        clearAllReportFilters();
+        setAdvancedReportFiltersOpen(false);
         applyFiltersAndRender();
       });
     }

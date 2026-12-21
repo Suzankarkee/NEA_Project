@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Insights &amp; Reporting</title>
-  <link rel="stylesheet" href="css/styles.css?v=5" />
+  <link rel="stylesheet" href="css/styles.css?v=6" />
 </head>
 <body data-page="insights">
   <div class="wrapper">
@@ -33,7 +33,7 @@
 
           <div class="slicer-panel">
             <div class="slicer-group">
-              <div class="slicer-group-title">Time &amp; Nepali Fiscal Year (आर्थिक वर्ष)</div>
+              <div class="slicer-group-title">Common Filters</div>
               <div class="slicer-grid">
                 <div class="slicer-field">
                   <label for="repFiscalYearFilter">Nepali Fiscal Year</label>
@@ -58,97 +58,101 @@
                   </div>
                 </div>
                 <div class="slicer-field">
-                  <label for="repDurationFilter">Duration Condition</label>
-                  <select id="repDurationFilter" aria-label="Filter by duration condition">
-                    <option value="ALL">All Durations</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="slicer-group">
-              <div class="slicer-group-title">Employee &amp; Office</div>
-              <div class="slicer-grid">
-                <div class="slicer-field">
                   <label for="repEmployeeFilter">Employee</label>
                   <select id="repEmployeeFilter" aria-label="Filter by employee">
                     <option value="ALL">All Employees</option>
                   </select>
                 </div>
-                <div class="slicer-field" id="repDirectorateField">
-                  <label for="repDirectorateFilter">Directorate</label>
-                  <select id="repDirectorateFilter" aria-label="Filter by Directorate">
-                    <option value="ALL">All Directorates</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="repSendingOfficeFilter">Sending Office</label>
-                  <select id="repSendingOfficeFilter" aria-label="Filter by sending office">
-                    <option value="ALL">All Sending Offices</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="repWorkingOfficeFilter">Working Office</label>
-                  <select id="repWorkingOfficeFilter" aria-label="Filter by working office">
-                    <option value="ALL">All Working Offices</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="slicer-group">
-              <div class="slicer-group-title">Destination, Sponsor &amp; TA / DA</div>
-              <div class="slicer-grid">
                 <div class="slicer-field">
                   <label for="repCountryFilter">Destination Country</label>
                   <select id="repCountryFilter" aria-label="Filter by Country">
                     <option value="ALL">All Countries</option>
                   </select>
                 </div>
-                <div class="slicer-field">
-                  <label for="repAgencyFilter">Agency / Sponsor</label>
-                  <select id="repAgencyFilter" aria-label="Filter by agency">
-                    <option value="ALL">All Agencies</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="repTaDaFilter">TA / DA Category</label>
-                  <select id="repTaDaFilter" aria-label="Filter by TA/DA category">
-                    <option value="ALL">All TA/DA Categories</option>
-                    <option value="CAT_1">Category 1: TA NEA, DA NEA</option>
-                    <option value="CAT_2">Category 2: TA Agency, DA NEA</option>
-                    <option value="CAT_3">Category 3: TA Agency, DA Agency</option>
-                    <option value="CAT_4">Category 4: TA Self, DA NEA</option>
-                    <option value="CAT_5">Category 5: TA NEA, DA Self</option>
-                    <option value="CAT_6">Category 6: TA Self, DA Self</option>
-                    <option value="UNCLASSIFIED">Unclassified / Legacy</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="repTaProviderFilter">TA Provider</label>
-                  <select id="repTaProviderFilter" aria-label="Filter by TA provider">
-                    <option value="ALL">All TA Providers</option>
-                    <option value="NEA">TA: NEA</option>
-                    <option value="OTHER_AGENCY">TA: Agency</option>
-                    <option value="NONE">TA: None (Self-sponsored)</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="repDaProviderFilter">DA Provider</label>
-                  <select id="repDaProviderFilter" aria-label="Filter by DA provider">
-                    <option value="ALL">All DA Providers</option>
-                    <option value="NEA">DA: NEA</option>
-                    <option value="OTHER_AGENCY">DA: Agency</option>
-                    <option value="NONE">DA: None (Self-sponsored)</option>
-                  </select>
+              </div>
+            </div>
+
+            <div class="filter-advanced" id="repAdvancedFilters" hidden>
+              <div class="slicer-group">
+                <div class="slicer-group-title">More Report Filters</div>
+                <div class="slicer-grid">
+                  <div class="slicer-field">
+                    <label for="repDurationFilter">Duration Condition</label>
+                    <select id="repDurationFilter" aria-label="Filter by duration condition">
+                      <option value="ALL">All Durations</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field" id="repDirectorateField">
+                    <label for="repDirectorateFilter">Directorate</label>
+                    <select id="repDirectorateFilter" aria-label="Filter by Directorate">
+                      <option value="ALL">All Directorates</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repSendingOfficeFilter">Sending Office</label>
+                    <select id="repSendingOfficeFilter" aria-label="Filter by sending office">
+                      <option value="ALL">All Sending Offices</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repWorkingOfficeFilter">Working Office</label>
+                    <select id="repWorkingOfficeFilter" aria-label="Filter by working office">
+                      <option value="ALL">All Working Offices</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repAgencyFilter">Agency / Sponsor</label>
+                    <select id="repAgencyFilter" aria-label="Filter by agency">
+                      <option value="ALL">All Agencies</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repTaDaFilter">TA / DA Category</label>
+                    <select id="repTaDaFilter" aria-label="Filter by TA/DA category">
+                      <option value="ALL">All TA/DA Categories</option>
+                      <option value="CAT_1">Category 1: TA NEA, DA NEA</option>
+                      <option value="CAT_2">Category 2: TA Agency, DA NEA</option>
+                      <option value="CAT_3">Category 3: TA Agency, DA Agency</option>
+                      <option value="CAT_4">Category 4: TA Self, DA NEA</option>
+                      <option value="CAT_5">Category 5: TA NEA, DA Self</option>
+                      <option value="CAT_6">Category 6: TA Self, DA Self</option>
+                      <option value="UNCLASSIFIED">Unclassified / Legacy</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repTaProviderFilter">TA Provider</label>
+                    <select id="repTaProviderFilter" aria-label="Filter by TA provider">
+                      <option value="ALL">All TA Providers</option>
+                      <option value="NEA">TA: NEA</option>
+                      <option value="OTHER_AGENCY">TA: Agency</option>
+                      <option value="NONE">TA: None (Self-sponsored)</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repDaProviderFilter">DA Provider</label>
+                    <select id="repDaProviderFilter" aria-label="Filter by DA provider">
+                      <option value="ALL">All DA Providers</option>
+                      <option value="NEA">DA: NEA</option>
+                      <option value="OTHER_AGENCY">DA: Agency</option>
+                      <option value="NONE">DA: None (Self-sponsored)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div class="slicer-footer">
-              <span class="slicer-active-summary" id="repActiveFilterSummary">Showing all recorded foreign visits</span>
-              <button type="button" class="btn btn-light btn-sm" id="btnClearRepFilters">Reset Filters</button>
+            <div class="slicer-footer filter-toolbar">
+              <button type="button" class="btn btn-light btn-sm filter-more-btn" id="btnToggleRepFilters" aria-expanded="false" aria-controls="repAdvancedFilters">
+                <span class="filter-more-label">More Filters</span>
+                <span class="filter-count-badge" id="repAdvancedFilterCount" hidden>0</span>
+                <span class="filter-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="filter-toolbar-right">
+                <span class="slicer-active-summary" id="repActiveFilterSummary" aria-live="polite">No filters applied</span>
+                <button type="button" class="btn btn-light btn-sm filter-reset-btn" id="btnClearRepFilters">Reset Filters</button>
+              </div>
             </div>
+            <div class="filter-chips" id="repActiveFilterChips" aria-label="Active filters" hidden></div>
           </div>
         </section>
 
@@ -539,6 +543,6 @@
   <script src="vendor/html2canvas.min.js"></script>
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="js/charts.js?v=4"></script>
-  <script src="js/insights.js?v=12"></script>
+  <script src="js/insights.js?v=13"></script>
 </body>
 </html>

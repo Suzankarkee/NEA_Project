@@ -1886,6 +1886,15 @@ td {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+}
+
+.slicer-field[hidden] {
+  display: none;
+}
+
+.slicer-field-wide {
+  grid-column: span 2;
 }
 
 .slicer-field label {
@@ -1924,6 +1933,135 @@ td {
 .slicer-active-summary {
   font-size: 12px;
   color: #475569;
+}
+
+.filter-advanced[hidden] {
+  display: none;
+}
+
+.filter-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.filter-toolbar {
+  align-items: center;
+}
+
+.filter-toolbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1;
+}
+
+.filter-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.filter-caret {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.filter-more-btn[aria-expanded="true"] .filter-caret {
+  transform: rotate(180deg);
+}
+
+.filter-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #0f3d73;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.filter-count-badge[hidden] {
+  display: none;
+}
+
+.filter-reset-btn.is-active {
+  background: #0f3d73;
+  border-color: #0f3d73;
+  color: #ffffff;
+}
+
+.filter-reset-btn.is-active:hover {
+  background: #0a2c54;
+  border-color: #0a2c54;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-chips[hidden] {
+  display: none;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #0f3d73;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.filter-chip:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.filter-chip:focus-visible {
+  outline: 2px solid #0f3d73;
+  outline-offset: 2px;
+}
+
+.filter-chip-label {
+  color: #475569;
+  font-weight: 600;
+}
+
+.filter-chip-value {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.filter-chip-x {
+  margin-left: 2px;
+  color: #64748b;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.filter-chip:hover .filter-chip-x {
+  color: #b91c1c;
 }
 
 .table-sub {
@@ -2192,6 +2330,15 @@ body[data-page="insights"] .stats-grid-extended {
 @media (max-width: 550px) {
   body[data-page="insights"] .stats-grid-extended {
     grid-template-columns: 1fr;
+  }
+
+  .filter-toolbar-right {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .slicer-field-wide {
+    grid-column: auto;
   }
 }
 

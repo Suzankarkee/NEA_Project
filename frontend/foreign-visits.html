@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Foreign Visit Record</title>
-  <link rel="stylesheet" href="css/styles.css?v=2" />
+  <link rel="stylesheet" href="css/styles.css?v=3" />
 </head>
 <body data-page="foreign-visits">
   <div class="wrapper">
@@ -185,7 +185,6 @@
                   <div class="form-group">
                     <label for="visitDp">DP (Daily Per Diem)</label>
                     <input id="visitDp" type="text" placeholder="Legacy: e.g. Category A / Grade I" />
-                    <span class="field-hint">Legacy field retained; no new monetary TA/DA fields are added.</span>
                   </div>
 
                   <div class="form-group">
@@ -267,157 +266,177 @@
             </div>
 
             <div class="slicer-panel" style="margin-bottom:14px;">
-              <div class="slicer-grid">
-                <div class="slicer-field" style="grid-column: span 2;">
-                  <label for="visitSearch">Search Records</label>
-                  <input type="text" id="visitSearch" placeholder="Search EID, employee, PAN, office, country, purpose..." />
-                </div>
-                <div class="slicer-field">
-                  <label for="visitFiscalYearFilter">Nepali Fiscal Year</label>
-                  <select id="visitFiscalYearFilter" aria-label="Filter by fiscal year">
-                    <option value="ALL">All Fiscal Years</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitStatusFilter">Status</label>
-                  <select id="visitStatusFilter" aria-label="Filter by visit status">
-                    <option value="ALL">All Statuses</option>
-                    <option value="Upcoming">Upcoming</option>
-                    <option value="Ongoing">Ongoing</option>
-                    <option value="Completed">Completed</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitEmployeeFilter">Employee</label>
-                  <select id="visitEmployeeFilter" aria-label="Filter by employee">
-                    <option value="ALL">All Employees</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitCountryFilter">Destination Country</label>
-                  <select id="visitCountryFilter" aria-label="Filter by country">
-                    <option value="ALL">All Countries</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitOfficeFilter">Sending Office (Directorate)</label>
-                  <select id="visitOfficeFilter" aria-label="Filter by sending office">
-                    <option value="ALL">All Sending Offices</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitWorkingOfficeFilter">Working Office</label>
-                  <select id="visitWorkingOfficeFilter" aria-label="Filter by working office">
-                    <option value="ALL">All Working Offices</option>
-                  </select>
-                </div>
-                <div class="slicer-field" id="visitDirectorateField" hidden>
-                  <label for="visitDirectorateFilter">Directorate</label>
-                  <select id="visitDirectorateFilter" aria-label="Filter by directorate" hidden>
-                    <option value="ALL">All Directorates</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitArrangementFilter">Sending Arrangement</label>
-                  <select id="visitArrangementFilter" aria-label="Filter by sending arrangement">
-                    <option value="ALL">All Sending Arrangements</option>
-                    <option value="OWN_OFFICE">Own Office</option>
-                    <option value="ANOTHER_OFFICE">Another Office</option>
-                    <option value="ANOTHER_AGENCY">Another Agency</option>
-                    <option value="UNSPECIFIED">Not recorded / Legacy</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitSenderFilter">Sending Office</label>
-                  <select id="visitSenderFilter" aria-label="Filter by sending office">
-                    <option value="ALL">All Sending Offices</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitAgencyFilter">Sponsor Agency</label>
-                  <select id="visitAgencyFilter" aria-label="Filter by agency">
-                    <option value="ALL">All Agencies</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitTypeFilter">Visit Type</label>
-                  <select id="visitTypeFilter" aria-label="Filter by visit type">
-                    <option value="ALL">All Visit Types</option>
-                    <option value="TYPE_1">Type 1 (TA: NEA / DA: NEA)</option>
-                    <option value="TYPE_2">Type 2 (TA: Agency / DA: NEA)</option>
-                    <option value="TYPE_3">Type 3 (TA: Agency / DA: Agency)</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitTaDaFilter">TA / DA Category</label>
-                  <select id="visitTaDaFilter" aria-label="Filter by TA/DA category">
-                    <option value="ALL">All TA / DA Categories</option>
-                    <option value="CAT_1">Category 1: TA NEA, DA NEA</option>
-                    <option value="CAT_2">Category 2: TA Agency, DA NEA</option>
-                    <option value="CAT_3">Category 3: TA Agency, DA Agency</option>
-                    <option value="UNCLASSIFIED">Unclassified / Legacy</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitTaProviderFilter">TA Provider</label>
-                  <select id="visitTaProviderFilter" aria-label="Filter by TA provider">
-                    <option value="ALL">All TA Providers</option>
-                    <option value="NEA">TA: NEA</option>
-                    <option value="OTHER_AGENCY">TA: Agency</option>
-                    <option value="NONE">TA: None (Self-sponsored)</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitDaProviderFilter">DA Provider</label>
-                  <select id="visitDaProviderFilter" aria-label="Filter by DA provider">
-                    <option value="ALL">All DA Providers</option>
-                    <option value="NEA">DA: NEA</option>
-                    <option value="OTHER_AGENCY">DA: Agency</option>
-                    <option value="NONE">DA: None (Self-sponsored)</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitDurationThresholdFilter">Duration</label>
-                  <select id="visitDurationThresholdFilter" aria-label="Filter by duration threshold">
-                    <option value="ALL">All Durations</option>
-                  </select>
-                </div>
-                <div class="slicer-field">
-                  <label for="visitDateFromFilter">Departure From</label>
-                  <input type="date" id="visitDateFromFilter" title="Visit starting on or after" aria-label="Visit start date filter" />
-                </div>
-                <div class="slicer-field">
-                  <label for="visitDateToFilter">Return To</label>
-                  <input type="date" id="visitDateToFilter" title="Visit ending on or before" aria-label="Visit end date filter" />
-                </div>
-                <div class="slicer-field">
-                  <label>Filter Calendar</label>
-                  <div class="cal-toggle cal-toggle-sm" role="group" aria-label="Choose filter date calendar">
-                    <button type="button" class="cal-btn active" data-cal="ad" id="visitFilterCalAd">AD</button>
-                    <button type="button" class="cal-btn" data-cal="bs" id="visitFilterCalBs">BS (नेपाली)</button>
+              <div class="slicer-group">
+                <div class="slicer-group-title">Common Filters</div>
+                <div class="slicer-grid">
+                  <div class="slicer-field slicer-field-wide">
+                    <label for="visitSearch">Search Records</label>
+                    <input type="text" id="visitSearch" placeholder="Search EID, employee, PAN, office, country, purpose..." />
+                  </div>
+                  <div class="slicer-field">
+                    <label for="visitFiscalYearFilter">Nepali Fiscal Year</label>
+                    <select id="visitFiscalYearFilter" aria-label="Filter by fiscal year">
+                      <option value="ALL">All Fiscal Years</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="visitStatusFilter">Status</label>
+                    <select id="visitStatusFilter" aria-label="Filter by visit status">
+                      <option value="ALL">All Statuses</option>
+                      <option value="Upcoming">Upcoming</option>
+                      <option value="Ongoing">Ongoing</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="visitEmployeeFilter">Employee</label>
+                    <select id="visitEmployeeFilter" aria-label="Filter by employee">
+                      <option value="ALL">All Employees</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="visitCountryFilter">Destination Country</label>
+                    <select id="visitCountryFilter" aria-label="Filter by country">
+                      <option value="ALL">All Countries</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="visitDateFromFilter">Departure From</label>
+                    <input type="date" id="visitDateFromFilter" title="Visit starting on or after" aria-label="Visit start date filter" />
+                  </div>
+                  <div class="slicer-field">
+                    <label for="visitDateToFilter">Return To</label>
+                    <input type="date" id="visitDateToFilter" title="Visit ending on or before" aria-label="Visit end date filter" />
+                  </div>
+                  <div class="slicer-field">
+                    <label>Filter Calendar</label>
+                    <div class="cal-toggle cal-toggle-sm" role="group" aria-label="Choose filter date calendar">
+                      <button type="button" class="cal-btn active" data-cal="ad" id="visitFilterCalAd">AD</button>
+                      <button type="button" class="cal-btn" data-cal="bs" id="visitFilterCalBs">BS (नेपाली)</button>
+                    </div>
                   </div>
                 </div>
-                <div class="slicer-field">
-                  <label for="visitSort">Sort By</label>
-                  <select id="visitSort" aria-label="Sort visits">
-                    <option value="-visit_from">Newest Visit First</option>
-                    <option value="visit_from">Oldest Visit First</option>
-                    <option value="-duration_days">Duration High to Low</option>
-                    <option value="duration_days">Duration Low to High</option>
-                    <option value="employee_name">Employee Name</option>
-                    <option value="country">Country</option>
-                    <option value="-fiscal_year">Fiscal Year</option>
-                    <option value="sending_office">Sending Office (Directorate)</option>
-                    <option value="sending_arrangement">Sending Arrangement</option>
-                    <option value="sending_office_or_agency">Sending Office</option>
-                    <option value="agency">Agency</option>
-                  </select>
+              </div>
+
+              <div class="filter-advanced" id="visitAdvancedFilters" hidden>
+                <div class="slicer-group">
+                  <div class="slicer-group-title">More Filters</div>
+                  <div class="slicer-grid">
+                    <div class="slicer-field">
+                      <label for="visitOfficeFilter">Sending Office (Directorate)</label>
+                      <select id="visitOfficeFilter" aria-label="Filter by sending office">
+                        <option value="ALL">All Sending Offices</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field" id="visitDirectorateField" hidden>
+                      <label for="visitDirectorateFilter">Directorate</label>
+                      <select id="visitDirectorateFilter" aria-label="Filter by directorate" hidden>
+                        <option value="ALL">All Directorates</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitWorkingOfficeFilter">Working Office</label>
+                      <select id="visitWorkingOfficeFilter" aria-label="Filter by working office">
+                        <option value="ALL">All Working Offices</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitArrangementFilter">Sending Arrangement</label>
+                      <select id="visitArrangementFilter" aria-label="Filter by sending arrangement">
+                        <option value="ALL">All Sending Arrangements</option>
+                        <option value="OWN_OFFICE">Own Office</option>
+                        <option value="ANOTHER_OFFICE">Another Office</option>
+                        <option value="ANOTHER_AGENCY">Another Agency</option>
+                        <option value="UNSPECIFIED">Not recorded / Legacy</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitSenderFilter">Sending Office</label>
+                      <select id="visitSenderFilter" aria-label="Filter by sending office">
+                        <option value="ALL">All Sending Offices</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitAgencyFilter">Sponsor Agency</label>
+                      <select id="visitAgencyFilter" aria-label="Filter by agency">
+                        <option value="ALL">All Agencies</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitTypeFilter">Visit Type</label>
+                      <select id="visitTypeFilter" aria-label="Filter by visit type">
+                        <option value="ALL">All Visit Types</option>
+                        <option value="TYPE_1">Type 1 (TA: NEA / DA: NEA)</option>
+                        <option value="TYPE_2">Type 2 (TA: Agency / DA: NEA)</option>
+                        <option value="TYPE_3">Type 3 (TA: Agency / DA: Agency)</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitTaDaFilter">TA / DA Category</label>
+                      <select id="visitTaDaFilter" aria-label="Filter by TA/DA category">
+                        <option value="ALL">All TA / DA Categories</option>
+                        <option value="CAT_1">Category 1: TA NEA, DA NEA</option>
+                        <option value="CAT_2">Category 2: TA Agency, DA NEA</option>
+                        <option value="CAT_3">Category 3: TA Agency, DA Agency</option>
+                        <option value="UNCLASSIFIED">Unclassified / Legacy</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitTaProviderFilter">TA Provider</label>
+                      <select id="visitTaProviderFilter" aria-label="Filter by TA provider">
+                        <option value="ALL">All TA Providers</option>
+                        <option value="NEA">TA: NEA</option>
+                        <option value="OTHER_AGENCY">TA: Agency</option>
+                        <option value="NONE">TA: None (Self-sponsored)</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitDaProviderFilter">DA Provider</label>
+                      <select id="visitDaProviderFilter" aria-label="Filter by DA provider">
+                        <option value="ALL">All DA Providers</option>
+                        <option value="NEA">DA: NEA</option>
+                        <option value="OTHER_AGENCY">DA: Agency</option>
+                        <option value="NONE">DA: None (Self-sponsored)</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitDurationThresholdFilter">Duration</label>
+                      <select id="visitDurationThresholdFilter" aria-label="Filter by duration threshold">
+                        <option value="ALL">All Durations</option>
+                      </select>
+                    </div>
+                    <div class="slicer-field">
+                      <label for="visitSort">Sort By</label>
+                      <select id="visitSort" aria-label="Sort visits">
+                        <option value="-visit_from">Newest Visit First</option>
+                        <option value="visit_from">Oldest Visit First</option>
+                        <option value="-duration_days">Duration High to Low</option>
+                        <option value="duration_days">Duration Low to High</option>
+                        <option value="employee_name">Employee Name</option>
+                        <option value="country">Country</option>
+                        <option value="-fiscal_year">Fiscal Year</option>
+                        <option value="sending_office">Sending Office (Directorate)</option>
+                        <option value="sending_arrangement">Sending Arrangement</option>
+                        <option value="sending_office_or_agency">Sending Office</option>
+                        <option value="agency">Agency</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div class="slicer-footer">
-                <span></span>
-                <button type="button" class="btn btn-light btn-sm" id="btnResetVisitFilters">Reset Filters</button>
+
+              <div class="slicer-footer filter-toolbar">
+                <button type="button" class="btn btn-light btn-sm filter-more-btn" id="btnToggleVisitFilters" aria-expanded="false" aria-controls="visitAdvancedFilters">
+                  <span class="filter-more-label">More Filters</span>
+                  <span class="filter-count-badge" id="visitAdvancedFilterCount" hidden>0</span>
+                  <span class="filter-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="filter-toolbar-right">
+                  <span class="slicer-active-summary" id="visitActiveFilterSummary" aria-live="polite">No filters applied</span>
+                  <button type="button" class="btn btn-light btn-sm filter-reset-btn" id="btnResetVisitFilters">Reset Filters</button>
+                </div>
               </div>
+              <div class="filter-chips" id="visitActiveFilterChips" aria-label="Active filters" hidden></div>
             </div>
 
             <div class="table-box">
@@ -664,6 +683,6 @@
   <script src="js/main.js"></script>
   <script src="js/api.js?v=4"></script>
   <script src="js/auth.js?v=3"></script>
-  <script src="js/foreign-visits.js?v=13"></script>
+  <script src="js/foreign-visits.js?v=14"></script>
 </body>
 </html>
