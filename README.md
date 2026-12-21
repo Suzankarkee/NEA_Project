@@ -8,6 +8,11 @@ A centralized, role-based web application for recording, validating, analyzing, 
 
 - [Overview](#overview)
 - [Key Features](#key-features)
+- [Using the Portal](#using-the-portal)
+  - [Signing In and Account Basics](#signing-in-and-account-basics)
+  - [Admin Quick Path](#admin-quick-path)
+  - [Directorate Quick Path](#directorate-quick-path)
+  - [Recording a Foreign Visit](#recording-a-foreign-visit)
 - [Technology Stack](#technology-stack)
 - [System Architecture](#system-architecture)
   - [Request Flow](#request-flow)
@@ -62,7 +67,7 @@ The backend is a **Django + Django REST Framework** application with a **Postgre
 - **Foreign visit management**
   - Record approved travel dates, actual departure/arrival dates, duration (auto-calculated or manually supplied), destination country, purpose, fiscal year, approval details, and remarks.
   - Conditional sending-arrangement logic:
-    - **Own Office** — sender fields are hidden and the Directorate office is filled automatically.
+    - **Own Office** — the **Sending Office** field is auto-filled from the employee's working office and remains editable.
     - **Another Office** — captures the name of the sending office.
     - **Another Agency** — captures an Agency / Sponsor.
   - **Agency / Sponsor type-ahead** links to the central Agency master when an exact match exists, while still allowing a manually typed agency name when the agency is not listed.
@@ -95,6 +100,50 @@ The backend is a **Django + Django REST Framework** application with a **Postgre
 
 - **Scalability test suite**
   - Separate Locust-based suite for smoke, load, stress, spike, and soak testing with HTML/CSV reports.
+
+---
+
+## Using the Portal
+
+For step-by-step click-through instructions, validation messages, and role checklists, see the [NEA-FVMS User Manual](docs/user-manual.md). The quick paths below summarize the main portal journeys.
+
+### Signing In and Account Basics
+
+1. Open the portal and select the login role that matches your account: **प्रशासन (Admin Portal)** or **निर्देशनालय (Directorate Portal)**.
+2. Enter your username and password, then click **Sign In**. Admins land on the Admin Dashboard; Directorate users land on the Directorate Dashboard.
+3. Use **Change Password** at the bottom of the sidebar to update your own password (minimum 8 characters), and **Logout** to end the session.
+4. A wrong portal selection is rejected. If your Directorate account is inactive or you forgot your password, contact an Admin to reactivate or reset the account.
+
+### Admin Quick Path
+
+1. **Directorate Accounts** — create Directorate logins, edit details, reset passwords, activate/deactivate accounts, and delete unused accounts.
+2. **Employees** — add and maintain employees across all Directorates.
+3. **Agencies** — maintain the central agency master; visit forms can still accept an unlisted agency name as free text.
+4. **Foreign Visits** — record, filter, view, edit, delete, and export visit records.
+5. **Employee BI** and **Insights & Reports** — review employee-wise and system-wide analytics, then export PDF, Excel, or CSV reports.
+6. **Activity Logs** — review the audit trail of portal actions.
+
+### Directorate Quick Path
+
+1. **Directorate Dashboard** — view summary cards, charts, and upcoming, ongoing, and recent visits for your Directorate.
+2. **Office Employees** — manage employees belonging to your own Directorate.
+3. **Agencies** — browse the master directory in read-only mode and open agency history scoped to your Directorate.
+4. **Foreign Visits** — record and manage visits for employees in your Directorate and export filtered records.
+5. **Employee BI** and **Office Insights & Reports** — view Directorate-scoped analytics and exports.
+6. **Change Password** and **Logout** — available in the sidebar footer on every page.
+
+### Recording a Foreign Visit
+
+1. **Employee** — type an EID or name and pick the matching employee from the suggestions.
+2. **Sending Office (Directorate)** — Admins choose the sending Directorate, which must match the employee's Directorate; Directorate users are fixed to their own Directorate.
+3. **Sending Arrangement** — choose the sender:
+   - **Own Office** — the **Sending Office** field is auto-filled from the employee's working office and remains editable.
+   - **Another Office** — enter the name of the NEA office that sent the employee.
+   - **Another Agency** — enter the external agency in **Agency / Sponsor**.
+4. **Agency / Sponsor** — shown for **Another Agency** or when TA/DA Provider is **Agency**. Pick a master agency or type the name manually; an exact master match is linked automatically.
+5. **Destination and dates** — enter the real destination country, then approved and optional actual dates in **AD** or **BS** calendar mode. Approved dates are required and must be in order.
+6. **TA / DA Providers** — choose a valid pair from `NEA`, `Agency`, and `None (Self-sponsored)`. The visit category is derived automatically; if either provider is **Agency**, enter **Agency / Sponsor**.
+7. **Fiscal year, duration, and allowance** — the Nepali Fiscal Year and duration can auto-calculate from dates and remain editable; optional legacy allowance fields update the **Travel Allowance Summary**. Complete the purpose and save the record.
 
 ---
 
@@ -242,6 +291,7 @@ NEA_Project/
 │   └── vendor/                  # Bundled jsPDF and html2canvas
 │
 ├── docs/
+│   ├── user-manual.md
 │   ├── project-workflow.md
 │   ├── images/
 │   │   └── system-workflow-architecture.png
@@ -545,6 +595,7 @@ When deploying to a staging or production environment:
 
 ## Documentation
 
+- [`docs/user-manual.md`](docs/user-manual.md) — step-by-step Admin and Directorate user guide with validation messages and checklists.
 - [`docs/project-workflow.md`](docs/project-workflow.md) — role-based workflow and module overview.
 - `scalability_test/README.md` — Locust scenarios, environment variables, and reports.
 - This README — setup, architecture, API reference, testing, deployment, and troubleshooting.
