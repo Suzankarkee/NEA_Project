@@ -24,6 +24,21 @@
     return '<span class="badge badge-completed">Completed</span>';
   }
 
+  function providerLabel(v, code, label) {
+    if (String(code || "").toUpperCase() === "OTHER_AGENCY" && v) {
+      var agency = String(
+        v.agency_name || v.sponsor_agency_name || v.sending_office_or_agency || ""
+      )
+        .replace(/\s+/g, " ")
+        .trim();
+      if (agency) return agency;
+    }
+    if (label) return label;
+    if (code === "NEA") return "NEA";
+    if (code === "OTHER_AGENCY") return "Agency";
+    return "Not specified";
+  }
+
   function groupCount(items, keyFn) {
     var map = {};
     for (var i = 0; i < items.length; i++) {
@@ -127,7 +142,7 @@
         .sort(function (a, b) { return b.visit_from.localeCompare(a.visit_from); })
         .filter(function (v) {
           var emp = Store.findEmployeeById(v.employeeId, db);
-          var status = Store.getVisitStatus(v);
+          var status = v.status || Store.getVisitStatus(v);
           if (st !== "ALL" && status !== st) return false;
           if (!q) return true;
           var haystack = [
@@ -150,7 +165,7 @@
       recentBody.innerHTML = slice
         .map(function (v) {
           var emp = Store.findEmployeeById(v.employeeId, db);
-          var status = Store.getVisitStatus(v);
+          var status = v.status || Store.getVisitStatus(v);
           return (
             "<tr>" +
             "<td><strong>" + Store.escapeHtml(emp ? emp.employee_id : "-") + "</strong></td>" +
@@ -158,8 +173,11 @@
             "<td>" + Store.escapeHtml(emp ? emp.full_name + " (" + emp.designation + ")" : "Unknown") + "</td>" +
             "<td>" + Store.escapeHtml(emp ? emp.working_office : "-") + "</td>" +
             "<td>" + Store.escapeHtml(v.sending_office) + "</td>" +
-            '<td><span class="' + (v.ta_provided ? "yes" : "no") + '">TA: ' + (v.ta_provided ? "Yes" : "No") + '</span> ' +
-            '<span class="' + (v.da_provided ? "yes" : "no") + '">DA: ' + (v.da_provided ? "Yes" : "No") + "</span></td>" +
+            '<td><span class="' + (v.ta_provider ? "yes" : "no") + '">TA: ' +
+            Store.escapeHtml(providerLabel(v, v.ta_provider, v.ta_provider_label)) +
+            '</span><br /><span class="' + (v.da_provider ? "yes" : "no") + '">DA: ' +
+            Store.escapeHtml(providerLabel(v, v.da_provider, v.da_provider_label)) +
+            "</span></td>" +
             "<td>" + Store.escapeHtml(v.country) + "</td>" +
             "<td>" + Store.escapeHtml(v.visit_from + " to " + v.visit_to) + "</td>" +
             "<td>" + statusBadge(status) + "</td>" +
@@ -177,7 +195,7 @@
     var upcomingContainer = document.getElementById("upcomingVisitsList");
     if (upcomingContainer) {
       var upcoming = visits
-        .filter(function (v) { return Store.getVisitStatus(v) !== "Completed"; })
+        .filter(function (v) { return (v.status || Store.getVisitStatus(v)) !== "Completed"; })
         .sort(function (a, b) { return a.visit_from.localeCompare(b.visit_from); })
         .slice(0, 5);
 
@@ -189,7 +207,7 @@
           upcoming
             .map(function (v) {
               var emp = Store.findEmployeeById(v.employeeId, db);
-              var st = Store.getVisitStatus(v);
+              var st = v.status || Store.getVisitStatus(v);
               return (
                 "<tr>" +
                 "<td><strong>" + Store.escapeHtml(emp ? emp.full_name : "-") + "</strong><br /><span style='color:#64748b;font-size:11px;'>" +
@@ -230,6 +248,13 @@
     var visits = results[2].map(Api.mapVisit);
     var directorates = results[3].map(Api.mapDirectorate);
     var activityLogs = results[4].map(Api.mapActivity);
+
+    var adminPill = document.getElementById("adminRolePill");
+    if (adminPill) {
+      var adminFy = summary.current_fiscal_year || "";
+      adminPill.textContent =
+        "प्रशासन (Admin)" + (adminFy ? " • FY " + adminFy : "");
+    }
     var db = {
       employees: employees,
       foreignVisits: visits,
@@ -379,7 +404,10 @@
     };
 
     var pill = document.getElementById("directoratePill");
-    if (pill) pill.textContent = user.directorateName + " • FY 2082/83";
+    if (pill) {
+      var fyLabel = summary.current_fiscal_year || "";
+      pill.textContent = user.directorateName + (fyLabel ? " • FY " + fyLabel : "");
+    }
 
     var heading = document.getElementById("directorateHeading");
     if (heading) heading.textContent = user.directorateName + " Dashboard";
@@ -391,12 +419,12 @@
     var daCount = 0;
 
     for (var i = 0; i < visits.length; i++) {
-      var st = Store.getVisitStatus(visits[i]);
+      var st = visits[i].status || Store.getVisitStatus(visits[i]);
       if (st === "Upcoming") upcomingCount++;
       else if (st === "Ongoing") ongoingCount++;
       else completedCount++;
-      if (visits[i].ta_provided) taCount++;
-      if (visits[i].da_provided) daCount++;
+      if (visits[i].ta_provider) taCount++;
+      if (visits[i].da_provider) daCount++;
     }
 
     document.getElementById("kpiDirVisits").textContent = summary.total_foreign_visits;

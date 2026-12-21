@@ -1,6 +1,10 @@
 from django.urls import path
 
-from .views import EmployeeListAPIView, EmployeeDetailAPIView
+from .views import (
+    EmployeeAnalyticsAPIView,
+    EmployeeDetailAPIView,
+    EmployeeListAPIView,
+)
 from .auth_views import (
     LoginAPIView,
     MeAPIView,
@@ -35,6 +39,11 @@ urlpatterns = [
     ),
 
     path("<int:pk>/", EmployeeDetailAPIView.as_view(), name="employee-detail"),
+    path(
+        "<int:pk>/analytics/",
+        EmployeeAnalyticsAPIView.as_view(),
+        name="employee-analytics",
+    ),
 
     # Authentication
     path("auth/login/", LoginAPIView.as_view(), name="login"),
