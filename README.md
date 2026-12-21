@@ -1,98 +1,183 @@
 # NEA Foreign Visit Management System (NEA-FVMS)
 
-A centralized web-based platform for recording, managing, and monitoring official foreign visits of Nepal Electricity Authority (NEA) employees.
+A centralized, role-based web application for recording, validating, analyzing, and reporting official foreign visits of **Nepal Electricity Authority (NEA)** employees.
 
 ---
 
 ## Table of Contents
 
-- [Project Overview](#project-overview)
+- [Overview](#overview)
 - [Key Features](#key-features)
 - [Technology Stack](#technology-stack)
-- [How It Works](#how-it-works)
-  - [System Workflow & User Journey](#system-workflow--user-journey)
-  - [Role Comparison](#role-comparison)
-  - [Data & Audit Layer](#data--audit-layer)
+- [System Architecture](#system-architecture)
+  - [Request Flow](#request-flow)
+  - [Roles and Permissions](#roles-and-permissions)
+  - [Data Model](#data-model)
 - [Project Structure](#project-structure)
 - [API Overview](#api-overview)
-- [Local Installation & Setup](#local-installation--setup)
+  - [Authentication and CSRF](#authentication-and-csrf)
+  - [Endpoints](#endpoints)
+  - [Filtering, Pagination, and Exports](#filtering-pagination-and-exports)
+- [Local Setup](#local-setup)
   - [Prerequisites](#prerequisites)
   - [1. Clone the Repository](#1-clone-the-repository)
-  - [2. Backend Setup (Django + PostgreSQL)](#2-backend-setup-django--postgresql)
-  - [3. Frontend Setup](#3-frontend-setup)
-  - [4. Running Tests](#4-running-tests)
+  - [2. Create the PostgreSQL Database](#2-create-the-postgresql-database)
+  - [3. Configure the Backend](#3-configure-the-backend)
+  - [4. Run Migrations and Create an Admin](#4-run-migrations-and-create-an-admin)
+  - [5. Start the Application](#5-start-the-application)
+  - [6. Optional: Frontend Dev Server](#6-optional-frontend-dev-server)
+  - [7. Optional: Cloudflare Quick Tunnel](#7-optional-cloudflare-quick-tunnel)
+- [Running Tests](#running-tests)
+- [Scalability Testing](#scalability-testing)
 - [Deployment Guide](#deployment-guide)
+- [Troubleshooting](#troubleshooting)
 - [Documentation](#documentation)
-- [Security & Disclaimer](#security--disclaimer)
+- [Security and Data Privacy](#security-and-data-privacy)
 
 ---
 
-## Project Overview
+## Overview
 
-The **NEA Foreign Visit Management System (NEA-FVMS)** centralizes employee foreign visit records across NEA Directorates into a single, role-secured administrative portal. It replaces fragmented tracking with structured validation, real-time summary statistics, financial-year reporting, and automatic audit logging.
+**NEA-FVMS** replaces fragmented spreadsheets and manual registers with a single secure portal for managing employee foreign travel records across NEA Directorates. The system combines structured data validation, role-based data scoping, normalized agency records, financial-year reporting, dashboards, exports, and audit logging.
+
+The backend is a **Django + Django REST Framework** application with a **PostgreSQL** database. The frontend is a lightweight **HTML/CSS/vanilla JavaScript** single-page-per-module interface served either directly by Django or by a separate static server such as VS Code Live Server or Python's `http.server`.
+
+---
 
 ## Key Features
 
-- **Role-Based Access Control (RBAC)**: Separate workflows and data scoping for **Admin** (`ADMIN`) and **Directorate** (`DIRECTORATE`) users enforced by the Django backend.
-- **Employee Management**: Maintain employee records including Employee ID (EID), PAN number, full name, designation, working office, and assigned Directorate.
-- **Foreign Visit Tracking**: Record approved and actual departure/arrival dates, destination country, purpose, sending office snapshot, visit duration (auto-calculated or manual), and multi-currency TA/DA allowances (`USD`, `NPR`, `EUR`, `GBP`, `INR`, `JPY`, `SGD`, `CNY`).
-- **Validation & Integrity**: Prevents invalid date ranges (departure after arrival) and enforces role-based Directorate scoping on every API request.
-- **Dashboards & Insights**: Real-time summary cards, Directorate-level statistics, visual charts, and report exports (PDF via `jsPDF` and `html2canvas`).
-- **Directorate Account Administration**: Admins can create Directorate accounts, update status, and reset passwords directly from the portal.
-- **Audit & Activity Logging**: Automatically records key administrative and record-level actions in `ActivityLog` for accountability.
+- **Role-based access control (RBAC)**
+  - Separate workflows for **Admin (`ADMIN`)** and **Directorate (`DIRECTORATE`)** users.
+  - Directorate accounts are tied to a specific active Directorate, and all data access is scoped server-side — not just hidden in the UI.
+
+- **Directorate account administration**
+  - Admins can create Directorate accounts, update account details, activate/deactivate accounts, reset passwords, and delete accounts that are no longer in use.
+  - Users can change their own password from the portal.
+
+- **Employee management**
+  - Maintain employee master records with Employee ID (EID), PAN number, full name, designation, department, working office, email, phone, Directorate, and active status.
+  - Admins manage employees across all Directorates; Directorate users manage employees only within their own Directorate.
+  - Employees with existing foreign visit records are protected from deletion.
+
+- **Foreign visit management**
+  - Record approved travel dates, actual departure/arrival dates, duration (auto-calculated or manually supplied), destination country, purpose, fiscal year, approval details, and remarks.
+  - Conditional sending-arrangement logic:
+    - **Own Office** — sender fields are hidden and the Directorate office is filled automatically.
+    - **Another Office** — captures the name of the sending office.
+    - **Another Agency** — captures an Agency / Sponsor.
+  - **Agency / Sponsor type-ahead** links to the central Agency master when an exact match exists, while still allowing a manually typed agency name when the agency is not listed.
+  - **TA/DA provider tracking** records whether TA and DA are provided by NEA, an agency, or self-sponsored, with six confirmed provider-pair categories and agency names shown alongside provider labels.
+  - Validation covers required fields, date ordering, duplicate/integrity checks, provider-pair consistency, and country name normalization.
+
+- **Agency master and analytics**
+  - Central directory of agencies with type, country, contact person, email, phone, website, address, description, and active status.
+  - Visit counts and employee counts are attached to each agency, with Directorate users seeing analytics scoped only to their own Directorate.
+  - Agencies referenced by foreign visits are protected from deletion.
+
+- **Dashboards and business intelligence**
+  - Admin dashboard with system-wide summaries, Directorate breakdowns, recent visits, and activity.
+  - Directorate dashboard scoped to the user's own Directorate.
+  - Employee-wise BI page with search, per-employee visit history, category/agency breakdowns, and charts.
+  - Insights & Reporting page with filters and visual summaries by country, fiscal year, Directorate, agency, TA/DA category, visit type, sending arrangement, and spending/allowance records.
+  - Nepali (Bikram Sambat) date-picker helpers and fiscal-year handling.
+
+- **Reporting and exports**
+  - Filter foreign visit records from the UI.
+  - Export filtered records as **CSV** or **Excel-compatible `.xls`** from the backend.
+  - Generate **PDF** reports in the browser using bundled `jsPDF` and `html2canvas`, or print the report view.
+
+- **Audit trail**
+  - Key actions are recorded in `ActivityLog`, including logins/logouts, password changes, and create/update/delete operations for employees, Directorates, foreign visits, and agencies.
+  - Admins can review the full activity log; Directorate users see recent activity for users in their own Directorate.
+
+- **Cloudflare Tunnel support**
+  - `run-cloudflare.sh` starts Django on port `8000` and opens a `cloudflared` quick tunnel for demos and remote testing.
+
+- **Scalability test suite**
+  - Separate Locust-based suite for smoke, load, stress, spike, and soak testing with HTML/CSV reports.
+
+---
 
 ## Technology Stack
 
 | Layer | Technology |
 |---|---|
 | **Backend** | Python 3.12+, Django 5.2, Django REST Framework |
-| **Database** | PostgreSQL (`psycopg[binary]`, SSL required) |
-| **Auth & Security** | Django Session Authentication + CSRF Protection, `django-cors-headers` |
-| **Frontend** | HTML5, CSS3, Vanilla JavaScript |
-| **Export & Charts** | `jsPDF`, `html2canvas`, custom chart rendering (`frontend/js/charts.js`) |
-| **Configuration** | `python-dotenv` (`.env`) |
+| **Database** | PostgreSQL (`psycopg[binary]`, SSL required by settings) |
+| **Authentication** | Django session authentication + CSRF protection |
+| **API security** | Role-based permissions, server-side queryset scoping, `django-cors-headers` |
+| **Frontend** | HTML5, CSS3, vanilla JavaScript |
+| **Charts and exports** | Custom chart renderer (`frontend/js/charts.js`), `jsPDF`, `html2canvas` |
+| **Nepali date support** | `bikram-sambat`, custom Nepali date helpers/picker |
+| **Configuration** | `python-dotenv` (`backend/.env`) |
+| **Testing** | Django test suite, Locust scalability tests |
 
 ---
 
-## How It Works
+## System Architecture
 
-### System Workflow & User Journey
+```text
+┌──────────────────────────────────────────────────────────────┐
+│  Browser                                                     │
+│  HTML/CSS/JS pages (frontend/)                               │
+│  Session cookie + CSRF token                                 │
+└──────────────────────────────┬───────────────────────────────┘
+                               │ fetch("/api/...")
+                               ▼
+┌──────────────────────────────────────────────────────────────┐
+│  Django 5.2 + Django REST Framework                          │
+│  ├── apps.employees       Accounts, roles, employees,        │
+│  │                         Directorates, auth, permissions    │
+│  ├── apps.foreign_visits  Agencies, foreign visits,          │
+│  │                         validation, analytics, export     │
+│  └── apps.dashboard       Activity logs, summaries, BI       │
+└──────────────────────────────┬───────────────────────────────┘
+                               │ Django ORM
+                               ▼
+┌──────────────────────────────────────────────────────────────┐
+│  PostgreSQL                                                  │
+└──────────────────────────────────────────────────────────────┘
+```
 
-![NEA Foreign Visit Management System — System Workflow and User Journey](docs/images/system-workflow-architecture.png)
+The frontend calls the API through `frontend/js/api.js`. When the app is served from ports `5500` or `5501`, API requests target the same host on port `8000`. When served directly by Django or behind a reverse proxy/tunnel, API requests use the same origin (`/api`).
 
-1. **Login (`frontend/index.html`)**: Every user signs in through a single login page. Credentials are verified server-side via `POST /api/employees/auth/login/` using Django session cookies and CSRF tokens (`/api/csrf/`).
-2. **Role Routing**: On login, the backend checks the user's `UserProfile.role` (`ADMIN` or `DIRECTORATE`) and routes them to the appropriate interface:
-   - **Directorate Journey (`directorate.html`, `employees.html`, `foreign-visits.html`)**:
-     - View summary metrics scoped to their own Directorate.
-     - Manage employees belonging to their Directorate.
-     - Create, view, and update foreign visit records for their Directorate with date and duplicate/integrity validation.
-   - **Admin Journey (`dashboard.html`, `insights.html`, `admin.html`, `create-directorate.html`, `activity-logs.html`)**:
-     - View system-wide statistics across all Directorates and destination countries.
-     - Search and inspect all employee and foreign visit records, including TA/DA details.
-     - Generate insights, charts, and PDF exports.
-     - Create and manage Directorate user accounts, reset passwords, and review system-wide audit logs.
-3. **Logout**: Calling `POST /api/employees/auth/logout/` terminates the server session and returns the user to `index.html`.
+### Request Flow
 
-### Role Comparison
+1. The browser requests `GET /api/csrf/` to obtain a CSRF cookie.
+2. Credentials are submitted to `POST /api/employees/auth/login/` using Django session authentication.
+3. `GET /api/employees/auth/me/` returns the authenticated username, role, and assigned Directorate.
+4. The frontend routes the user to the appropriate dashboard:
+   - `ADMIN` → `dashboard.html`
+   - `DIRECTORATE` → `directorate.html`
+5. Every API request is authorized on the server. Directorate users only receive records belonging to their own active Directorate.
+6. Unauthenticated or unauthorized requests are rejected with standard HTTP error responses; the frontend redirects back to `index.html`.
 
-| Capability | Directorate User (`DIRECTORATE`) | Admin User (`ADMIN`) |
+### Roles and Permissions
+
+| Capability | Admin (`ADMIN`) | Directorate (`DIRECTORATE`) |
 |---|---|---|
-| **Dashboard** | Own Directorate summary & recent activity | System-wide statistics & Directorate breakdown |
-| **Employees** | Create/view/edit within own Directorate | View/manage across all Directorates |
-| **Foreign Visits** | Create/view/edit within own Directorate | View/manage across all Directorates |
-| **Insights & Reports** | Scoped to own Directorate | System-wide insights, charts & PDF exports |
-| **Account Management** | Change own password | Create/manage Directorate accounts & reset passwords |
-| **Audit Logs** | — | Full activity log visibility |
+| **Dashboard** | System-wide statistics, Directorate breakdowns, recent activity | Own Directorate summary and recent activity |
+| **Employees** | View/manage all employees | View/manage employees in own Directorate only |
+| **Foreign visits** | View/manage all visit records | View/manage visits in own Directorate only |
+| **Agencies** | Manage agency master records and view analytics | Read-only directory access with analytics scoped to own Directorate |
+| **Insights & Reports** | System-wide filters, charts, exports | Own Directorate filters, charts, exports |
+| **Employee BI** | Any employee | Employees in own Directorate only |
+| **Directorate accounts** | Create, update, activate/deactivate, reset password, delete | No access |
+| **Activity logs** | Full audit trail | Recent activity for own Directorate users |
+| **Own password** | Can change own password | Can change own password |
 
-### Data & Audit Layer
+Permissions are enforced by reusable DRF permission classes in `backend/apps/employees/permissions.py`, with queryset-level scoping in the employees, foreign visits, agencies, and dashboard views.
 
-All requests read from and write to a central **PostgreSQL** database organized around five core models:
+### Data Model
 
-- `Directorate` (`apps.employees`): Organizational units with unique name, code, and active status.
-- `Employee` (`apps.employees`): Employee master records linked to a `Directorate`.
-- `UserProfile` (`apps.employees`): Extends Django's `User` with `role` (`ADMIN` or `DIRECTORATE`) and an enforced `directorate` constraint for Directorate users.
-- `ForeignVisit` (`apps.foreign_visits`): Travel records linked to `Employee` and `Directorate`, storing approved/actual dates, duration, and TA/DA details.
-- `ActivityLog` (`apps.dashboard`): Audit trail of administrative and data actions.
+| Model | App | Purpose and Key Fields |
+|---|---|---|
+| `Directorate` | `employees` | Organizational unit with unique `name`, unique `code`, and `is_active`. |
+| `Employee` | `employees` | Employee master record: `employee_id` (case-insensitive unique), `pan_number`, `full_name`, `designation`, `department`, `working_office`, `email`, `phone`, `directorate`, `is_active`. |
+| `UserProfile` | `employees` | One-to-one extension of Django's `User` storing portal `role` and optional `directorate`. Database constraints require a Directorate for `DIRECTORATE` users and no Directorate for `ADMIN` users. |
+| `Agency` | `foreign_visits` | Central agency/sponsor master: unique case-insensitive `name`, `agency_type`, `country`, contact fields, `is_active`, timestamps. |
+| `ForeignVisit` | `foreign_visits` | Travel record linked to an `Employee`, optional `Agency`, and `Directorate`. Stores sending arrangement, manual sponsor name, office snapshots, approval metadata, country, purpose, fiscal year, approved/actual dates, duration, TA/DA providers, legacy allowance fields, and remarks. Protected from invalid dates and provider combinations by database constraints. |
+| `ActivityLog` | `dashboard` | Audit entry with `user`, `action`, `model_name`, `object_id`, `description`, and `timestamp`. |
 
 ---
 
@@ -102,214 +187,374 @@ All requests read from and write to a central **PostgreSQL** database organized 
 NEA_Project/
 ├── backend/
 │   ├── config/
-│   │   ├── settings.py          # Django, DRF, CORS/CSRF, and PostgreSQL configuration
-│   │   ├── urls.py              # Root URL routing (/admin/, /api/...)
-│   │   ├── wsgi.py / asgi.py    # Production server entrypoints
+│   │   ├── settings.py          # Django, DRF, database, CORS/CSRF, env config
+│   │   ├── urls.py              # API routes, admin, and frontend serving
+│   │   ├── wsgi.py
+│   │   └── asgi.py
 │   ├── apps/
-│   │   ├── employees/           # Directorate, Employee, UserProfile, Auth & Directorate APIs
-│   │   ├── foreign_visits/      # ForeignVisit model, validation, and CRUD APIs
-│   │   └── dashboard/           # ActivityLog, summary stats, and analytics APIs
+│   │   ├── employees/           # Auth, roles, employees, Directorate accounts
+│   │   │   ├── models.py
+│   │   │   ├── auth_views.py
+│   │   │   ├── directorate_views.py
+│   │   │   ├── views.py
+│   │   │   ├── serializers.py
+│   │   │   ├── permissions.py
+│   │   │   ├── urls.py
+│   │   │   └── migrations/
+│   │   ├── foreign_visits/      # Agencies, foreign visits, validation, exports
+│   │   │   ├── models.py
+│   │   │   ├── serializers.py
+│   │   │   ├── views.py
+│   │   │   ├── agency_views.py
+│   │   │   ├── agency_urls.py
+│   │   │   ├── utils.py
+│   │   │   ├── nepali_date.py
+│   │   │   ├── urls.py
+│   │   │   └── migrations/
+│   │   └── dashboard/           # Activity logs, summary stats, analytics
+│   │       ├── models.py
+│   │       ├── views.py
+│   │       ├── utils.py
+│   │       ├── urls.py
+│   │       └── migrations/
 │   ├── manage.py
 │   ├── requirements.txt
-│   └── .env.example             # Environment variable template
+│   ├── .env.example
+│   └── venv/                    # Local virtual environment (ignored)
 │
 ├── frontend/
-│   ├── index.html               # Login page
+│   ├── index.html               # Login
 │   ├── dashboard.html           # Admin dashboard
 │   ├── directorate.html         # Directorate dashboard
 │   ├── employees.html           # Employee management
-│   ├── foreign-visits.html      # Foreign visit records
-│   ├── insights.html            # Insights & PDF reporting
+│   ├── foreign-visits.html      # Foreign visit records and forms
+│   ├── agencies.html            # Agency master and historical analytics
+│   ├── employee-bi.html         # Employee-wise business intelligence
+│   ├── insights.html            # Insights, charts, and report exports
 │   ├── admin.html               # Directorate account management
 │   ├── create-directorate.html  # Create Directorate account
-│   ├── activity-logs.html       # Audit & activity logs
+│   ├── activity-logs.html       # System activity log
+│   ├── assets/                  # NEA emblem and static assets
 │   ├── css/styles.css
-│   ├── js/                      # API client (api.js), auth, store, charts, and page scripts
-│   ├── vendor/                  # Bundled jspdf.umd.min.js & html2canvas.min.js
-│   └── assets/                  # NEA emblem & static assets
+│   ├── js/                      # API client, auth, charts, page controllers
+│   └── vendor/                  # Bundled jsPDF and html2canvas
 │
 ├── docs/
-│   ├── requirements.md
-│   ├── database-design.md
-│   ├── api-documentation.md
 │   ├── project-workflow.md
-│   └── images/system-workflow-architecture.png
+│   ├── images/
+│   │   └── system-workflow-architecture.png
+│   └── ...                      # Extended documentation
 │
-├── .gitignore
-└── README.md
+├── scalability_test/            # Locust smoke/load/stress/spike/soak tests
+│   ├── scripts/
+│   ├── common.py
+│   ├── locustfile.py
+│   ├── smoke_test.py
+│   ├── load_test.py
+│   ├── stress_test.py
+│   ├── spike_test.py
+│   ├── soak_test.py
+│   └── README.md
+│
+├── run-cloudflare.sh            # Starts Django + Cloudflare quick tunnel
+├── README.md
+└── .gitignore
 ```
 
 ---
 
 ## API Overview
 
-All API endpoints are prefixed with `/api/` (see `backend/config/urls.py`):
+All API endpoints are prefixed with `/api/`. Responses are JSON unless an export endpoint is called. Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) require a valid CSRF token in addition to an authenticated session.
 
-| Prefix | Purpose |
-|---|---|
-| `GET /api/csrf/` | Issues CSRF cookie for the frontend |
-| `/api/employees/auth/` | `login/`, `me/`, `logout/`, `change-password/` |
-| `/api/employees/` | Employee list/create and detail/update endpoints |
-| `/api/employees/directorates/` | Admin-only Directorate account management & password reset |
-| `/api/foreign-visits/` | Foreign visit list/create and detail/update endpoints |
-| `/api/dashboard/` | `summary/`, `directorates/`, and `activities/` endpoints |
-| `/admin/` | Django Admin interface |
+### Authentication and CSRF
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/csrf/` | Public | Sets the `csrftoken` cookie used by the frontend. |
+| `POST` | `/api/employees/auth/login/` | Public | Signs in with `username` and `password`, starts a Django session, and logs the login. |
+| `GET` | `/api/employees/auth/me/` | Authenticated | Returns username, role, superuser flag, and assigned Directorate. |
+| `POST` | `/api/employees/auth/logout/` | Authenticated | Ends the session and logs the logout. |
+| `POST` | `/api/employees/auth/change-password/` | Authenticated | Changes the current user's password after validating the old password. |
+
+### Endpoints
+
+| Resource | Methods | Endpoint(s) | Notes |
+|---|---|---|---|
+| **Employees** | `GET`, `POST` | `/api/employees/` | List/search or create employees. Results are role-scoped. |
+| | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/employees/<id>/` | Retrieve, update, or delete an employee. Deletion returns `409` if visits reference the employee. |
+| | `GET` | `/api/employees/<id>/analytics/` | Employee-wise visit history and aggregated analytics. |
+| **Directorate accounts** | `GET`, `POST` | `/api/employees/directorates/` | Admin-only list/create of Directorate accounts. |
+| | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/employees/directorates/<id>/` | Admin-only detail, update, activation changes, and deletion. |
+| | `POST` | `/api/employees/directorates/<id>/reset-password/` | Admin-only password reset for the Directorate account. |
+| **Foreign visits** | `GET`, `POST` | `/api/foreign-visits/` | List/filter or create visit records. |
+| | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/foreign-visits/<id>/` | Retrieve, update, or delete a visit record. |
+| | `GET` | `/api/foreign-visits/options/` | Returns configured dropdown/reference options, countries, and related data. |
+| | `GET` | `/api/foreign-visits/export/` | Exports filtered records with `format=csv` or `format=xls`. |
+| **Agencies** | `GET`, `POST` | `/api/agencies/` | List/search agencies with visit and employee counts, or create an agency. |
+| | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/agencies/<id>/` | Retrieve, update, or delete an agency. Agencies with linked visits cannot be deleted (`409`). |
+| | `GET` | `/api/agencies/<id>/analytics/` | Historical analytics for an agency, scoped to the caller's role. |
+| **Dashboard and BI** | `GET` | `/api/dashboard/summary/` | Dashboard summary metrics for the caller's scope. |
+| | `GET` | `/api/dashboard/analytics/` | Organization/directorate analytics with filter support. |
+| | `GET` | `/api/dashboard/metadata/` | Filter metadata: directorates, countries, fiscal years, offices, and option values. |
+| | `GET` | `/api/dashboard/directorates/` | Directorate-wise statistics (admin view system-wide; Directorate view scoped). |
+| | `GET` | `/api/dashboard/activities/` | Recent activity log entries (`limit` supported). |
+| **Django Admin** | — | `/admin/` | Built-in admin interface for low-level data administration. |
+
+### Filtering, Pagination, and Exports
+
+- List endpoints support query-string filtering. Foreign visits support filters such as `search`, `employee`, `employee_id`, `employee_name`, `directorate`, `agency`, `agency_type`, `agency_name`, `working_office`, `sending_office`, `country`, `country_exact`, `fiscal_year`, `date_from`, `date_to`, `status`, `sending_arrangement`, `sending_office_or_agency`, `ta_provider`, `da_provider`, `ta_da_category`, `visit_type`, `visit_category`, `policy_reference`, `approving_authority`, `approval_reference`, `duration_threshold`, `min_duration`, `max_duration`, `ordering`, and `sort`.
+- Pagination is **opt-in** for backward compatibility. Pass `page` and/or `page_size`, or `paginate=1`, to receive a paginated envelope with `count`, `page`, `page_size`, `total_pages`, `next`, and `previous`. Default page size is `20`; maximum is `200`. Without pagination parameters, list endpoints return a flat JSON array with an `X-Total-Count` response header.
+- Export endpoint example:
+
+  ```text
+  GET /api/foreign-visits/export/?format=csv&fiscal_year=2082/83
+  GET /api/foreign-visits/export/?format=xls&directorate=1
+  ```
+
+- Typical status codes: `200` success, `201` created, `204` deleted, `400` validation error, `401`/`403` authentication or permission failure, `404` not found, and `409` conflict/protected deletion.
 
 ---
 
-## Local Installation & Setup
+## Local Setup
 
 ### Prerequisites
 
 - **Python 3.12+**
-- **PostgreSQL** (with SSL enabled, as `backend/config/settings.py` configures `'sslmode': 'require'`)
+- **PostgreSQL** with SSL enabled (the project uses `sslmode=require` in `backend/config/settings.py`)
 - **Git**
-- A local HTTP server for static files (e.g., **VS Code Live Server** or Python's `http.server`)
+- Optional: **Node.js** for JavaScript syntax checks
+- Optional: **cloudflared** for the Cloudflare Tunnel helper script
+- Optional: **Locust** for scalability tests
 
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/Suzankarkee/NEA_Project.git
 cd NEA_Project
 ```
 
-### 2. Backend Setup (Django + PostgreSQL)
+### 2. Create the PostgreSQL Database
 
-1. Navigate to `backend/` and create a virtual environment:
+Using `psql` as a PostgreSQL superuser, create a database and user:
 
-   ```bash
-   cd backend
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
+```sql
+CREATE USER nea_user WITH PASSWORD 'your-password';
+CREATE DATABASE nea_fvms OWNER nea_user;
+```
 
-2. Install Python dependencies:
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. Create your environment file from `.env.example`:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Update `backend/.env` with your local configuration:
-
-   ```env
-   SECRET_KEY=your-random-secret-key
-   DEBUG=True
-   ALLOWED_HOSTS=localhost,127.0.0.1
-
-   DB_NAME=your_database_name
-   DB_USER=your_postgresql_user
-   DB_PASSWORD=your_local_database_password
-   DB_HOST=localhost
-   DB_PORT=5432
-   ```
-
-   > **Note:** `backend/config/settings.py` requires `SECRET_KEY`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT` to be set, and connects to PostgreSQL with `sslmode=require`.
-
-4. Apply database migrations and create an admin superuser:
-
-   ```bash
-   python manage.py migrate
-   python manage.py createsuperuser
-   ```
-
-   > **Tip:** Make sure your admin user has a `UserProfile` with `role="ADMIN"` (you can create/verify this in Django Admin at `http://127.0.0.1:8000/admin/`).
-
-5. Start the Django development server:
-
-   ```bash
-   python manage.py runserver
-   ```
-
-   The API will be available at `http://127.0.0.1:8000/api/` and Django Admin at `http://127.0.0.1:8000/admin/`.
-
-### 3. Frontend Setup
-
-The frontend uses cookie-based session and CSRF authentication, so it **must be served over HTTP** (opening `.html` files directly via `file://` will prevent cookies from working).
-
-By default, `backend/config/settings.py` allows origins on ports `5500` and `5501` (`http://127.0.0.1:5500`, `http://localhost:5500`, `http://127.0.0.1:5501`, `http://localhost:5501`).
-
-Serve `frontend/` using either:
-
-- **Python HTTP server** (from the project root):
-
-  ```bash
-  cd frontend
-  python3 -m http.server 5500
-  ```
-
-- **VS Code Live Server**: Right-click `frontend/index.html` and select **Open with Live Server**.
-
-Then open `http://127.0.0.1:5500/index.html` in your browser. Keep the hostname consistent (`127.0.0.1` or `localhost`) so `frontend/js/api.js` targets the matching backend host on port `8000` and session/CSRF cookies are shared properly.
-
-### 4. Running Tests
-
-From `backend/` with your virtual environment activated:
+Or from the shell:
 
 ```bash
+psql -U postgres -c "CREATE USER nea_user WITH PASSWORD 'your-password';"
+psql -U postgres -c "CREATE DATABASE nea_fvms OWNER nea_user;"
+```
+
+Ensure your PostgreSQL server accepts SSL connections, because the Django database configuration requires `sslmode=require`.
+
+### 3. Configure the Backend
+
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Edit `backend/.env` with your local settings:
+
+```env
+SECRET_KEY=replace-with-a-long-random-secret-key
+DEBUG=True
+
+DB_NAME=nea_fvms
+DB_USER=nea_user
+DB_PASSWORD=your-password
+DB_HOST=localhost
+DB_PORT=5432
+```
+
+Optional configuration variables:
+
+| Variable | Purpose |
+|---|---|
+| `ALLOWED_HOSTS` | Comma-separated hostnames accepted by Django. Defaults include `localhost`, `127.0.0.1`, and `.trycloudflare.com`. |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins allowed to call the API. Defaults include ports `5500` and `5501` on `localhost`/`127.0.0.1`. |
+| `CSRF_TRUSTED_ORIGINS` | Comma-separated origins trusted for CSRF-protected requests. |
+| `FOREIGN_VISIT_CATEGORIES` | Comma-separated visit category options. |
+| `FOREIGN_VISIT_POLICY_REFERENCES` | Comma-separated policy/regulation reference options. |
+| `FOREIGN_VISIT_APPROVING_AUTHORITIES` | Comma-separated approving authority options. |
+| `FOREIGN_VISIT_APPROVAL_REFERENCES` | Comma-separated approval reference options. |
+
+> Never commit `.env`, credentials, or session cookie files. They are ignored by `.gitignore`.
+
+### 4. Run Migrations and Create an Admin
+
+From `backend/` with the virtual environment active:
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+```
+
+Creating a Django superuser automatically creates or synchronizes an `ADMIN` `UserProfile`. Directorate portal accounts can then be created from the Admin UI (`admin.html` / `create-directorate.html`) or the API.
+
+### 5. Start the Application
+
+```bash
+python manage.py runserver 127.0.0.1:8000
+```
+
+Then open:
+
+- **Application UI:** `http://127.0.0.1:8000/`
+- **API base:** `http://127.0.0.1:8000/api/`
+- **Django Admin:** `http://127.0.0.1:8000/admin/`
+
+Django serves the `frontend/` pages and assets directly in addition to the API, so cookies and CSRF work on the same origin.
+
+### 6. Optional: Frontend Dev Server
+
+To work on the frontend separately, serve `frontend/` on port `5500` or `5501`:
+
+```bash
+cd frontend
+python3 -m http.server 5500
+```
+
+Open `http://127.0.0.1:5500/index.html` (or use VS Code Live Server). When the page runs on port `5500`/`5501`, `frontend/js/api.js` automatically targets the backend at the same hostname on port `8000`.
+
+> Do **not** open the HTML files directly with `file://`. Session cookies and CSRF only work over HTTP, and the hostname (`127.0.0.1` vs `localhost`) should stay consistent.
+
+### 7. Optional: Cloudflare Quick Tunnel
+
+For a quick remote demo, `run-cloudflare.sh` starts Django on port `8000` and opens a `cloudflared` tunnel to it:
+
+```bash
+# Requires ./backend/venv and cloudflared
+./run-cloudflare.sh
+```
+
+Django settings already allow `.trycloudflare.com` hosts and trusted origins. Use this only for temporary demos, not production.
+
+---
+
+## Running Tests
+
+The Django test suite lives alongside each app (`apps.employees`, `apps.foreign_visits`, `apps.dashboard`).
+
+```bash
+cd backend
+source venv/bin/activate
 python manage.py test
 ```
+
+For the test runner to create its temporary test database, the PostgreSQL user needs `CREATEDB` permission:
+
+```sql
+ALTER USER nea_user CREATEDB;
+```
+
+Optional JavaScript syntax check (requires Node.js):
+
+```bash
+for f in frontend/js/*.js; do node --check "$f"; done
+```
+
+---
+
+## Scalability Testing
+
+A separate **Locust** test suite is included in `scalability_test/`. It covers public pages/assets, authentication, and the same read APIs used by the frontend, without creating/modifying application data. The suite's `README.md` documents full details, tuning variables, and report interpretation.
+
+Quick start:
+
+```bash
+cd scalability_test
+cp .env.example .env
+../backend/venv/bin/pip install -r requirements.txt
+# Set NEA_USERNAME / NEA_PASSWORD in .env for authenticated API traffic
+./scripts/run_smoke.sh
+./scripts/run_load.sh
+./scripts/run_stress.sh
+./scripts/run_spike.sh
+./scripts/run_soak.sh
+```
+
+Reports are written to `scalability_test/reports/` as HTML and CSV files.
 
 ---
 
 ## Deployment Guide
 
-When deploying NEA-FVMS to a staging or production server:
+When deploying to a staging or production environment:
 
-1. **Environment Variables (`backend/.env`)**:
+1. **Environment (`backend/.env`)**
    - Set `DEBUG=False`.
-   - Generate a strong, unique `SECRET_KEY`.
-   - Set `ALLOWED_HOSTS` to your production domain(s) / server IP (comma-separated).
-   - Configure production PostgreSQL credentials (`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`) with SSL enabled.
+   - Use a strong, unique `SECRET_KEY`.
+   - Set `ALLOWED_HOSTS` to your production domain(s).
+   - Configure production PostgreSQL credentials with SSL enabled.
+   - Set `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` to your HTTPS frontend/API origin(s).
 
-2. **CORS & CSRF Configuration (`backend/config/settings.py`)**:
-   - Update `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` to include your production HTTPS frontend origin(s).
-
-3. **Frontend API URL (`frontend/js/api.js`)**:
-   - `frontend/js/api.js` currently sets `API_BASE_URL` to `${API_PROTOCOL}//${API_HOST}:8000/api`.
-   - In production behind a reverse proxy on standard ports (`80`/`443`), update `API_BASE_URL` in `frontend/js/api.js` to point to your production API URL (for example, `/api` if served from the same origin via Nginx).
-
-4. **Database & Static Files**:
+2. **Database migrations**
 
    ```bash
    cd backend
    source venv/bin/activate
    python manage.py migrate
-   python manage.py collectstatic --noinput
    ```
 
-5. **Application Server & Reverse Proxy**:
-   - Run the Django app using a production WSGI/ASGI server such as **Gunicorn**:
+3. **Application server**
+   - Run Django with a production WSGI server such as Gunicorn:
 
      ```bash
+     pip install gunicorn
      gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3
      ```
 
-   - Place **Nginx** (or another reverse proxy) in front to:
-     - Terminate TLS/HTTPS.
-     - Serve `frontend/` static files and Django `staticfiles/`.
-     - Proxy `/api/` and `/admin/` requests to Gunicorn (`127.0.0.1:8000`), preserving `Host` and `X-Forwarded-Proto` headers.
+4. **Reverse proxy and static files**
+   - Terminate HTTPS at Nginx or another reverse proxy.
+   - Serve `frontend/` as static files or route requests to Django depending on your deployment layout.
+   - Proxy `/api/` and `/admin/` to Gunicorn, preserving `Host` and `X-Forwarded-Proto`.
+   - Ensure `frontend/js/api.js` uses the right API origin. Same-origin deployments use `/api` automatically; separate static servers on ports `5500`/`5501` target port `8000`.
+
+5. **Operational checks**
+   - Confirm login works over HTTPS and cookies are set correctly.
+   - Verify admin-only endpoints reject Directorate accounts with `403`.
+   - Run a smoke test or health check against `/api/csrf/` and the login endpoint.
+   - Back up PostgreSQL regularly and avoid committing production data or secrets.
+
+---
+
+## Troubleshooting
+
+| Problem | Likely cause and fix |
+|---|---|
+| `403 Forbidden` on login or API write | CSRF token missing or origin mismatch. Open the UI over HTTP/HTTPS (not `file://`), keep the hostname consistent, and add the origin to `CSRF_TRUSTED_ORIGINS`/`CORS_ALLOWED_ORIGINS` if using a custom domain. |
+| Frontend cannot reach the API | Start Django on port `8000`. If using a dev server, use port `5500` or `5501` so `api.js` targets the backend correctly. |
+| `permission denied to create database` during tests | The DB user needs `CREATEDB`: run `ALTER USER nea_user CREATEDB;` as a PostgreSQL superuser. |
+| PostgreSQL SSL error | `backend/config/settings.py` uses `sslmode: require`. Enable SSL on your PostgreSQL server or adjust only for a controlled local development environment. |
+| `409 Conflict` when deleting | Employees with foreign visits, agencies with visits, and Directorates with employees/visits are protected from accidental deletion. |
+| `403` after opening a Cloudflare tunnel | Ensure the tunnel hostname is covered by `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` (the defaults allow `*.trycloudflare.com`). |
+| Blank charts or missing data | Confirm you are logged in and that the backend is running; some modules also depend on filter selections returning at least one record. |
 
 ---
 
 ## Documentation
 
-Detailed project documentation is maintained in the `docs/` directory:
-
-- [Requirements](docs/requirements.md)
-- [Database Design](docs/database-design.md)
-- [API Documentation](docs/api-documentation.md)
-- [Project Workflow](docs/project-workflow.md)
+- [`docs/project-workflow.md`](docs/project-workflow.md) — role-based workflow and module overview.
+- `scalability_test/README.md` — Locust scenarios, environment variables, and reports.
+- This README — setup, architecture, API reference, testing, deployment, and troubleshooting.
 
 ---
 
-## Security & Disclaimer
+## Security and Data Privacy
 
-- Never commit `.env` files, credentials, or session cookie files (`cookies.txt`, `*_cookies.txt`) to version control.
-- Real employee data must not be stored in public repositories.
-- This system is intended for authorized internal administrative use by the Nepal Electricity Authority (NEA), subject to organizational policies and approval.
+- All access control is enforced by the backend; hiding UI elements is not a security boundary.
+- Session cookies are used for authentication, and CSRF tokens protect state-changing requests.
+- Passwords are validated and hashed by Django's authentication framework.
+- Never commit `.env` files, credentials, or session cookie files. `.gitignore` excludes them, but verify before pushing.
+- Do not store real employee personal data in public repositories or demo databases.
+- In production, always use HTTPS, configure trusted origins explicitly, and restrict database and API access to authorized networks/users.
+- This system is intended for authorized administrative use by the Nepal Electricity Authority, subject to its organizational policies and data-protection requirements.
