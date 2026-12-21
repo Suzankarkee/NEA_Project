@@ -476,12 +476,7 @@ class DashboardBITests(APITestCase):
         self.assertEqual(top_country["days_share_pct"], 31.4)
         self.assertEqual(top_country["avg_duration_days"], 3.7)
 
-        quality = data["data_quality"]
-        checks = {row["key"]: row for row in quality["checks"]}
-        self.assertEqual(checks["fiscal_year"]["missing"], 0)
-        self.assertEqual(checks["ta_da"]["missing"], 1)
-        self.assertEqual(checks["sending_arrangement"]["missing"], 6)
-        self.assertGreaterEqual(quality["overall_completeness_pct"], 0)
+        self.assertNotIn("data_quality", data)
 
         filtered = self.client.get(
             "/api/dashboard/analytics/",
@@ -605,12 +600,6 @@ class DashboardBITests(APITestCase):
         )
         self.assertEqual(top_visits[-1]["total_allowance"], 75.0)
         self.assertEqual(top_visits[-1]["payer"], "unclassified")
-
-        checks = {
-            row["key"]: row
-            for row in response.data["data_quality"]["checks"]
-        }
-        self.assertEqual(checks["allowance"]["missing"], 0)
 
         india = self.client.get(
             "/api/dashboard/analytics/",

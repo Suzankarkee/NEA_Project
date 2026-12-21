@@ -1095,93 +1095,6 @@ class OrganizationAnalyticsAPIView(APIView):
             except (TypeError, ValueError):
                 comparison = None
 
-        # Data quality / completeness checks for BI trust and follow-up.
-        quality_defs = [
-            (
-                "fiscal_year",
-                "Fiscal Year recorded",
-                filtered_visits.filter(fiscal_year="").count(),
-            ),
-            (
-                "duration_days",
-                "Duration recorded",
-                filtered_visits.filter(duration_days__isnull=True).count(),
-            ),
-            (
-                "ta_da",
-                "TA / DA providers recorded",
-                filtered_visits.filter(
-                    Q(ta_provider="") | Q(da_provider="")
-                ).count(),
-            ),
-            (
-                "agency",
-                "Agency / sponsor recorded",
-                filtered_visits.filter(
-                    Q(agency__isnull=True) & Q(sponsor_agency_name="")
-                ).count(),
-            ),
-            (
-                "purpose",
-                "Purpose recorded",
-                filtered_visits.filter(purpose="").count(),
-            ),
-            (
-                "sending_arrangement",
-                "Sending arrangement recorded",
-                filtered_visits.filter(sending_arrangement="").count(),
-            ),
-            (
-                "actual_dates",
-                "Actual travel dates recorded",
-                filtered_visits.filter(
-                    Q(actual_departure_date__isnull=True)
-                    | Q(actual_arrival_date__isnull=True)
-                ).count(),
-            ),
-            (
-                "approval_reference",
-                "Approval reference recorded",
-                filtered_visits.filter(approval_reference="").count(),
-            ),
-            (
-                "allowance",
-                "Per-day allowance & duration recorded",
-                filtered_visits.filter(
-                    Q(per_day_allowance__isnull=True)
-                    | Q(duration_days__isnull=True)
-                ).count(),
-            ),
-        ]
-        data_quality_checks = []
-        for key, label, missing in quality_defs:
-            present = max(total_visits - missing, 0)
-            data_quality_checks.append(
-                {
-                    "key": key,
-                    "label": label,
-                    "present": present,
-                    "missing": missing,
-                    "completeness_pct": round(
-                        present / total_visits * 100, 1
-                    )
-                    if total_visits
-                    else 100.0,
-                }
-            )
-        overall_completeness_pct = (
-            round(
-                sum(
-                    item["completeness_pct"]
-                    for item in data_quality_checks
-                )
-                / len(data_quality_checks),
-                1,
-            )
-            if data_quality_checks
-            else 100.0
-        )
-
         repeat_traveller_pct = (
             round(repeat_travellers / len(per_employee_counts) * 100, 1)
             if per_employee_counts
@@ -1237,10 +1150,6 @@ class OrganizationAnalyticsAPIView(APIView):
                 "quarterly_distribution": quarterly_distribution,
                 "duration_buckets": duration_buckets,
                 "expense": expense,
-                "data_quality": {
-                    "overall_completeness_pct": overall_completeness_pct,
-                    "checks": data_quality_checks,
-                },
                 "monthly_trends": monthly_trends,
                 "ta_da_distribution": ta_da_distribution,
                 "ta_provider_distribution": ta_provider_distribution,
