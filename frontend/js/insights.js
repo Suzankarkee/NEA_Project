@@ -977,21 +977,6 @@
         );
       }
 
-      var dq = analytics && analytics.data_quality;
-      if (dq && dq.checks && dq.checks.length) {
-        var lowest = dq.checks[0];
-        dq.checks.forEach(function (check) {
-          if (Number(check.completeness_pct) < Number(lowest.completeness_pct)) lowest = check;
-        });
-        var overall = Number(dq.overall_completeness_pct || 0);
-        add(
-          overall >= 90 ? "✅" : "⚠️",
-          "Data quality",
-          "Overall field completeness is " + overall + "%. Lowest coverage: " +
-            lowest.label + " (" + lowest.completeness_pct + "%)."
-        );
-      }
-
       var expense = analytics && analytics.expense;
       var expenseSummary = expense && expense.summary;
       if (expenseSummary) {
@@ -1171,38 +1156,6 @@
           "<td>" + (r.visits_per_employee !== undefined ? r.visits_per_employee : 0) + "</td></tr>";
       });
       html += "</tbody></table></div>";
-      container.innerHTML = html;
-    }
-
-    function renderDataQuality(dq) {
-      var container = document.getElementById("repDataQuality");
-      var pill = document.getElementById("repDataQualityPill");
-      if (!container) return;
-      if (!dq || !dq.checks || !dq.checks.length) {
-        container.innerHTML = '<div class="empty-state"><strong>No data quality checks available</strong>Data completeness appears once visits match the current filters.</div>';
-        if (pill) pill.textContent = "—";
-        return;
-      }
-      var overall = Number(dq.overall_completeness_pct || 0);
-      if (pill) pill.textContent = "Overall " + overall.toFixed(1) + "%";
-      var html =
-        '<div class="quality-overall">' +
-        '<div><span class="field-hint">Overall field completeness</span><strong>' + overall.toFixed(1) + "%</strong></div>" +
-        '<span class="pill">' + dq.checks.length + " fields checked</span>" +
-        "</div>" +
-        '<div class="quality-meter"><span style="width:' + Math.max(0, Math.min(100, overall)) + '%;"></span></div>';
-      dq.checks.forEach(function (check) {
-        var pct = Number(check.completeness_pct || 0);
-        var cls = pct < 50 ? "critical" : pct < 80 ? "warn" : "";
-        html +=
-          '<div class="quality-check-row ' + cls + '">' +
-          '<span class="quality-label">' + Store.escapeHtml(check.label) + "</span>" +
-          "<span>" + Store.escapeHtml(String(check.present)) + " ok</span>" +
-          '<span class="bi-muted">' + Store.escapeHtml(String(check.missing)) + " missing</span>" +
-          '<div class="bi-share-cell"><div class="bi-share-value"><span class="quality-pct">' + pct.toFixed(1) + "%</span></div>" +
-          '<div class="share-bar"><span style="width:' + Math.max(0, Math.min(100, pct)) + '%;background:' + (pct < 50 ? "#b91c1c" : pct < 80 ? "#d97706" : "#059669") + ';"></span></div></div>' +
-          "</div>";
-      });
       container.innerHTML = html;
     }
 
@@ -1748,7 +1701,6 @@
       renderCountryTable(analytics.country_distribution || [], totalVisits);
       renderFyScorecard(analytics.fiscal_year_comparison || [], totalVisits);
       renderAgencyTable(analytics.agency_distribution || []);
-      renderDataQuality(analytics.data_quality);
       var dirScoreCard = document.getElementById("repDirectorateScorecardCard");
       if (user.role === "ADMIN") {
         if (dirScoreCard) dirScoreCard.style.display = "";

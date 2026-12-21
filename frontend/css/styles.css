@@ -2228,68 +2228,6 @@ body[data-page="insights"] .stats-grid-extended {
   color: #64748b;
 }
 
-.quality-overall {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.quality-overall strong {
-  font-size: 22px;
-  color: #0f3d73;
-}
-
-.quality-meter {
-  height: 12px;
-  border-radius: 999px;
-  background: #eef4fc;
-  overflow: hidden;
-  margin-bottom: 14px;
-}
-
-.quality-meter > span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #1d4ed8, #059669);
-}
-
-.quality-check-row {
-  display: grid;
-  grid-template-columns: minmax(190px, 1.5fr) 64px 64px minmax(100px, 1fr);
-  gap: 10px;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #eef2f7;
-  font-size: 12px;
-  color: #334155;
-}
-
-.quality-check-row:last-child {
-  border-bottom: none;
-}
-
-.quality-check-row .quality-label {
-  font-weight: 600;
-}
-
-.quality-check-row .quality-pct {
-  font-weight: 700;
-  color: #0f3d73;
-  text-align: right;
-}
-
-.quality-check-row.warn .quality-pct {
-  color: #b45309;
-}
-
-.quality-check-row.critical .quality-pct {
-  color: #b91c1c;
-}
-
 .expense-currency-block {
   margin-top: 16px;
   padding-top: 14px;
@@ -2308,14 +2246,6 @@ body[data-page="insights"] .stats-grid-extended {
 @media (max-width: 900px) {
   .insight-list {
     grid-template-columns: 1fr;
-  }
-
-  .quality-check-row {
-    grid-template-columns: 1fr 58px 58px;
-  }
-
-  .quality-check-row .bi-share-cell {
-    grid-column: 1 / -1;
   }
 
   body[data-page="insights"] .stats-grid-extended {
