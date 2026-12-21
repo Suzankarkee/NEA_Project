@@ -139,6 +139,8 @@ The backend is a **Django + Django REST Framework** application with a **Postgre
 └──────────────────────────────────────────────────────────────┘
 ```
 
+![NEA Foreign Visit Management System — System Workflow and User Journey](docs/images/system-workflow-architecture.png)
+
 The frontend calls the API through `frontend/js/api.js`. When the app is served from ports `5500` or `5501`, API requests target the same host on port `8000`. When served directly by Django or behind a reverse proxy/tunnel, API requests use the same origin (`/api`).
 
 ### Request Flow
