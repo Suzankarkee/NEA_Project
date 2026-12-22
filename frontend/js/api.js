@@ -215,7 +215,8 @@
             typeLabel: agency.agency_type_label || agency.agency_type || "Other",
             visitCount: agency.visit_count || 0,
             employeeCount: agency.employee_count || 0,
-            isActive: agency.is_active !== undefined ? Boolean(agency.is_active) : true
+            isActive: agency.is_active !== undefined ? Boolean(agency.is_active) : true,
+            createdAt: agency.created_at || null
         });
     }
 

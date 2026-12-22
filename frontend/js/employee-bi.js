@@ -20,7 +20,166 @@
     if (cat === "CAT_1") cls = "badge-cat1";
     else if (cat === "CAT_2") cls = "badge-cat2";
     else if (cat === "CAT_3") cls = "badge-cat3";
+    else if (cat === "CAT_4") cls = "badge-cat4";
+    else if (cat === "CAT_5") cls = "badge-cat5";
+    else if (cat === "CAT_6") cls = "badge-cat6";
     return '<span class="badge ' + cls + '">' + Store.escapeHtml(label || cat || "Unclassified") + "</span>";
+  }
+
+  function categoryShortLabel(cat) {
+    var num = String(cat || "").toUpperCase().replace(/^CAT_/, "");
+    if (["1", "2", "3", "4", "5", "6"].indexOf(num) !== -1) {
+      return "Cat " + num;
+    }
+    return "Legacy";
+  }
+
+  function setKpiDelta(elementId, pct, prevLabel, prevValue) {
+    var el = document.getElementById(elementId);
+    if (!el) return;
+    if (pct === null || pct === undefined || isNaN(Number(pct))) {
+      el.textContent = "";
+      el.className = "kpi-delta";
+      el.style.display = "none";
+      return;
+    }
+    el.style.display = "";
+    var value = Number(pct);
+    var arrow = value > 0 ? "▲" : value < 0 ? "▼" : "■";
+    var cls = value > 0 ? "up" : value < 0 ? "down" : "flat";
+    el.className = "kpi-delta " + cls;
+    el.textContent =
+      arrow + " " + Math.abs(value).toFixed(1) + "% vs " + prevLabel +
+      (prevValue !== undefined && prevValue !== null ? " (" + prevValue + ")" : "");
+  }
+
+  function mapDistribution(rows, labelFn, valueFn) {
+    return (rows || []).map(function (row) {
+      return { label: labelFn(row), value: Number(valueFn(row) || 0) };
+    });
+  }
+
+  function renderShareCell(count, pct, color) {
+    var safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+    return (
+      '<td class="bi-share-cell">' +
+      '<div class="bi-share-value"><span><strong>' + Store.escapeHtml(String(count)) + "</strong></span><span>" + safePct.toFixed(1) + "%</span></div>" +
+      '<div class="share-bar"><span style="width:' + safePct + "%;background:" + (color || "#1d4ed8") + ';"></span></div>' +
+      "</td>"
+    );
+  }
+
+  function renderCountryTable(rows, totalVisits) {
+    var container = document.getElementById("biCountryChart");
+    if (!container) return;
+    rows = rows || [];
+    if (!rows.length) {
+      container.innerHTML = '<div class="empty-state"><strong>No destination records</strong>No visits match the current filters.</div>';
+      return;
+    }
+    var top = rows.slice(0, 10);
+    var html =
+      '<div class="table-box"><table class="bi-table"><thead><tr>' +
+      "<th>#</th><th>Destination</th><th>Visits</th><th>Days</th><th>Avg trip</th><th>Share</th>" +
+      "</tr></thead><tbody>";
+    top.forEach(function (r, idx) {
+      var pct = r.share_pct !== undefined ? Number(r.share_pct) : (totalVisits ? (r.visit_count / totalVisits) * 100 : 0);
+      var avg = r.avg_duration_days !== undefined ? r.avg_duration_days : (r.visit_count ? Math.round((Number(r.total_days || 0) / r.visit_count) * 10) / 10 : 0);
+      html +=
+        "<tr><td>" + (idx + 1) + "</td>" +
+        "<td><strong>" + Store.escapeHtml(r.country || "Not specified") + "</strong></td>" +
+        "<td>" + (r.visit_count || 0) + "</td>" +
+        "<td>" + (r.total_days || 0) + " d</td>" +
+        "<td>" + avg + " d</td>" +
+        renderShareCell(r.visit_count, pct, "#059669") +
+        "</tr>";
+    });
+    html += "</tbody></table></div>";
+    container.innerHTML = html;
+  }
+
+  function renderAgencyTable(rows) {
+    var container = document.getElementById("biAgencyStatsContainer");
+    if (!container) return;
+    rows = rows || [];
+    if (!rows.length) {
+      container.innerHTML = '<div class="empty-state"><strong>No agency records</strong>No sponsored visits match the current filters.</div>';
+      return;
+    }
+    var top = rows.slice(0, 8);
+    var html =
+      '<div class="table-box"><table class="bi-table"><thead><tr>' +
+      "<th>Agency / Sponsor</th><th>Visits</th><th>Days</th><th>Avg trip</th><th>Share</th>" +
+      "</tr></thead><tbody>";
+    top.forEach(function (r, idx) {
+      var pct = r.share_pct !== undefined ? Number(r.share_pct) : 0;
+      html +=
+        "<tr><td><strong>" + Store.escapeHtml(r.agency_name || "Not specified") + "</strong>" +
+        '<span class="table-sub">' + Store.escapeHtml((r.agency_type || "OTHER") + (r.agency_country ? " • " + r.agency_country : "")) + "</span></td>" +
+        "<td>" + (r.visit_count || 0) + "</td>" +
+        "<td>" + (r.total_days || 0) + " d</td>" +
+        "<td>" + (r.avg_duration_days !== undefined ? r.avg_duration_days : 0) + " d</td>" +
+        renderShareCell(r.visit_count, pct, "#d97706") +
+        "</tr>";
+    });
+    html += "</tbody></table></div>";
+    container.innerHTML = html;
+  }
+
+  function renderFyScorecard(rows, totalVisits) {
+    var container = document.getElementById("biFiscalYearChart");
+    if (!container) return;
+    rows = rows || [];
+    if (!rows.length) {
+      container.innerHTML = '<div class="empty-state"><strong>No fiscal-year records</strong>No visits match the current filters.</div>';
+      return;
+    }
+    var ordered = rows.slice().reverse();
+    var html =
+      '<div class="table-box"><table class="bi-table"><thead><tr>' +
+      "<th>Nepali FY</th><th>Visits</th><th>Growth</th><th>Days</th><th>Countries</th><th>Avg trip</th>" +
+      "</tr></thead><tbody>";
+    ordered.forEach(function (r) {
+      var pct = r.share_pct !== undefined ? Number(r.share_pct) : (totalVisits ? (r.visit_count / totalVisits) * 100 : 0);
+      var growthHtml = '<span class="bi-muted">—</span>';
+      if (r.growth_pct !== null && r.growth_pct !== undefined && !isNaN(Number(r.growth_pct))) {
+        var g = Number(r.growth_pct);
+        var cls = g > 0 ? "bi-positive" : g < 0 ? "bi-negative" : "bi-muted";
+        growthHtml = '<span class="' + cls + '">' + (g > 0 ? "+" : "") + g.toFixed(1) + "%</span>";
+      }
+      html +=
+        "<tr><td><strong>FY " + Store.escapeHtml(r.fiscal_year || "Unknown") + "</strong></td>" +
+        renderShareCell(r.visit_count, pct, "#059669") +
+        "<td>" + growthHtml + "</td>" +
+        "<td>" + (r.total_days || 0) + " d</td>" +
+        "<td>" + (r.unique_countries || 0) + "</td>" +
+        "<td>" + (r.avg_duration_days !== undefined ? r.avg_duration_days : 0) + " d</td></tr>";
+    });
+    html += "</tbody></table></div>";
+    container.innerHTML = html;
+  }
+
+  function renderSendingOfficesTable(rows) {
+    var container = document.getElementById("biSendingOfficesContainer");
+    if (!container) return;
+    rows = rows || [];
+    if (!rows.length) {
+      container.innerHTML = '<div class="empty-state"><strong>No sending office history</strong>This employee has no foreign visit records yet.</div>';
+      return;
+    }
+    var html =
+      '<div class="table-box"><table><thead><tr><th>Sending Office</th><th>Visits</th><th>Total Days</th></tr></thead><tbody>' +
+      rows
+        .map(function (row) {
+          return (
+            "<tr><td><strong>" + Store.escapeHtml(row.sending_office) + "</strong></td>" +
+            "<td>" + row.visit_count + "</td>" +
+            "<td>" + row.total_days + " d</td></tr>"
+          );
+        })
+        .join("") +
+      "</tbody></table></div>";
+    container.innerHTML = html;
   }
 
   window.addEventListener("DOMContentLoaded", async function () {
@@ -28,10 +187,6 @@
     if (!user) return;
 
     var pill = document.getElementById("empBiRolePill");
-    if (pill) {
-      pill.textContent =
-        user.role === "ADMIN" ? "All Directorates • Admin BI" : user.directorateName + " BI";
-    }
 
     var searchInput = document.getElementById("empBiSearch");
     var fySelect = document.getElementById("empBiFiscalYear");
@@ -151,7 +306,7 @@
           if (currentFy && years.indexOf(currentFy) === -1) {
             years.unshift(currentFy);
           }
-          years = years.filter(function (y, i, a) { return y && a.indexOf(y) === i; }).sort().reverse();
+          years = years.filter(function (y, i, a) { return y && a.indexOf(y) === i; }).sort();
           fySelect.innerHTML = '<option value="ALL">All Nepali Fiscal Years</option>';
           years.forEach(function (fy) {
             var opt = document.createElement("option");
@@ -188,7 +343,7 @@
 
     function renderAnalytics(data) {
       var emp = data.employee;
-      var summary = data.summary;
+      var summary = data.summary || {};
 
       placeholder.hidden = true;
       analyticsSection.hidden = false;
@@ -210,9 +365,32 @@
         '<div class="profile-meta-item"><span>Contact</span>' + Store.escapeHtml([emp.email, emp.phone].filter(Boolean).join(" • ") || "-") + "</div>" +
         "</div>";
 
-      document.getElementById("biTotalVisits").textContent = summary.total_visits;
-      document.getElementById("biTotalDays").textContent = summary.total_days_abroad;
-      document.getElementById("biUniqueCountries").textContent = summary.unique_countries_visited;
+      var totalVisits = Number(summary.total_visits || 0);
+      var totalDays = Number(summary.total_days_abroad || 0);
+      var uniqueCountries = Number(summary.unique_countries_visited || 0);
+      var avgDuration = Number(summary.avg_duration_days || 0);
+      var medianDuration = Number(summary.median_duration_days || 0);
+      var maxDuration = Number(summary.max_duration_days || 0);
+      var upcomingCount = Number(summary.upcoming_visits || 0);
+      var ongoingCount = Number(summary.ongoing_visits || 0);
+      var completedCount = Number(summary.completed_visits || 0);
+
+      document.getElementById("biTotalVisits").textContent = totalVisits;
+      document.getElementById("biTotalDays").textContent = totalDays;
+      document.getElementById("biUniqueCountries").textContent = uniqueCountries;
+      document.getElementById("biAvgDuration").textContent = avgDuration.toFixed(1) + " d";
+      document.getElementById("biMedianDuration").textContent = medianDuration;
+      document.getElementById("biMaxDuration").textContent = maxDuration;
+      document.getElementById("biUpcomingCount").textContent = upcomingCount + ongoingCount;
+      document.getElementById("biCompletedCount").textContent = completedCount;
+
+      var comp = data.comparison || null;
+      var prevLabel = comp && comp.previous_fiscal_year ? "FY " + comp.previous_fiscal_year : "previous FY";
+      var deltas = (comp && comp.deltas) || {};
+      var previous = (comp && comp.previous) || {};
+      setKpiDelta("biTotalVisitsDelta", deltas.total_visits_pct, prevLabel, previous.total_visits);
+      setKpiDelta("biTotalDaysDelta", deltas.total_days_pct, prevLabel, previous.total_days);
+      setKpiDelta("biUniqueCountriesDelta", deltas.unique_countries_pct, prevLabel, previous.unique_countries);
 
       if (summary.most_visited_country) {
         document.getElementById("biTopCountry").textContent = summary.most_visited_country.country;
@@ -223,20 +401,77 @@
         document.getElementById("biTopCountrySub").textContent = "No visits recorded";
       }
 
-      // Fiscal-year-wise chart
-      var fyItems = (data.fiscal_year_stats || []).map(function (row) {
-        return { label: row.fiscal_year || "Unknown", value: row.visit_count };
-      });
-      Charts.renderVerticalBarChart(document.getElementById("biFiscalYearChart"), fyItems, { color: "#0f3d73" });
+      // Fiscal-year-wise chart (vertical bar)
+      var fyItems = mapDistribution(
+        data.fiscal_year_stats || [],
+        function (r) { return r.fiscal_year || "Unknown"; },
+        function (r) { return r.visit_count; }
+      );
+      Charts.renderVerticalBarChart(
+        document.getElementById("biFiscalYearChart"),
+        fyItems,
+        { color: "#0f3d73" }
+      );
 
-      // Country-wise chart
-      var countryItems = (data.country_stats || []).map(function (row) {
-        return { label: row.country + " (" + row.total_days + " d)", value: row.visit_count };
+      // Fiscal-year scorecard table (reuses same container as chart when empty, else separate)
+      // Render fiscal-year scorecard inside the same card area below chart if needed - here we render table separately
+      // (kept simple: chart only; table data available in data.fiscal_year_stats)
+
+      // Monthly trends (line chart)
+      var monthlyItems = mapDistribution(
+        data.monthly_trends || [],
+        function (r) { return r.label || r.month || "Unknown"; },
+        function (r) { return r.visit_count; }
+      );
+      Charts.renderLineChart(
+        document.getElementById("biMonthlyChart"),
+        monthlyItems,
+        { color: "#0f3d73", pointColor: "#1d4ed8", showPointLabels: true }
+      );
+
+      // Nepali fiscal-month seasonality (line chart)
+      var bsMonthShort = { 1: "Bai", 2: "Jes", 3: "Asa", 4: "Shr", 5: "Bhd", 6: "Asw", 7: "Kar", 8: "Man", 9: "Pou", 10: "Mag", 11: "Fal", 12: "Cha" };
+      var fiscalMonthItems = (data.fiscal_month_trends || []).map(function (r) {
+        return { label: bsMonthShort[r.bs_month] || r.label, value: r.visit_count };
       });
-      Charts.renderHorizontalBars(document.getElementById("biCountryChart"), countryItems, { color: "#059669" });
+      Charts.renderLineChart(
+        document.getElementById("biFiscalMonthChart"),
+        fiscalMonthItems,
+        { color: "#0d9488", pointColor: "#0f766e", showPointLabels: true }
+      );
+
+      // Duration distribution (histogram)
+      var durationItems = (data.duration_buckets || []).map(function (r) {
+        return { label: r.label, value: r.count };
+      });
+      Charts.renderHistogram(
+        document.getElementById("biDurationChart"),
+        durationItems,
+        { color: "#d97706" }
+      );
+
+      // Country-wise table
+      renderCountryTable(data.country_stats || [], totalVisits);
+
+      // Working office-wise visits (horizontal bars)
+      var workingOfficeItems = mapDistribution(
+        data.working_office_distribution || [],
+        function (r) { return r.working_office || "Not specified"; },
+        function (r) { return r.visit_count; }
+      );
+      Charts.renderHorizontalBars(
+        document.getElementById("biWorkingOfficeChart"),
+        workingOfficeItems,
+        { color: "#0d9488" }
+      );
 
       // TA/DA distribution
-      Charts.renderTaDaCategories(document.getElementById("biTaDaCategoryChart"), data.ta_da_distribution || []);
+      Charts.renderTaDaCategories(
+        document.getElementById("biTaDaCategoryChart"),
+        data.ta_da_distribution || []
+      );
+
+      // TA provider breakdown
       Charts.renderHorizontalBars(
         document.getElementById("biTaProviderBreakdown"),
         (data.ta_provider_distribution || []).map(function (r) {
@@ -244,6 +479,8 @@
         }),
         { color: "#0f3d73" }
       );
+
+      // DA provider breakdown
       Charts.renderHorizontalBars(
         document.getElementById("biDaProviderBreakdown"),
         (data.da_provider_distribution || []).map(function (r) {
@@ -252,50 +489,23 @@
         { color: "#2563eb" }
       );
 
-      // Previous sending offices
-      var sendingBox = document.getElementById("biSendingOfficesContainer");
-      var sending = data.sending_offices || [];
-      if (sending.length === 0) {
-        sendingBox.innerHTML = '<div class="empty-state"><strong>No sending office history</strong>This employee has no foreign visit records yet.</div>';
-      } else {
-        sendingBox.innerHTML =
-          '<div class="table-box"><table><thead><tr><th>Sending Office</th><th>Visits</th><th>Total Days</th></tr></thead><tbody>' +
-          sending
-            .map(function (row) {
-              return (
-                "<tr><td><strong>" + Store.escapeHtml(row.sending_office) + "</strong></td>" +
-                "<td>" + row.visit_count + "</td>" +
-                "<td>" + row.total_days + " d</td></tr>"
-              );
-            })
-            .join("") +
-          "</tbody></table></div>";
-      }
+      // Previous sending offices table
+      renderSendingOfficesTable(data.sending_offices || []);
 
-      // Agency-wise visit history
-      var agencyBox = document.getElementById("biAgencyStatsContainer");
-      var agencies = data.agency_stats || [];
-      if (agencies.length === 0) {
-        agencyBox.innerHTML = '<div class="empty-state"><strong>No agency history</strong>No visits recorded for this employee.</div>';
-      } else {
-        agencyBox.innerHTML =
-          '<div class="table-box"><table><thead><tr><th>Agency Name</th><th>Type</th><th>Country</th><th>Visits</th><th>Total Days</th></tr></thead><tbody>' +
-          agencies
-            .map(function (row) {
-              var nameHtml = row.agency_id
-                ? '<a href="agencies.html?id=' + row.agency_id + '" style="color:#0f3d73;font-weight:bold;">' + Store.escapeHtml(row.agency_name) + "</a>"
-                : Store.escapeHtml(row.agency_name);
-              return (
-                "<tr><td>" + nameHtml + "</td>" +
-                "<td>" + Store.escapeHtml(row.agency_type || "-") + "</td>" +
-                "<td>" + Store.escapeHtml(row.agency_country || "-") + "</td>" +
-                "<td>" + row.visit_count + "</td>" +
-                "<td>" + row.total_days + " d</td></tr>"
-              );
-            })
-            .join("") +
-          "</tbody></table></div>";
-      }
+      // Agency-wise visit history table
+      renderAgencyTable(data.agency_stats || []);
+
+      // Visit status breakdown (vertical bar)
+      var statusItems = [
+        { label: "Completed", value: completedCount },
+        { label: "Ongoing", value: ongoingCount },
+        { label: "Upcoming", value: upcomingCount }
+      ].filter(function (item) { return item.value > 0; });
+      Charts.renderVerticalBarChart(
+        document.getElementById("biStatusChart"),
+        statusItems,
+        { color: "#475569" }
+      );
 
       // Complete visit history table
       var history = data.visit_history || [];
@@ -319,7 +529,7 @@
               "<td style='white-space:nowrap;'>" + Store.escapeHtml(v.visit_from + " to " + v.visit_to) + "</td>" +
               "<td style='white-space:nowrap;'>" + Store.escapeHtml(durText) + "</td>" +
               "<td>" + Store.escapeHtml(v.ta_provider_label || "-") + "</td>" +
-              "<td>" + Store.escapeHtml(v.da_provider_label || "-") + "<br />" + categoryBadge(v.ta_da_category, v.ta_da_category === "CAT_1" ? "Cat 1" : v.ta_da_category === "CAT_2" ? "Cat 2" : v.ta_da_category === "CAT_3" ? "Cat 3" : "Legacy") + "</td>" +
+              "<td>" + Store.escapeHtml(v.da_provider_label || "-") + "<br />" + categoryBadge(v.ta_da_category, categoryShortLabel(v.ta_da_category)) + "</td>" +
               "<td>" + Store.escapeHtml(v.display_purpose || v.remarks || "-") + "</td>" +
               "<td>" + statusBadge(v.status) + "</td>" +
               "</tr>"

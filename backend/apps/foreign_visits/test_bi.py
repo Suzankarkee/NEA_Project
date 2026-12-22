@@ -71,6 +71,38 @@ class DomainUtilsTests(TestCase):
         self.assertNotIn("Other Countries", options)
         self.assertEqual(options, sorted(options, key=lambda n: (n != "India", n.casefold())))
 
+    def test_country_options_include_territories_and_accent_variants(self):
+        options = utils.get_country_options()
+        for country in (
+            "Curaçao",
+            "Réunion",
+            "Åland Islands",
+            "Bonaire, Sint Eustatius and Saba",
+            "U.S. Virgin Islands",
+            "Western Sahara",
+            "Puerto Rico",
+            "Macao",
+            "South Sudan",
+        ):
+            self.assertIn(country, options)
+        self.assertEqual(utils.canonicalize_country("curacao"), "Curaçao")
+        self.assertEqual(utils.canonicalize_country("reunion"), "Réunion")
+        self.assertEqual(utils.canonicalize_country("aland islands"), "Åland Islands")
+        self.assertEqual(utils.canonicalize_country("burma"), "Myanmar")
+        self.assertEqual(utils.canonicalize_country("Cape Verde"), "Cabo Verde")
+
+    def test_normalize_ta_da_provider_accepts_codes_and_labels(self):
+        self.assertEqual(utils.normalize_ta_da_provider("nea"), "NEA")
+        self.assertEqual(utils.normalize_ta_da_provider("Agency"), "OTHER_AGENCY")
+        self.assertEqual(
+            utils.normalize_ta_da_provider("other_agency"), "OTHER_AGENCY"
+        )
+        self.assertEqual(utils.normalize_ta_da_provider("none"), "NONE")
+        self.assertEqual(
+            utils.normalize_ta_da_provider("None (Self-sponsored)"), "NONE"
+        )
+        self.assertEqual(utils.normalize_ta_da_provider(""), "")
+
     def test_confirmed_duration_thresholds_only(self):
         thresholds = utils.get_duration_thresholds()
         self.assertEqual(
@@ -430,6 +462,39 @@ class ForeignVisitAPITests(APITestCase):
                 self.assertEqual(response.data["da_provided"], da_provided)
                 self.assertIn("Category", response.data["ta_da_category_label"])
                 self.assertEqual(response.data["duration_days"], 3)
+
+    def test_create_normalizes_provider_country_and_arrangement_variants(self):
+        response = self.client.post(
+            self.list_url,
+            self.payload(
+                ta_provider="self",
+                da_provider="None (Self-sponsored)",
+                country="curacao",
+                sending_arrangement="own office",
+                sending_office_or_agency="Kathmandu Grid Office",
+            ),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["ta_provider"], "NONE")
+        self.assertEqual(response.data["da_provider"], "NONE")
+        self.assertEqual(response.data["ta_da_category"], "CAT_6")
+        self.assertEqual(response.data["country"], "Curaçao")
+        self.assertEqual(response.data["sending_arrangement"], "OWN_OFFICE")
+        self.assertFalse(response.data["ta_provided"])
+        self.assertFalse(response.data["da_provided"])
+
+    def test_filter_by_category_4_through_6(self):
+        created = self.client.post(
+            self.list_url,
+            self.payload(ta_provider="NONE", da_provider="NEA"),
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        filtered = self.client.get(self.list_url, {"ta_da_category": "CAT_4"})
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(len(filtered.data), 1)
+        self.assertEqual(filtered.data[0]["id"], created.data["id"])
 
     def test_create_rejects_invalid_blank_or_incomplete_provider_pair(self):
         invalid_cases = [
@@ -1243,11 +1308,20 @@ class AgencyAPITests(APITestCase):
 
         updated = self.client.patch(
             f"/api/agencies/{new_id}/",
-            {"contact_person": "Ms. Contact", "country": "JAPAN"},
+            {"phone": "+977 9841000000", "country": "JAPAN"},
             format="json",
         )
         self.assertEqual(updated.status_code, 200, updated.data)
         self.assertEqual(updated.data["country"], "Japan")
+        self.assertEqual(updated.data["phone"], "+977 9841000000")
+
+        bad_phone = self.client.patch(
+            f"/api/agencies/{new_id}/",
+            {"phone": "9841000000"},
+            format="json",
+        )
+        self.assertEqual(bad_phone.status_code, 400)
+        self.assertIn("phone", bad_phone.data)
 
         duplicate_rename = self.client.patch(
             f"/api/agencies/{new_id}/",

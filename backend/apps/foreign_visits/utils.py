@@ -2,6 +2,7 @@
 
 import math
 import re
+import unicodedata
 
 from django.conf import settings
 from django.db.models import Case, CharField, Count, Q, Sum, Value, When
@@ -656,6 +657,67 @@ Zimbabwe
     }
 )
 
+# Territories and dependencies are included alongside sovereign states so the
+# country selector truly offers every ISO 3166-1 entry (plus commonly used
+# non-ISO entries already present above such as Kosovo, Palestine, Taiwan).
+KNOWN_COUNTRIES = sorted(
+    set(KNOWN_COUNTRIES)
+    | {
+        "Åland Islands",
+        "American Samoa",
+        "Anguilla",
+        "Antarctica",
+        "Aruba",
+        "Bermuda",
+        "Bonaire, Sint Eustatius and Saba",
+        "Bouvet Island",
+        "British Indian Ocean Territory",
+        "British Virgin Islands",
+        "Cayman Islands",
+        "Christmas Island",
+        "Cocos (Keeling) Islands",
+        "Cook Islands",
+        "Curaçao",
+        "Falkland Islands",
+        "Faroe Islands",
+        "French Guiana",
+        "French Polynesia",
+        "French Southern Territories",
+        "Gibraltar",
+        "Greenland",
+        "Guadeloupe",
+        "Guam",
+        "Guernsey",
+        "Heard Island and McDonald Islands",
+        "Isle of Man",
+        "Jersey",
+        "Macao",
+        "Martinique",
+        "Mayotte",
+        "Montserrat",
+        "New Caledonia",
+        "Niue",
+        "Norfolk Island",
+        "Northern Mariana Islands",
+        "Pitcairn Islands",
+        "Puerto Rico",
+        "Réunion",
+        "Saint Barthélemy",
+        "Saint Helena, Ascension and Tristan da Cunha",
+        "Saint Martin (French part)",
+        "Saint Pierre and Miquelon",
+        "Sint Maarten (Dutch part)",
+        "South Georgia and the South Sandwich Islands",
+        "Svalbard and Jan Mayen",
+        "Tokelau",
+        "Turks and Caicos Islands",
+        "U.S. Virgin Islands",
+        "United States Minor Outlying Islands",
+        "Wallis and Futuna",
+        "Western Sahara",
+    }
+)
+
 COUNTRY_ALIASES = {
     "u.s.a.": "United States",
     "u.s.a": "United States",
@@ -682,6 +744,13 @@ COUNTRY_ALIASES = {
     "czech republic": "Czechia",
     "ivory coast": "Cote d'Ivoire",
     "cote d ivoire": "Cote d'Ivoire",
+    "cape verde": "Cabo Verde",
+    "swaziland": "Eswatini",
+    "burma": "Myanmar",
+    "east timor": "Timor-Leste",
+    "macedonia": "North Macedonia",
+    "holland": "Netherlands",
+    "turkiye": "Turkey",
     "vatican": "Vatican City",
     "holy see": "Vatican City",
     "viet nam": "Vietnam",
@@ -696,14 +765,43 @@ COUNTRY_ALIASES = {
     "hong kong sar": "Hong Kong",
     "macau": "Macao",
     "macao sar": "Macao",
+    "republic of the congo": "Congo",
+    "congo brazzaville": "Congo",
+    "dr congo": "Democratic Republic of the Congo",
+    "congo kinshasa": "Democratic Republic of the Congo",
+    "drc": "Democratic Republic of the Congo",
+    "republic of moldova": "Moldova",
+    "federated states of micronesia": "Micronesia",
+    "palestinian territories": "Palestine",
+    "west bank": "Palestine",
+    "gaza": "Palestine",
+    "us virgin islands": "U.S. Virgin Islands",
+    "u.s. virgin islands": "U.S. Virgin Islands",
+    "virgin islands (u.s.)": "U.S. Virgin Islands",
+    "virgin islands (u.k.)": "British Virgin Islands",
+    "bonaire": "Bonaire, Sint Eustatius and Saba",
+    "st kitts and nevis": "Saint Kitts and Nevis",
+    "st lucia": "Saint Lucia",
+    "st vincent and the grenadines": "Saint Vincent and the Grenadines",
+    "st helena": "Saint Helena, Ascension and Tristan da Cunha",
+    "st martin": "Saint Martin (French part)",
+    "st barthelemy": "Saint Barthélemy",
+    "st pierre and miquelon": "Saint Pierre and Miquelon",
 }
 
-# Include Macao in canonical names as well (placed here to keep the main list tidy).
-if "Macao" not in KNOWN_COUNTRIES:
-    KNOWN_COUNTRIES = sorted(set(KNOWN_COUNTRIES) | {"Macao"})
 
-_COUNTRY_LOOKUP = {name.casefold(): name for name in KNOWN_COUNTRIES}
-_COUNTRY_LOOKUP.update(COUNTRY_ALIASES)
+def _country_key(value: str) -> str:
+    """Case- and accent-insensitive lookup key for country names."""
+    cleaned = normalize_whitespace(value)
+    normalized = unicodedata.normalize("NFKD", cleaned)
+    stripped = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    return stripped.casefold()
+
+
+_COUNTRY_LOOKUP = {_country_key(name): name for name in KNOWN_COUNTRIES}
+_COUNTRY_LOOKUP.update(
+    {_country_key(alias): canonical for alias, canonical in COUNTRY_ALIASES.items()}
+)
 
 
 def canonicalize_country(value: str) -> str:
@@ -711,17 +809,44 @@ def canonicalize_country(value: str) -> str:
 
     - trims/collapses whitespace
     - maps common aliases (USA, UK, South Korea, etc.) to canonical names
-    - matches known country names case-insensitively (e.g. 'japan' -> 'Japan')
+    - matches known country names case- and accent-insensitively
+      (e.g. 'japan' -> 'Japan', 'curacao' -> 'Curaçao')
     - leaves genuinely unknown values as cleaned text without inventing data
     """
     cleaned = normalize_whitespace(value)
     if not cleaned:
         return ""
-    return _COUNTRY_LOOKUP.get(cleaned.casefold(), cleaned)
+    return _COUNTRY_LOOKUP.get(_country_key(cleaned), cleaned)
 
 
 def is_placeholder_country(value: str) -> bool:
     return normalize_whitespace(value).casefold() in PLACEHOLDER_COUNTRIES
+
+
+def normalize_ta_da_provider(value) -> str:
+    """Map user-facing/case variants of a TA/DA provider to its stored code.
+
+    Accepts codes such as NEA, OTHER_AGENCY and NONE in any case, as well as
+    labels like \"Agency\" or \"None (Self-sponsored)\". Unknown values are
+    returned cleaned so normal serializer/model validation can reject them.
+    """
+    cleaned = normalize_whitespace(str(value or ""))
+    if not cleaned:
+        return ""
+    token = re.sub(r"[^a-z0-9]+", " ", cleaned.casefold()).strip()
+    aliases = {
+        "nea": "NEA",
+        "other agency": "OTHER_AGENCY",
+        "otheragency": "OTHER_AGENCY",
+        "agency": "OTHER_AGENCY",
+        "none": "NONE",
+        "self": "NONE",
+        "self sponsored": "NONE",
+        "selfsponsored": "NONE",
+        "none self sponsored": "NONE",
+        "none selfsponsored": "NONE",
+    }
+    return aliases.get(token, cleaned)
 
 
 def get_country_options(extra_countries=None) -> list[str]:

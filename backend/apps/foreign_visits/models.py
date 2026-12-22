@@ -1,3 +1,5 @@
+import re
+
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -51,12 +53,6 @@ class Agency(models.Model):
         blank=True,
         default="",
         verbose_name="Country",
-    )
-    contact_person = models.CharField(
-        max_length=255,
-        blank=True,
-        default="",
-        verbose_name="Contact Person",
     )
     email = models.EmailField(
         max_length=255,
@@ -117,6 +113,17 @@ class Agency(models.Model):
         if self.country and is_placeholder_country(self.country):
             raise ValidationError(
                 {"country": "Enter the actual agency country, not a placeholder."}
+            )
+
+        # Phone must include a country code when provided (e.g. +977 9841000000).
+        phone = normalize_whitespace(self.phone or "")
+        self.phone = phone
+        if phone and not re.match(r"^\+\d{1,3}(?:-\d{1,4})?\s+\d{9,11}$", phone):
+            raise ValidationError(
+                {
+                    "phone": "Phone must include a country code and 9-11 digits, "
+                    "e.g. +977 9841000000."
+                }
             )
 
         duplicates = Agency.objects.filter(name__iexact=self.name)
@@ -436,7 +443,7 @@ class ForeignVisit(models.Model):
             errors["country"] = "Destination country is required."
         elif is_placeholder_country(self.country):
             errors["country"] = (
-                "Select India or enter the actual destination country; "
+                "Enter the actual destination country; "
                 "'Other Countries' is not stored as a country."
             )
 
@@ -499,7 +506,7 @@ class ForeignVisit(models.Model):
             except ValueError as exc:
                 errors["fiscal_year"] = str(exc)
 
-        # Enforce the 3 confirmed TA/DA provider categories whenever either
+        # Enforce the confirmed TA/DA provider categories whenever either
         # provider field is specified.
         if self.ta_provider or self.da_provider:
             if (self.ta_provider, self.da_provider) not in ALLOWED_TA_DA_PAIRS:
@@ -507,7 +514,10 @@ class ForeignVisit(models.Model):
                     "Invalid TA/DA provider combination. Confirmed categories are: "
                     "Category 1 (TA: NEA, DA: NEA), "
                     "Category 2 (TA: Agency, DA: NEA), "
-                    "Category 3 (TA: Agency, DA: Agency)."
+                    "Category 3 (TA: Agency, DA: Agency), "
+                    "Category 4 (TA: Self, DA: NEA), "
+                    "Category 5 (TA: NEA, DA: Self), "
+                    "Category 6 (TA: Self, DA: Self)."
                 )
 
         if self.employee_id and self.directorate_id:

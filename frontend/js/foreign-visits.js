@@ -148,40 +148,133 @@
     this.onSelect = onSelect;
     this.activeIndex = -1;
     this.selectedValue = null;
+    this.filteredItems = [];
+    this.isOpen = false;
     var self = this;
 
-    function render(filtered) {
-      self.combo.innerHTML = "";
-      if (!filtered.length) {
-        self.combo.classList.remove("open");
-        return;
-      }
-      filtered.forEach(function (item, idx) {
-        var div = document.createElement("div");
-        div.className = "combo-item" + (idx === self.activeIndex ? " selected" : "");
-        div.textContent = self.getLabel(item);
-        div.addEventListener("click", function () {
-          self.select(item);
-        });
-        self.combo.appendChild(div);
-      });
-      self.combo.classList.add("open");
+    function compact(value) {
+      return normalizeText(value)
+        .toLowerCase()
+        .replace(/[_\-]+/g, " ")
+        .replace(/\s+/g, " ");
     }
 
-    this.filter = function () {
-      var q = normalizeText(self.input.value).toLowerCase();
-      var filtered = self.items.filter(function (item) {
-        return self.getLabel(item).toLowerCase().indexOf(q) !== -1;
-      });
+    function itemLabel(item) {
+      return String(self.getLabel(item) === null || self.getLabel(item) === undefined ? "" : self.getLabel(item));
+    }
+
+    function itemValue(item) {
+      var val = self.getValue(item);
+      return val === null || val === undefined ? "" : String(val);
+    }
+
+    function syncHidden(value) {
+      if (!self.hidden) return;
+      self.hidden.value = value === null || value === undefined ? "" : String(value);
+    }
+
+    this.close = function () {
+      self.combo.classList.remove("open");
+      self.isOpen = false;
       self.activeIndex = -1;
-      render(filtered.slice(0, 12));
+    };
+
+    this.findItem = function (text, strict) {
+      var q = compact(text);
+      if (!q) return null;
+      var list = self.items || [];
+      var i;
+      // Prefer exact code/value match (e.g. typed OTHER_AGENCY or employee ID).
+      for (i = 0; i < list.length; i++) {
+        if (compact(itemValue(list[i])) === q) return list[i];
+      }
+      // Then exact extra code (e.g. employee EID) match.
+      for (i = 0; i < list.length; i++) {
+        if (list[i] && list[i].eid && compact(list[i].eid) === q) return list[i];
+      }
+      // Then exact display-label match (case/whitespace/punctuation tolerant).
+      for (i = 0; i < list.length; i++) {
+        if (compact(itemLabel(list[i])) === q) return list[i];
+      }
+      if (strict) return null;
+      // Allow unique prefix/substring typed matches (e.g. EID or unique name).
+      var matches = list.filter(function (item) {
+        var label = compact(itemLabel(item));
+        var val = compact(itemValue(item));
+        var eid = item && item.eid ? compact(item.eid) : "";
+        return label.indexOf(q) !== -1 || val.indexOf(q) !== -1 || eid.indexOf(q) !== -1;
+      });
+      return matches.length === 1 ? matches[0] : null;
+    };
+
+    function updateActiveOption() {
+      var nodes = self.combo.querySelectorAll(".combo-item");
+      for (var n = 0; n < nodes.length; n++) {
+        var isActive = n === self.activeIndex;
+        nodes[n].classList.toggle("selected", isActive);
+        if (isActive && nodes[n].scrollIntoView) {
+          nodes[n].scrollIntoView({ block: "nearest" });
+        }
+      }
+    }
+
+    function render(filtered) {
+      self.filteredItems = filtered || [];
+      self.combo.innerHTML = "";
+      if (!self.filteredItems.length) {
+        self.close();
+        return;
+      }
+      var fragment = document.createDocumentFragment();
+      self.filteredItems.forEach(function (item, idx) {
+        var label = itemLabel(item);
+        var div = document.createElement("div");
+        div.className = "combo-item" + (idx === self.activeIndex ? " selected" : "");
+        div.setAttribute("role", "option");
+        div.setAttribute("title", label);
+        div.textContent = label;
+        div.addEventListener("mousedown", function (e) {
+          // Keep focus on the input so blur does not race the selection.
+          e.preventDefault();
+          self.select(item);
+        });
+        div.addEventListener("click", function (e) {
+          e.preventDefault();
+          if (self.isOpen) self.select(item);
+        });
+        fragment.appendChild(div);
+      });
+      self.combo.appendChild(fragment);
+      self.combo.classList.add("open");
+      self.isOpen = true;
+    }
+
+    this.filter = function (showAll) {
+      var q = compact(self.input.value);
+      var filtered = !showAll && q
+        ? self.items.filter(function (item) {
+            return (
+              compact(itemLabel(item)).indexOf(q) !== -1 ||
+              compact(itemValue(item)).indexOf(q) !== -1 ||
+              (item && item.eid ? compact(item.eid).indexOf(q) !== -1 : false)
+            );
+          })
+        : self.items.slice();
+      self.activeIndex = -1;
+      render(filtered);
+    };
+
+    this.open = function () {
+      var matched = self.findItem(self.input.value, true);
+      self.filter(Boolean(matched));
     };
 
     this.select = function (item) {
-      self.input.value = self.getLabel(item);
-      self.selectedValue = self.getValue(item);
-      if (self.hidden) self.hidden.value = String(self.selectedValue);
-      self.combo.classList.remove("open");
+      if (!item && item !== 0) return;
+      self.input.value = itemLabel(item);
+      self.selectedValue = itemValue(item);
+      syncHidden(self.selectedValue);
+      self.close();
       if (typeof self.onSelect === "function") self.onSelect(item);
     };
 
@@ -189,24 +282,102 @@
       return self.selectedValue !== null ? self.selectedValue : "";
     };
 
+    // Resolve typed text to a canonical item value without forcing a selection.
+    this.resolveInput = function (allowCustom) {
+      var raw = normalizeText(self.input.value);
+      if (!raw) return "";
+      var match = self.findItem(raw, false);
+      if (match) return itemValue(match);
+      return allowCustom ? raw : "";
+    };
+
+    // Commit the currently typed text. Exact/unique matches update the input
+    // label and hidden value; unmatched text clears the selected value.
+    this.commit = function () {
+      var raw = normalizeText(self.input.value);
+      if (!raw) {
+        self.selectedValue = null;
+        syncHidden("");
+        return "";
+      }
+      var match = self.findItem(raw, false);
+      if (match) {
+        var nextValue = itemValue(match);
+        var changed = self.selectedValue !== nextValue;
+        self.input.value = itemLabel(match);
+        self.selectedValue = nextValue;
+        syncHidden(nextValue);
+        if (changed && typeof self.onSelect === "function") self.onSelect(match);
+        return nextValue;
+      }
+      self.selectedValue = null;
+      syncHidden("");
+      return "";
+    };
+
+    this.setItems = function (newItems) {
+      self.items = newItems || [];
+      if (self.isOpen) self.open();
+    };
+
     this.setValue = function (label, value) {
       self.input.value = label || "";
-      self.selectedValue = value !== undefined ? String(value) : "";
-      if (self.hidden) self.hidden.value = self.selectedValue;
-      self.combo.classList.remove("open");
+      self.selectedValue = value !== undefined && value !== null ? String(value) : "";
+      syncHidden(self.selectedValue);
+      self.close();
     };
 
     this.input.addEventListener("input", function () {
       self.selectedValue = null;
-      self.filter();
+      syncHidden("");
+      self.filter(false);
     });
-    this.input.addEventListener("focus", function () { self.filter(); });
+    this.input.addEventListener("focus", function () {
+      self.open();
+    });
     this.input.addEventListener("blur", function () {
-      setTimeout(function () { self.combo.classList.remove("open"); }, 150);
+      setTimeout(function () {
+        if (document.activeElement === self.input) return;
+        self.commit();
+        self.close();
+      }, 160);
     });
     this.input.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") {
-        self.combo.classList.remove("open");
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!self.isOpen) self.open();
+        if (!self.filteredItems.length) return;
+        self.activeIndex =
+          self.activeIndex < self.filteredItems.length - 1 ? self.activeIndex + 1 : 0;
+        updateActiveOption();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!self.isOpen) self.open();
+        if (!self.filteredItems.length) return;
+        self.activeIndex =
+          self.activeIndex > 0 ? self.activeIndex - 1 : self.filteredItems.length - 1;
+        updateActiveOption();
+      } else if (e.key === "Enter") {
+        if (self.isOpen) {
+          if (self.activeIndex >= 0 && self.filteredItems[self.activeIndex]) {
+            e.preventDefault();
+            self.select(self.filteredItems[self.activeIndex]);
+          } else {
+            var exact = self.findItem(self.input.value, true);
+            if (exact) {
+              e.preventDefault();
+              self.select(exact);
+            } else if (self.filteredItems.length === 1) {
+              e.preventDefault();
+              self.select(self.filteredItems[0]);
+            }
+          }
+        }
+      } else if (e.key === "Escape") {
+        self.close();
+      } else if (e.key === "Tab") {
+        self.commit();
+        self.close();
       }
     });
   }
@@ -256,6 +427,7 @@
 
     var addEmpSelect = document.getElementById("visitEmployee");
     var addEmpHidden = document.getElementById("visitEmployeeId");
+    var addEmpEidInput = document.getElementById("visitEmployeeEid");
     var addSendingSelect = document.getElementById("visitSendingOffice");
     var addCountryInput = document.getElementById("visitCountry");
     var addAgencySelect = document.getElementById("visitAgency");
@@ -268,6 +440,7 @@
 
     var editEmpSelect = document.getElementById("editVisitEmployee");
     var editEmpHidden = document.getElementById("editVisitEmployeeId");
+    var editEmpEidInput = document.getElementById("editVisitEmployeeEid");
     var editSendingSelect = document.getElementById("editVisitSendingOffice");
     var editCountryInput = document.getElementById("editVisitCountry");
     var editAgencySelect = document.getElementById("editVisitAgency");
@@ -318,7 +491,6 @@
     var policyList = document.getElementById("visitPolicyList");
     var approvingAuthorityList = document.getElementById("visitApprovingAuthorityList");
     var approvalReferenceList = document.getElementById("visitApprovalReferenceList");
-    var taDaList = document.getElementById("visitTaDaList");
 
     var employees = [];
     var directorates = [];
@@ -349,7 +521,7 @@
     function setPillText() {
       if (!pill) return;
       var fy = options.current_fiscal_year || "";
-      var scope = user.role === "ADMIN" ? "All Directorates" : user.directorateName;
+      var scope = "Foreign Visits";
       pill.textContent = scope + (fy ? " • FY " + fy : "");
     }
 
@@ -387,19 +559,19 @@
     }
 
     function populateCountryCombos() {
-      var countries = options.countries || [];
+      var countries = (options.countries || []).slice();
       var addComboEl = document.getElementById("visitCountryCombo");
       var editComboEl = document.getElementById("editVisitCountryCombo");
       if (addCountryInput && addComboEl) {
         if (window.addCountryCombo) {
-          window.addCountryCombo.items = countries;
+          window.addCountryCombo.setItems(countries);
         } else {
           window.addCountryCombo = new Combo(addCountryInput, addComboEl, null, countries);
         }
       }
       if (editCountryInput && editComboEl) {
         if (window.editCountryCombo) {
-          window.editCountryCombo.items = countries;
+          window.editCountryCombo.setItems(countries);
         } else {
           window.editCountryCombo = new Combo(editCountryInput, editComboEl, null, countries);
         }
@@ -458,13 +630,6 @@
         approvalReferenceList,
         policyOptionValues("approval_references")
       );
-      // TA / DA provider datalist (shared)
-      if (taDaList) {
-        populateDatalist(taDaList, [
-          "NEA",
-          "OTHER_AGENCY"
-        ]);
-      }
     }
 
     function populateSendingArrangementSelects() {
@@ -509,8 +674,9 @@
     function buildEmployeeItems() {
       return employees.map(function (emp) {
         return {
-          label: emp.employee_id + " — " + emp.full_name + " (" + emp.designation + ")",
+          label: emp.full_name + (emp.designation ? " (" + emp.designation + ")" : ""),
           value: emp.id,
+          eid: emp.employee_id,
           emp: emp
         };
       });
@@ -527,41 +693,52 @@
           datalist.appendChild(opt);
         });
       }
-      // Add form employee combo
-      if (addEmpSelect && document.getElementById("visitEmployeeCombo")) {
-        window.addEmpCombo = new Combo(
-          addEmpSelect,
-          document.getElementById("visitEmployeeCombo"),
-          addEmpHidden,
-          items,
-          function (it) { return it.label; },
-          function (it) { return it.value; },
-          function (item) {
-            if (addSendingSelect && !addSendingSelect.disabled && user.role === "ADMIN") {
-              addSendingSelect.value = String(item.emp.directorateId || "");
-              addSendingSelect.disabled = false;
+      // Add form employee combo (reuse the existing widget so listeners and
+      // selection state are not duplicated when dropdowns are repopulated).
+      var addEmpComboEl = document.getElementById("visitEmployeeCombo");
+      if (addEmpSelect && addEmpComboEl) {
+        if (!window.addEmpCombo) {
+          window.addEmpCombo = new Combo(
+            addEmpSelect,
+            addEmpComboEl,
+            addEmpHidden,
+            items,
+            function (it) { return it.label; },
+            function (it) { return it.value; },
+            function (item) {
+              if (addEmpEidInput) {
+                addEmpEidInput.value = (item.emp && item.emp.employee_id) || item.eid || "";
+              }
+              syncAdminDirectorate(ADD_FORM_IDS);
+              syncSenderField(ADD_FORM_IDS, { employeeChanged: true });
             }
-            syncSenderField(ADD_FORM_IDS);
-          }
-        );
+          );
+        } else {
+          window.addEmpCombo.setItems(items);
+        }
       }
       // Edit form employee combo
-      if (editEmpSelect && document.getElementById("editVisitEmployeeCombo")) {
-        window.editEmpCombo = new Combo(
-          editEmpSelect,
-          document.getElementById("editVisitEmployeeCombo"),
-          editEmpHidden,
-          items,
-          function (it) { return it.label; },
-          function (it) { return it.value; },
-          function (item) {
-            if (editSendingSelect && !editSendingSelect.disabled && user.role === "ADMIN") {
-              editSendingSelect.value = String(item.emp.directorateId || "");
-              editSendingSelect.disabled = false;
+      var editEmpComboEl = document.getElementById("editVisitEmployeeCombo");
+      if (editEmpSelect && editEmpComboEl) {
+        if (!window.editEmpCombo) {
+          window.editEmpCombo = new Combo(
+            editEmpSelect,
+            editEmpComboEl,
+            editEmpHidden,
+            items,
+            function (it) { return it.label; },
+            function (it) { return it.value; },
+            function (item) {
+              if (editEmpEidInput) {
+                editEmpEidInput.value = (item.emp && item.emp.employee_id) || item.eid || "";
+              }
+              syncAdminDirectorate(EDIT_FORM_IDS);
+              syncSenderField(EDIT_FORM_IDS, { employeeChanged: true });
             }
-            syncSenderField(EDIT_FORM_IDS);
-          }
-        );
+          );
+        } else {
+          window.editEmpCombo.setItems(items);
+        }
       }
     }
 
@@ -604,16 +781,21 @@
     }
 
     function populateFilterOptions() {
-      // Country filter: actual DB countries plus the primary Other Countries group.
+      // Country filter: every country is selectable; visited countries appear first.
       var visited = (options.visited_countries || []).slice();
-      if (visited.length === 0) visited = (options.countries || []).slice();
-      var countryItems = visited.map(function (c) {
-        return { value: c, label: c };
-      });
-      if (visited.indexOf("India") === -1) {
-        countryItems.unshift({ value: "India", label: "India" });
+      var allCountries = (options.countries || []).slice();
+      var seenCountries = {};
+      var countryItems = [];
+      function addCountryItem(name) {
+        var clean = normalizeText(name);
+        if (!clean) return;
+        var key = clean.toLowerCase();
+        if (seenCountries[key]) return;
+        seenCountries[key] = true;
+        countryItems.push({ value: clean, label: clean });
       }
-      countryItems.push({ value: "__OTHER_COUNTRIES__", label: "Other Countries (excluding India)" });
+      visited.forEach(addCountryItem);
+      allCountries.forEach(addCountryItem);
       var curCountry = countryFilter ? countryFilter.value : "ALL";
       if (countryFilter) {
         countryFilter.innerHTML = '<option value="ALL">All Countries</option>';
@@ -754,7 +936,7 @@
         }
         years = years.filter(function (y, idx, arr) {
           return y && arr.indexOf(y) === idx;
-        }).sort().reverse();
+        }).sort();
         var curFy = fiscalYearFilter.value;
         fiscalYearFilter.innerHTML = '<option value="ALL">All Fiscal Years</option>';
         years.forEach(function (fy) {
@@ -871,20 +1053,30 @@
     }
 
     function populateTaDaCombos() {
-      var providerItems = (options.providers || []).map(function (p) {
-        return { value: p.value, label: p.label };
-      });
+      var providerItems = (options.providers || []).length
+        ? (options.providers || []).map(function (p) {
+            return { value: p.value, label: p.label };
+          })
+        : [
+            { value: "NEA", label: "NEA" },
+            { value: "OTHER_AGENCY", label: "Agency" },
+            { value: "NONE", label: "None (Self-sponsored)" }
+          ];
       // Ensure "None" is always available even if backend omits it.
       var hasNone = providerItems.some(function (p) { return p.value === "NONE"; });
       if (!hasNone) {
         providerItems.push({ value: "NONE", label: "None (Self-sponsored)" });
       }
 
-      function makeCombo(inputId, comboId, hintIds) {
+      function makeCombo(existing, inputId, comboId, hintIds) {
         var inputEl = document.getElementById(inputId);
         var comboEl = document.getElementById(comboId);
-        if (!inputEl || !comboEl) return;
-        var combo = new Combo(
+        if (!inputEl || !comboEl) return existing || null;
+        if (existing) {
+          existing.setItems(providerItems);
+          return existing;
+        }
+        return new Combo(
           inputEl,
           comboEl,
           null,
@@ -895,13 +1087,12 @@
             if (hintIds) updateTaDaHint(hintIds);
           }
         );
-        return combo;
       }
 
-      window.addTaCombo = makeCombo("visitTa", "visitTaCombo", ADD_FORM_IDS);
-      window.addDaCombo = makeCombo("visitDa", "visitDaCombo", ADD_FORM_IDS);
-      window.editTaCombo = makeCombo("editVisitTa", "editVisitTaCombo", EDIT_FORM_IDS);
-      window.editDaCombo = makeCombo("editVisitDa", "editVisitDaCombo", EDIT_FORM_IDS);
+      window.addTaCombo = makeCombo(window.addTaCombo, "visitTa", "visitTaCombo", ADD_FORM_IDS);
+      window.addDaCombo = makeCombo(window.addDaCombo, "visitDa", "visitDaCombo", ADD_FORM_IDS);
+      window.editTaCombo = makeCombo(window.editTaCombo, "editVisitTa", "editVisitTaCombo", EDIT_FORM_IDS);
+      window.editDaCombo = makeCombo(window.editDaCombo, "editVisitDa", "editVisitDaCombo", EDIT_FORM_IDS);
     }
 
     async function loadInitialData() {
@@ -962,9 +1153,7 @@
       }
 
       var countryVal = countryFilter ? countryFilter.value : "ALL";
-      if (countryVal === "__OTHER_COUNTRIES__") {
-        params.country_group = "other";
-      } else if (countryVal && countryVal !== "ALL") {
+      if (countryVal && countryVal !== "ALL") {
         params.country_exact = countryVal;
       }
 
@@ -1240,7 +1429,7 @@
         { key: "status", el: statusFilter, label: "Status", advanced: false },
         { key: "employee", el: employeeFilter, label: "Employee", advanced: false },
         { key: "country", el: countryFilter, label: "Destination Country", advanced: false },
-        { key: "sending_office_directorate", el: officeFilter, label: "Sending Office (Directorate)", advanced: true },
+        { key: "sending_office_directorate", el: officeFilter, label: "Assigned Directorate", advanced: true },
         { key: "directorate", el: directorateFilter, label: "Directorate", advanced: true },
         { key: "working_office", el: workingOfficeFilter, label: "Working Office", advanced: true },
         { key: "sending_arrangement", el: arrangementFilter, label: "Sending Arrangement", advanced: true },
@@ -1436,6 +1625,7 @@
 
     var ADD_FORM_IDS = {
       emp: "visitEmployee",
+      empEid: "visitEmployeeEid",
       empHidden: "visitEmployeeId",
       sending: "visitSendingOffice",
       sendingArrangement: "visitSendingArrangement",
@@ -1474,6 +1664,7 @@
 
     var EDIT_FORM_IDS = {
       emp: "editVisitEmployee",
+      empEid: "editVisitEmployeeEid",
       empHidden: "editVisitEmployeeId",
       sending: "editVisitSendingOffice",
       sendingArrangement: "editVisitSendingArrangement",
@@ -1600,8 +1791,43 @@
     }
 
     function resolveCountry(ids) {
-      // Country is now a single manual-typing field; store exactly what is typed.
-      return valueOf(ids.country);
+      var raw = valueOf(ids.country);
+      if (!raw) return "";
+      var combo =
+        ids.country === "editVisitCountry"
+          ? window.editCountryCombo
+          : window.addCountryCombo;
+      if (combo && combo.resolveInput) {
+        // Resolve exact/unique matches from the complete country list so
+        // casing and accents are canonical; custom entries remain untouched.
+        var resolved = combo.resolveInput(false);
+        if (resolved) return resolved;
+      }
+      return raw;
+    }
+
+    function normalizeProviderInput(value) {
+      var cleaned = normalizeText(value);
+      if (!cleaned) return "";
+      var upper = cleaned.toUpperCase();
+      if (upper === "NEA" || upper === "OTHER_AGENCY" || upper === "NONE") {
+        return upper;
+      }
+      var token = cleaned.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      if (token === "agency" || token === "other agency" || token === "otheragency") {
+        return "OTHER_AGENCY";
+      }
+      if (
+        token === "none" ||
+        token === "self" ||
+        token === "self sponsored" ||
+        token === "selfsponsored" ||
+        token === "none self sponsored" ||
+        token === "none selfsponsored"
+      ) {
+        return "NONE";
+      }
+      return "";
     }
 
     function readTaDaProvider(ids, which) {
@@ -1609,10 +1835,22 @@
         which === "ta"
           ? (ids.ta === "visitTa" ? window.addTaCombo : window.editTaCombo)
           : (ids.da === "visitDa" ? window.addDaCombo : window.editDaCombo);
+      var raw = valueOf(ids[which]);
       if (combo && combo.getSelectedValue) {
-        return String(combo.getSelectedValue() || "").toUpperCase();
+        var selected = String(combo.getSelectedValue() || "").toUpperCase();
+        if (selected) return selected;
+        // A value typed/pasted without clicking (or before blur) should still
+        // resolve to the canonical provider code.
+        if (raw && combo.commit) {
+          var committed = String(combo.commit() || "").toUpperCase();
+          if (committed) return committed;
+        }
+        if (raw && combo.resolveInput) {
+          var resolved = String(combo.resolveInput(false) || "").toUpperCase();
+          if (resolved) return resolved;
+        }
       }
-      return valueOf(ids[which]).toUpperCase();
+      return normalizeProviderInput(raw);
     }
 
     function getFormEmployee(empId) {
@@ -1641,20 +1879,64 @@
       return null;
     }
 
-    function syncSenderField(ids) {
+    function resolveOwnOfficeSender(ids) {
+      var emp = getFormEmployee(Number(valueOf(ids.empHidden) || 0));
+      if (emp) {
+        var workingOffice = normalizeText(emp.working_office || "");
+        if (workingOffice) return workingOffice;
+        var empDirName = normalizeText(emp.directorate_name || "");
+        if (empDirName) return empDirName;
+      }
+      if (user.role === "DIRECTORATE") {
+        return normalizeText(user.directorateName || "");
+      }
+      var selectedDir = getFormDirectorate(Number(valueOf(ids.sending) || 0));
+      return selectedDir ? normalizeText(selectedDir.name || "") : "";
+    }
+
+    // Keep the Assigned Directorate select matched to the selected employee's
+    // directorate whenever the employee is chosen.
+    function syncAdminDirectorate(ids) {
+      if (user.role !== "ADMIN") return;
+      var sendingSelect = document.getElementById(ids.sending);
+      if (!sendingSelect) return;
+      var emp = getFormEmployee(Number(valueOf(ids.empHidden) || 0));
+      if (!emp || emp.directorateId === null || emp.directorateId === undefined) return;
+      var dirValue = String(emp.directorateId);
+      for (var i = 0; i < sendingSelect.options.length; i++) {
+        if (sendingSelect.options[i].value === dirValue) {
+          sendingSelect.value = dirValue;
+          return;
+        }
+      }
+      // If the directorate list does not yet include the employee's
+      // directorate, add it so the value is still assigned correctly.
+      var fallback = document.createElement("option");
+      fallback.value = dirValue;
+      fallback.textContent = emp.directorate_name || "Assigned Directorate " + dirValue;
+      sendingSelect.appendChild(fallback);
+      sendingSelect.value = dirValue;
+    }
+
+    function syncSenderField(ids, options) {
+      var opts = options || {};
       var arrangement = valueOf(ids.sendingArrangement).toUpperCase();
-      var showSender =
-        arrangement === "OWN_OFFICE" || arrangement === "ANOTHER_OFFICE";
+      var showSender = arrangement === "OWN_OFFICE" || arrangement === "ANOTHER_OFFICE";
       var senderGroup = document.getElementById(ids.senderGroup);
       var senderInput = document.getElementById(ids.sender);
       var senderHint = document.getElementById(ids.senderHint);
 
       if (senderGroup) senderGroup.hidden = !showSender;
-      if (senderInput) senderInput.required = showSender;
+      if (senderInput) {
+        senderInput.required = showSender;
+        // Own Office is derived directly from the employee's registered
+        // working office, so keep it read-only for that arrangement.
+        senderInput.readOnly = arrangement === "OWN_OFFICE";
+      }
       if (senderHint) {
         if (arrangement === "OWN_OFFICE") {
           senderHint.textContent =
-            "Auto-filled from the employee's working office. You can edit it if needed.";
+            "Auto-filled from the employee's registered working office.";
         } else if (arrangement === "ANOTHER_OFFICE") {
           senderHint.textContent =
             "Enter the NEA office that sent or arranged this visit.";
@@ -1663,30 +1945,24 @@
         }
       }
 
-      if (senderInput && showSender) {
-        var emp = getFormEmployee(Number(valueOf(ids.empHidden) || 0));
-        var workingOffice =
-          emp && emp.working_office ? normalizeText(emp.working_office) : "";
-        if (arrangement === "OWN_OFFICE") {
-          if (
-            workingOffice &&
-            (!normalizeText(senderInput.value) ||
-              senderInput.dataset.autofilled === "1")
-          ) {
-            senderInput.value = workingOffice;
-            senderInput.dataset.autofilled = "1";
-          }
-        } else if (
-          arrangement === "ANOTHER_OFFICE" &&
-          senderInput.dataset.autofilled === "1"
-        ) {
-          senderInput.value = "";
-          senderInput.dataset.autofilled = "";
-        }
+      if (!senderInput) return;
+
+      if (arrangement === "OWN_OFFICE") {
+        // Own Office always displays the employee's registered working office
+        // (falling back to their assigned directorate when no working office exists).
+        var autoValue = resolveOwnOfficeSender(ids);
+        senderInput.value = autoValue || "";
+        senderInput.dataset.autofilled = autoValue ? "1" : "";
+      } else if (opts.arrangementChanged) {
+        // Switching away from Own Office clears any previous sender so the
+        // user can enter the actual sender for the new arrangement.
+        senderInput.value = "";
+        senderInput.dataset.autofilled = "";
       }
     }
 
-    function syncAgencyFields(ids) {
+    function syncAgencyFields(ids, options) {
+      var opts = options || {};
       var arrangement = valueOf(ids.sendingArrangement).toUpperCase();
       var taProvider = readTaDaProvider(ids, "ta");
       var daProvider = readTaDaProvider(ids, "da");
@@ -1703,13 +1979,19 @@
       if (agencyGroup) agencyGroup.hidden = !showAgency;
       if (agencyInput) agencyInput.required = showAgency;
 
-      syncSenderField(ids);
+      syncSenderField(ids, opts);
     }
 
     function readVisitFormValues(ids) {
-      var durRaw = valueOf(ids.duration);
       var perDayRaw = valueOf(ids.perDay);
       var empId = 0;
+      var empCombo =
+        ids.empHidden === "editVisitEmployeeId"
+          ? window.editEmpCombo
+          : window.addEmpCombo;
+      // Resolve a typed employee label/EID synchronously so clicking Save
+      // immediately after typing does not race the delayed blur commit.
+      if (empCombo && empCombo.commit) empCombo.commit();
       var hiddenEl = document.getElementById(ids.empHidden);
       if (hiddenEl) {
         empId = Number(hiddenEl.value || 0);
@@ -1721,6 +2003,10 @@
           ? Number(user.directorateId)
           : Number(valueOf(ids.sending) || 0);
       var empRecord = getFormEmployee(empId);
+      var empEidInput = ids.empEid ? document.getElementById(ids.empEid) : null;
+      if (empEidInput) {
+        empEidInput.value = empRecord ? empRecord.employee_id || "" : "";
+      }
       var dirRecord = getFormDirectorate(dirId);
       var arrangement = valueOf(ids.sendingArrangement).toUpperCase();
       var taProvider = readTaDaProvider(ids, "ta");
@@ -1750,6 +2036,16 @@
           );
         }
       }
+      var approvedDeparture = readDateFieldAsAd(ids, ids.approvedFrom);
+      var approvedArrival = readDateFieldAsAd(ids, ids.approvedTo);
+      var actualDeparture = readDateFieldAsAd(ids, ids.actualFrom);
+      var actualArrival = readDateFieldAsAd(ids, ids.actualTo);
+      var derivedDuration = Store.diffDays(actualDeparture, actualArrival);
+      if (derivedDuration === null || derivedDuration < 0) {
+        derivedDuration = Store.diffDays(approvedDeparture, approvedArrival);
+      }
+      if (derivedDuration !== null && derivedDuration < 0) derivedDuration = null;
+
       return {
         empId: empId,
         dirId: dirId,
@@ -1766,13 +2062,13 @@
         country: resolveCountry(ids),
         purpose: valueOf(ids.purpose),
         remarks: valueOf(ids.remarks),
-        durationRaw: durRaw,
-        duration_days: durRaw === "" ? null : Number(durRaw),
+        // Duration is derived from the date pickers (actual pair first, then approved).
+        duration_days: derivedDuration,
         // Backend stores AD (Gregorian) dates. Pickers convert BS -> AD cleanly.
-        approved_departure_date: readDateFieldAsAd(ids, ids.approvedFrom),
-        approved_arrival_date: readDateFieldAsAd(ids, ids.approvedTo),
-        actual_departure_date: readDateFieldAsAd(ids, ids.actualFrom),
-        actual_arrival_date: readDateFieldAsAd(ids, ids.actualTo),
+        approved_departure_date: approvedDeparture,
+        approved_arrival_date: approvedArrival,
+        actual_departure_date: actualDeparture,
+        actual_arrival_date: actualArrival,
         dates_valid: {
           approvedFrom: isDateFieldValidOrEmpty(ids, ids.approvedFrom),
           approvedTo: isDateFieldValidOrEmpty(ids, ids.approvedTo),
@@ -1814,16 +2110,6 @@
       var metrics = Store.calculateVisitMetrics(vals);
 
       if (autoFillDuration) {
-        var durInput = document.getElementById(ids.duration);
-        if (durInput) {
-          if (metrics.actualDuration !== null && metrics.actualDuration >= 0) {
-            durInput.value = metrics.actualDuration;
-          } else if (metrics.approvedDuration !== null && metrics.approvedDuration >= 0) {
-            durInput.value = metrics.approvedDuration;
-          } else {
-            durInput.value = "";
-          }
-        }
         var fyInput = document.getElementById(ids.fiscalYear);
         // vals.actual_departure_date / approved_departure_date are already normalized to AD.
         var refDate = vals.actual_departure_date || vals.approved_departure_date;
@@ -1846,6 +2132,14 @@
         }
         vals = readVisitFormValues(ids);
         metrics = Store.calculateVisitMetrics(vals);
+      }
+
+      var durInput = document.getElementById(ids.duration);
+      if (durInput) {
+        durInput.value =
+          metrics.durationDays !== null && metrics.durationDays >= 0
+            ? metrics.durationDays
+            : "";
       }
 
       var sumApproved = document.getElementById(ids.sumApproved);
@@ -1915,7 +2209,7 @@
           });
         });
       });
-      [ids.duration, ids.dp, ids.perDay, ids.currency].forEach(function (id) {
+      [ids.dp, ids.perDay, ids.currency].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) {
           var evt = el.tagName === "SELECT" ? "change" : "input";
@@ -1942,7 +2236,8 @@
       });
     }
 
-    function validateVisitPayload(vals, db, allowLegacyBlankProviders) {
+    function validateVisitPayload(vals, db, allowLegacyBlankProviders, ids) {
+      var fieldIds = ids || ADD_FORM_IDS;
       var emp = null;
       for (var i = 0; i < employees.length; i++) {
         if (employees[i].id === vals.empId) {
@@ -1950,9 +2245,19 @@
           break;
         }
       }
-      if (!emp) return { ok: false, error: "Please select a valid employee (type EID or name and pick from the list)." };
+      if (!emp) {
+        return {
+          ok: false,
+          field: fieldIds.emp,
+          error: "Please select a valid employee (type name or EID and pick from the list)."
+        };
+      }
       if (user.role === "DIRECTORATE" && Number(emp.directorateId) !== Number(user.directorateId)) {
-        return { ok: false, error: "You can only create visits for employees in your Directorate." };
+        return {
+          ok: false,
+          field: fieldIds.emp,
+          error: "You can only create visits for employees in your Directorate."
+        };
       }
 
       var dir = null;
@@ -1962,17 +2267,28 @@
           break;
         }
       }
-      if (!dir) return { ok: false, error: "Please select a valid sending office." };
+      if (!dir) {
+        return { ok: false, field: fieldIds.sending, error: "Please select a valid sending office." };
+      }
       if (Number(emp.directorateId) !== Number(dir.id)) {
-        return { ok: false, error: "Selected sending office must match the employee's directorate." };
+        return {
+          ok: false,
+          field: fieldIds.sending,
+          error: "Assigned directorate must match the employee's directorate."
+        };
       }
 
       if (!vals.sending_arrangement) {
-        return { ok: false, error: "Please select a sending arrangement." };
+        return {
+          ok: false,
+          field: fieldIds.sendingArrangement,
+          error: "Please select a sending arrangement."
+        };
       }
       if (!SENDING_ARRANGEMENT_LABELS[vals.sending_arrangement] || vals.sending_arrangement === "") {
         return {
           ok: false,
+          field: fieldIds.sendingArrangement,
           error:
             "Invalid sending arrangement. Choose Own Office, Another Office, or Another Agency."
         };
@@ -1980,6 +2296,7 @@
       if (vals.agency_required && !vals.agency && !vals.sponsor_agency_name) {
         return {
           ok: false,
+          field: fieldIds.agency,
           error:
             "Select or type the Agency / Sponsor name (required for Another Agency or Agency TA/DA)."
         };
@@ -1987,84 +2304,162 @@
       if (!vals.sending_office_or_agency) {
         return {
           ok: false,
+          field: fieldIds.sender,
           error:
             "Enter the sending office name for the selected sending arrangement."
         };
       }
 
       if (!vals.country) {
-        return { ok: false, error: "Destination country is required." };
+        return { ok: false, field: fieldIds.country, error: "Destination country is required." };
       }
       if (isPlaceholderCountry(vals.country)) {
         return {
           ok: false,
+          field: fieldIds.country,
           error: "Enter the actual destination country; 'Other Countries' is not stored as a country."
         };
       }
       if (!vals.purpose) {
-        return { ok: false, error: "Purpose of visit is required." };
+        return { ok: false, field: fieldIds.purpose, error: "Purpose of visit is required." };
       }
       if (vals.dates_valid) {
         if (!vals.dates_valid.approvedFrom) {
-          return { ok: false, error: "Invalid Approved Departure Date. Please pick a valid date from the calendar." };
+          return {
+            ok: false,
+            field: fieldIds.approvedFrom,
+            error: "Invalid Approved Departure Date. Please pick a valid date from the calendar."
+          };
         }
         if (!vals.dates_valid.approvedTo) {
-          return { ok: false, error: "Invalid Approved Arrival Date. Please pick a valid date from the calendar." };
+          return {
+            ok: false,
+            field: fieldIds.approvedTo,
+            error: "Invalid Approved Arrival Date. Please pick a valid date from the calendar."
+          };
         }
         if (!vals.dates_valid.actualFrom) {
-          return { ok: false, error: "Invalid Actual Departure Date. Please pick a valid date from the calendar." };
+          return {
+            ok: false,
+            field: fieldIds.actualFrom,
+            error: "Invalid Actual Departure Date. Please pick a valid date from the calendar."
+          };
         }
         if (!vals.dates_valid.actualTo) {
-          return { ok: false, error: "Invalid Actual Arrival Date. Please pick a valid date from the calendar." };
+          return {
+            ok: false,
+            field: fieldIds.actualTo,
+            error: "Invalid Actual Arrival Date. Please pick a valid date from the calendar."
+          };
         }
       }
       if (vals.fiscal_year && NDL && NDL.normalizeFiscalYear) {
         var normFy = NDL.normalizeFiscalYear(vals.fiscal_year);
         if (!normFy) {
-          return { ok: false, error: "Invalid Nepali Fiscal Year format. Use e.g. '2083/84'." };
+          return {
+            ok: false,
+            field: fieldIds.fiscalYear,
+            error: "Invalid Nepali Fiscal Year format. Use e.g. '2083/84'."
+          };
         }
         vals.fiscal_year = normFy;
       }
-      if (!vals.approved_departure_date || !vals.approved_arrival_date) {
-        return { ok: false, error: "Both Approved Departure Date and Approved Arrival Date are required." };
+      if (!vals.approved_departure_date) {
+        return {
+          ok: false,
+          field: fieldIds.approvedFrom,
+          error: "Approved Departure Date is required."
+        };
+      }
+      if (!vals.approved_arrival_date) {
+        return {
+          ok: false,
+          field: fieldIds.approvedTo,
+          error: "Approved Arrival Date is required."
+        };
       }
       if (vals.approved_arrival_date < vals.approved_departure_date) {
-        return { ok: false, error: "Approved Arrival Date cannot precede Approved Departure Date." };
+        return {
+          ok: false,
+          field: fieldIds.approvedTo,
+          error: "Approved Arrival Date cannot precede Approved Departure Date."
+        };
       }
       if (
         vals.actual_departure_date &&
         vals.actual_arrival_date &&
         vals.actual_arrival_date < vals.actual_departure_date
       ) {
-        return { ok: false, error: "Actual Arrival Date cannot precede Actual Departure Date." };
-      }
-      if (
-        vals.durationRaw !== "" &&
-        (isNaN(vals.duration_days) || vals.duration_days < 0 || !Number.isInteger(vals.duration_days))
-      ) {
-        return { ok: false, error: "Duration must be a non-negative whole number of days." };
+        return {
+          ok: false,
+          field: fieldIds.actualTo,
+          error: "Actual Arrival Date cannot precede Actual Departure Date."
+        };
       }
       if (vals.perDayRaw !== "" && (isNaN(vals.per_day_allowance) || vals.per_day_allowance < 0)) {
-        return { ok: false, error: "Per Day Allowance must be a non-negative number." };
+        return {
+          ok: false,
+          field: fieldIds.perDay,
+          error: "Per Day Allowance must be a non-negative number."
+        };
       }
 
       var ta = vals.ta_provider;
       var da = vals.da_provider;
       if (!ta && !da) {
         if (!allowLegacyBlankProviders) {
-          return { ok: false, error: "Please select both TA Provider and DA Provider." };
+          return {
+            ok: false,
+            field: fieldIds.ta,
+            error: "Please select both TA Provider and DA Provider."
+          };
         }
       } else if (!categoryKeyFor(ta, da)) {
         return {
           ok: false,
+          field: !ta ? fieldIds.ta : fieldIds.da,
           error:
             "Invalid TA/DA provider combination. Allowed categories: " +
             "Category 1 (TA: NEA, DA: NEA), Category 2 (TA: Agency, DA: NEA), " +
-            "Category 3 (TA: Agency, DA: Agency)."
+            "Category 3 (TA: Agency, DA: Agency), Category 4 (TA: Self, DA: NEA), " +
+            "Category 5 (TA: NEA, DA: Self), Category 6 (TA: Self, DA: Self)."
         };
       }
 
       return { ok: true, employee: emp, directorate: dir };
+    }
+
+    function focusVisitValidationError(check, form) {
+      if (!check || check.ok || !window.NEAUI) return;
+      if (check.field) {
+        window.NEAUI.setFieldError(check.field, check.error);
+        window.NEAUI.focusField(check.field);
+      }
+    }
+
+    function focusVisitApiError(error, ids) {
+      if (!window.NEAUI || !window.NEAUI.focusFirstApiError) return;
+      var map = {
+        employee: ids.emp,
+        directorate: ids.sending,
+        sending_office: ids.sending,
+        sending_arrangement: ids.sendingArrangement,
+        sending_office_or_agency: ids.sender,
+        agency: ids.agency,
+        sponsor_agency_name: ids.agency,
+        country: ids.country,
+        purpose: ids.purpose,
+        remarks: ids.purpose,
+        visit_from: ids.approvedFrom,
+        visit_to: ids.approvedTo,
+        actual_departure_date: ids.actualFrom,
+        actual_arrival_date: ids.actualTo,
+        fiscal_year: ids.fiscalYear,
+        ta_provider: ids.ta,
+        da_provider: ids.da,
+        per_day_allowance: ids.perDay
+      };
+      window.NEAUI.focusFirstApiError(error, map);
     }
 
     function buildVisitPayload(vals, check) {
@@ -2114,7 +2509,16 @@
     [addArrangementSelect, editArrangementSelect].forEach(function (sel) {
       if (!sel) return;
       sel.addEventListener("change", function () {
-        syncAgencyFields(sel === addArrangementSelect ? ADD_FORM_IDS : EDIT_FORM_IDS);
+        var ids = sel === addArrangementSelect ? ADD_FORM_IDS : EDIT_FORM_IDS;
+        syncAgencyFields(ids, { arrangementChanged: true });
+        syncDurationAndSummary(ids, false);
+      });
+    });
+    [addSendingSelect, editSendingSelect].forEach(function (sel) {
+      if (!sel) return;
+      sel.addEventListener("change", function () {
+        var ids = sel === addSendingSelect ? ADD_FORM_IDS : EDIT_FORM_IDS;
+        syncSenderField(ids, {});
       });
     });
     [addSenderInput, editSenderInput].forEach(function (input) {
@@ -2173,11 +2577,14 @@
       addForm.addEventListener("submit", async function (e) {
         e.preventDefault();
         var vals = readVisitFormValues(ADD_FORM_IDS);
-        var check = validateVisitPayload(vals, currentDb(), false);
+        var check = validateVisitPayload(vals, currentDb(), false, ADD_FORM_IDS);
         if (!check.ok) {
+          if (window.NEAUI && window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(addForm);
           showMsg(addMsg, "error", check.error);
+          focusVisitValidationError(check, addForm);
           return;
         }
+        if (window.NEAUI && window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(addForm);
 
         var submitBtn = addForm.querySelector('button[type="submit"]');
         if (submitBtn) submitBtn.disabled = true;
@@ -2187,9 +2594,19 @@
 
           addForm.reset();
           if (addEmpHidden) addEmpHidden.value = "";
-          if (addSenderInput) addSenderInput.dataset.autofilled = "";
+          if (addEmpEidInput) addEmpEidInput.value = "";
+          if (addSenderInput) {
+            addSenderInput.value = "";
+            addSenderInput.readOnly = false;
+            addSenderInput.dataset.autofilled = "";
+          }
           var addFyEl = document.getElementById(ADD_FORM_IDS.fiscalYear);
           if (addFyEl) addFyEl.dataset.manualFy = "";
+          if (window.addEmpCombo) window.addEmpCombo.setValue("", "");
+          if (window.addCountryCombo) window.addCountryCombo.setValue("", "");
+          if (window.addTaCombo) window.addTaCombo.setValue("", "");
+          if (window.addDaCombo) window.addDaCombo.setValue("", "");
+          if (window.NEAUI && window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(addForm);
           refreshPickerPreviews(ADD_FORM_IDS);
           populateFormDropdowns();
           syncDurationAndSummary(ADD_FORM_IDS, true);
@@ -2200,6 +2617,7 @@
           await loadVisits();
           await refreshOptionsOnly();
         } catch (error) {
+          focusVisitApiError(error, ADD_FORM_IDS);
           showMsg(addMsg, "error", error.message || "Unable to save foreign visit record.");
         } finally {
           if (submitBtn) submitBtn.disabled = false;
@@ -2229,11 +2647,14 @@
           !visit.ta_provider &&
           !visit.da_provider &&
           visit.ta_da_category === "UNCLASSIFIED";
-        var check = validateVisitPayload(vals, currentDb(), legacyBlankProviders);
+        var check = validateVisitPayload(vals, currentDb(), legacyBlankProviders, EDIT_FORM_IDS);
         if (!check.ok) {
+          if (window.NEAUI && window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(editForm);
           showMsg(editMsg, "error", check.error);
+          focusVisitValidationError(check, editForm);
           return;
         }
+        if (window.NEAUI && window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(editForm);
 
         var submitBtn = editForm.querySelector('button[type="submit"]');
         if (submitBtn) submitBtn.disabled = true;
@@ -2246,6 +2667,7 @@
           await loadVisits();
           await refreshOptionsOnly();
         } catch (error) {
+          focusVisitApiError(error, EDIT_FORM_IDS);
           showMsg(editMsg, "error", error.message || "Unable to update foreign visit.");
         } finally {
           if (submitBtn) submitBtn.disabled = false;
@@ -2280,8 +2702,11 @@
 
       document.getElementById("viewVisitBody").innerHTML =
         '<dl class="detail-list">' +
-        "<dt>Employee</dt><dd><strong>" +
-        Store.escapeHtml((v.employee_eid || (emp ? emp.employee_id : "-")) + " - " + (v.employee_name || (emp ? emp.full_name : "-"))) +
+        "<dt>Employee ID (EID)</dt><dd><strong>" +
+        Store.escapeHtml(v.employee_eid || (emp ? emp.employee_id : "-")) +
+        "</strong></dd>" +
+        "<dt>Employee Name</dt><dd><strong>" +
+        Store.escapeHtml(v.employee_name || (emp ? emp.full_name : "-")) +
         "</strong></dd>" +
         "<dt>PAN Number</dt><dd>" +
         Store.escapeHtml(v.employee_pan || (emp ? emp.pan_number : "-")) +
@@ -2292,7 +2717,7 @@
         "<dt>Working Office</dt><dd>" +
         Store.escapeHtml(v.working_office || (emp ? emp.working_office : "-")) +
         "</dd>" +
-        "<dt>Sending Office (Directorate)</dt><dd>" + Store.escapeHtml(v.sending_office) + "</dd>" +
+        "<dt>Assigned Directorate</dt><dd>" + Store.escapeHtml(v.sending_office) + "</dd>" +
         "<dt>Sending Arrangement</dt><dd>" +
         Store.escapeHtml(v.sending_arrangement_label || arrangementLabel(v.sending_arrangement)) +
         "</dd>" +
@@ -2358,9 +2783,14 @@
       populateFormDropdowns();
 
       document.getElementById("editVisitId").value = ev.id;
-      // Employee combo: set label + hidden id
+      // Employee fields: separate EID + name, plus hidden id for the FK.
+      var editEmpRecord = getFormEmployee(ev.employeeId || ev.employee || 0);
+      var editEmpEid = ev.employee_eid || (editEmpRecord ? editEmpRecord.employee_id : "") || "";
+      var editEmpName = ev.employee_name || (editEmpRecord ? editEmpRecord.full_name : "") || "";
+      var editEmpDesig = ev.employee_designation || (editEmpRecord ? editEmpRecord.designation : "") || "";
+      if (editEmpEidInput) editEmpEidInput.value = editEmpEid;
       if (window.editEmpCombo) {
-        var empLabel = (ev.employee_eid ? ev.employee_eid + " — " : "") + (ev.employee_name || "");
+        var empLabel = editEmpName + (editEmpDesig ? " (" + editEmpDesig + ")" : "");
         window.editEmpCombo.setValue(empLabel, ev.employeeId || ev.employee || "");
       } else if (editEmpSelect) {
         editEmpSelect.value = String(ev.employeeId || ev.employee || "");
@@ -2397,11 +2827,6 @@
             ? ev.sending_office_or_agency
             : "") ||
           "";
-      }
-      var durEl = document.getElementById("editVisitDuration");
-      if (durEl) {
-        durEl.value =
-          ev.duration_days !== undefined && ev.duration_days !== null ? ev.duration_days : "";
       }
       var purposeEl = document.getElementById("editVisitPurpose");
       if (purposeEl) purposeEl.value = ev.purpose || ev.display_purpose || "";
@@ -2456,6 +2881,7 @@
       }
       updateTaDaHint(EDIT_FORM_IDS);
       editMsg.hidden = true;
+      if (window.NEAUI && window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(editForm);
       window.NEAUI.openModal("editVisitModal");
     }
 

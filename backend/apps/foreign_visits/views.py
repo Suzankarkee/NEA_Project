@@ -265,6 +265,9 @@ def apply_foreign_visit_filters(qs, params):
             "CAT_1",
             "CAT_2",
             "CAT_3",
+            "CAT_4",
+            "CAT_5",
+            "CAT_6",
             "UNCLASSIFIED",
         ):
             cat_q = build_ta_da_category_q(normalized_category)

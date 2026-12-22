@@ -97,7 +97,7 @@ class AgencyListAPIView(APIView):
                 Q(name__icontains=search)
                 | Q(country__icontains=search)
                 | Q(agency_type__icontains=search)
-                | Q(contact_person__icontains=search)
+                | Q(phone__icontains=search)
                 | Q(description__icontains=search)
             )
 
@@ -118,6 +118,8 @@ class AgencyListAPIView(APIView):
                 qs = qs.filter(is_active=False)
 
         order_map = {
+            "id": "id",
+            "-id": "-id",
             "name": "name",
             "-name": "-name",
             "country": "country",
@@ -128,6 +130,10 @@ class AgencyListAPIView(APIView):
             "-visit_count": "-total_visits",
             "employee_count": "total_employees",
             "-employee_count": "-total_employees",
+            "created_at": "created_at",
+            "-created_at": "-created_at",
+            "updated_at": "updated_at",
+            "-updated_at": "-updated_at",
         }
         ordering = (
             request.query_params.get("ordering")
@@ -138,7 +144,7 @@ class AgencyListAPIView(APIView):
         if order_field:
             qs = qs.order_by(order_field, "name")
         else:
-            qs = qs.order_by("name")
+            qs = qs.order_by("-created_at", "-id")
         items, envelope = paginate_queryset(request, qs)
         serializer = AgencySerializer(items, many=True)
 

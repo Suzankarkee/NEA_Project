@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Employee Management</title>
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=30" />
 </head>
 <body data-page="employees">
   <div class="wrapper">
@@ -48,13 +48,13 @@
               </div>
 
               <div class="form-group">
-                <label for="empWorkingOffice">Working Office <span class="required-star" aria-hidden="true">*</span></label>
-                <input id="empWorkingOffice" type="text" placeholder="e.g. Grid Operation Dept." required />
+                <label for="empDirectorate">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
+                <select id="empDirectorate" required></select>
               </div>
 
               <div class="form-group">
-                <label for="empDirectorate">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
-                <select id="empDirectorate" required></select>
+                <label for="empWorkingOffice">Working Office <span class="required-star" aria-hidden="true">*</span></label>
+                <input id="empWorkingOffice" type="text" placeholder="e.g. Grid Operation Dept." required />
               </div>
             </div>
 
@@ -140,12 +140,12 @@
             <input id="editEmpDesignation" type="text" required />
           </div>
           <div class="form-group">
-            <label for="editEmpWorkingOffice">Working Office <span class="required-star" aria-hidden="true">*</span></label>
-            <input id="editEmpWorkingOffice" type="text" required />
-          </div>
-          <div class="form-group">
             <label for="editEmpDirectorate">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
             <select id="editEmpDirectorate" required></select>
+          </div>
+          <div class="form-group">
+            <label for="editEmpWorkingOffice">Working Office <span class="required-star" aria-hidden="true">*</span></label>
+            <input id="editEmpWorkingOffice" type="text" required />
           </div>
         </div>
         <div class="form-actions" style="justify-content:flex-end;">
@@ -158,9 +158,9 @@
 
   <script src="js/nepali-date.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/api.js?v=3"></script>
-  <script src="js/auth.js?v=2"></script>
-  <script src="js/employees.js?v=3"></script>
+  <script src="js/main.js?v=3"></script>
+  <script src="js/api.js?v=6"></script>
+  <script src="js/auth.js?v=7"></script>
+  <script src="js/employees.js?v=7"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Insights &amp; Reporting</title>
-  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=34" />
 </head>
 <body data-page="insights">
   <div class="wrapper">
@@ -14,7 +14,7 @@
       <header class="header">
         <h1>Insights &amp; Reporting</h1>
         <div class="header-actions">
-          <span class="pill" id="insightsRolePill">Analytics &amp; Export</span>
+          <span class="pill" id="insightsRolePill">Insights & Reports</span>
         </div>
       </header>
 
@@ -25,9 +25,9 @@
             <h3>Report Filters &amp; Export</h3>
             <div class="quick-actions">
               <button type="button" class="btn btn-sm" id="btnExportPdf">Export PDF</button>
-              <button type="button" class="btn btn-light btn-sm" id="btnExportExcel">Export Excel (.xls)</button>
-              <button type="button" class="btn btn-light btn-sm" id="btnExportCsv">Export CSV</button>
-              <button type="button" class="btn btn-light btn-sm" id="btnPrintReport">Print / Save PDF</button>
+              <button type="button" class="btn btn-sm" id="btnExportExcel">Export Excel (.xls)</button>
+              <button type="button" class="btn btn-sm" id="btnExportCsv">Export CSV</button>
+              <button type="button" class="btn btn-sm" id="btnPrintReport">Print / Save PDF</button>
             </div>
           </div>
 
@@ -59,9 +59,17 @@
                 </div>
                 <div class="slicer-field">
                   <label for="repEmployeeFilter">Employee</label>
-                  <select id="repEmployeeFilter" aria-label="Filter by employee">
-                    <option value="ALL">All Employees</option>
-                  </select>
+                  <div class="combo-wrap">
+                    <input
+                      type="text"
+                      id="repEmployeeFilter"
+                      placeholder="Type employee name or EID..."
+                      aria-label="Filter by employee"
+                      autocomplete="off"
+                    />
+                    <input type="hidden" id="repEmployeeFilterId" value="" />
+                    <div class="combo-list" id="repEmployeeFilterCombo" role="listbox"></div>
+                  </div>
                 </div>
                 <div class="slicer-field">
                   <label for="repCountryFilter">Destination Country</label>
@@ -195,26 +203,6 @@
             <span class="kpi-delta" id="repTotalDaysDelta"></span>
           </div>
           <div class="stat-card kpi-card">
-            <span>NEA Allowance Spent</span>
-            <strong id="repNeaExpense">USD 0</strong>
-            <span class="stat-sub" id="repNeaExpenseSub">Daily allowance funded by NEA</span>
-          </div>
-          <div class="stat-card kpi-card">
-            <span>Total Allowance Spent</span>
-            <strong id="repTotalAllowance">USD 0</strong>
-            <span class="stat-sub" id="repTotalAllowanceSub">Recorded allowance, primary currency</span>
-          </div>
-          <div class="stat-card kpi-card">
-            <span>Avg Allowance / Visit</span>
-            <strong id="repAvgAllowance">USD 0</strong>
-            <span class="stat-sub" id="repAvgAllowanceSub">Per funded visit</span>
-          </div>
-          <div class="stat-card kpi-card">
-            <span>Funded Visits</span>
-            <strong id="repFundedVisits">0</strong>
-            <span class="stat-sub" id="repFundedVisitsSub">Visits with allowance data</span>
-          </div>
-          <div class="stat-card kpi-card">
             <span>Avg Duration</span>
             <strong id="repAvgDuration">0 d</strong>
             <span class="stat-sub" id="repAvgDurationSub">Median 0 d • Max 0 d</span>
@@ -233,74 +221,6 @@
             <span>Completed Visits</span>
             <strong id="repCompletedCount">0</strong>
             <span class="stat-sub">Returned visits</span>
-          </div>
-        </section>
-
-        <!-- Allowance & Expense BI -->
-        <section class="two-col-grid">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>NEA Allowance Spend Trend</h3>
-                <span class="field-hint">Estimated NEA expense: NEA-funded per-day allowance × travel days (excludes airfare/other costs).</span>
-              </div>
-              <span class="pill" id="repExpenseCurrencyPill">USD</span>
-            </div>
-            <div class="chart-container" id="repExpenseMonthlyChart"></div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>NEA Allowance by Fiscal Year</h3>
-                <span class="field-hint">NEA-funded daily allowance across Nepali fiscal years.</span>
-              </div>
-            </div>
-            <div class="chart-container" id="repExpenseFyChart"></div>
-          </div>
-        </section>
-
-        <section class="two-col-grid">
-          <div class="card" id="repExpenseDirCard">
-            <div class="card-header">
-              <div>
-                <h3>NEA Allowance by Directorate</h3>
-                <span class="field-hint">Which directorate accounts for the most NEA-funded daily allowance.</span>
-              </div>
-            </div>
-            <div id="repExpenseDirChart"></div>
-          </div>
-          <div class="card" id="repExpenseCountryCard">
-            <div class="card-header">
-              <div>
-                <h3>NEA Allowance by Destination</h3>
-                <span class="field-hint">Top countries by NEA-funded daily allowance.</span>
-              </div>
-            </div>
-            <div id="repExpenseCountryChart"></div>
-          </div>
-        </section>
-
-        <section class="two-col-grid">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Funding Source Breakdown</h3>
-                <span class="field-hint">Recorded daily allowance by who provides DA (NEA, Agency, self-sponsored).</span>
-              </div>
-              <span class="pill" id="repExpensePayerPill">USD</span>
-            </div>
-            <div id="repExpensePayerChart"></div>
-            <div id="repExpenseCurrencyList"></div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Top Costly Trips</h3>
-                <span class="field-hint">Highest recorded allowance trips in the primary currency.</span>
-              </div>
-              <span class="pill" id="repExpenseTripsPill">Top 8</span>
-            </div>
-            <div id="repExpenseTripsTable"></div>
           </div>
         </section>
 
@@ -374,8 +294,8 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h3>Top Destinations</h3>
-                <span class="field-hint">Ranked by visits with share, travellers and total days.</span>
+                <h3>Country-wise Visit Summary</h3>
+                <span class="field-hint">Destinations ranked by visits, travellers, total days, and average trip length.</span>
               </div>
               <span class="pill" id="repCountryTablePill">Top 10</span>
             </div>
@@ -384,8 +304,8 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h3>Fiscal-Year Performance</h3>
-                <span class="field-hint">Year-over-year visits, employees, days and growth.</span>
+                <h3>Fiscal-Year Summary</h3>
+                <span class="field-hint">Year-over-year visits, employees, days, and growth. Current in-progress FY is marked Partial.</span>
               </div>
               <span class="pill" id="repFyScorecardPill">All years</span>
             </div>
@@ -456,12 +376,24 @@
           </div>
         </section>
 
+        <!-- Employee-wise Visit Summary -->
+        <section class="card" id="repEmployeeSummaryCard">
+          <div class="card-header">
+            <div>
+              <h3>Employee-wise Visit Summary</h3>
+              <span class="field-hint">Travellers with employee ID, directorate, total visits, countries visited, and total days abroad.</span>
+            </div>
+            <span class="pill" id="repEmployeeSummaryPill">0 employee(s)</span>
+          </div>
+          <div id="repEmployeeSummaryTable"></div>
+        </section>
+
         <!-- Directorate Scorecard (Admin only) -->
         <section class="card" id="repDirectorateScorecardCard">
           <div class="card-header">
             <div>
-              <h3>Directorate Scorecard</h3>
-              <span class="field-hint">Benchmark directorates by visits, travellers, days and average trip length.</span>
+              <h3>Directorate-wise Visit Summary</h3>
+              <span class="field-hint">Benchmark directorates by employees travelled, foreign visits, total days, and most visited country.</span>
             </div>
             <span class="pill" id="repDirectorateScorecardPill">All directorates</span>
           </div>
@@ -525,12 +457,12 @@
   <script src="js/nepali-date.js"></script>
   <script src="js/nepali-date-picker.js?v=2"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/api.js?v=5"></script>
-  <script src="js/auth.js?v=3"></script>
+  <script src="js/main.js?v=3"></script>
+  <script src="js/api.js?v=6"></script>
+  <script src="js/auth.js?v=7"></script>
   <script src="vendor/html2canvas.min.js"></script>
   <script src="vendor/jspdf.umd.min.js"></script>
-  <script src="js/charts.js?v=4"></script>
-  <script src="js/insights.js?v=14"></script>
+  <script src="js/charts.js?v=6"></script>
+  <script src="js/insights.js?v=31"></script>
 </body>
 </html>

@@ -10,12 +10,12 @@ class AgencyAdmin(admin.ModelAdmin):
         "name",
         "agency_type",
         "country",
-        "contact_person",
+        "phone",
         "email",
         "is_active",
     )
     list_filter = ("agency_type", "country", "is_active")
-    search_fields = ("name", "country", "contact_person", "email", "description")
+    search_fields = ("name", "country", "phone", "email", "description")
     ordering = ("name",)
 
 

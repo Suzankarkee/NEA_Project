@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Directorate Dashboard</title>
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=30" />
 </head>
 <body data-page="directorate-dashboard">
   <div class="wrapper">
@@ -14,7 +14,8 @@
       <header class="header">
         <h1 id="directorateHeading">Directorate Dashboard</h1>
         <div class="header-actions">
-          <span class="pill" id="directoratePill">Directorate</span>
+          <span class="pill" id="directoratePill">Directorate Dashboard</span>
+          <span id="nepalClock" class="nepal-clock"></span>
         </div>
       </header>
 
@@ -24,10 +25,19 @@
             <h3>Office Actions</h3>
             <div class="quick-actions">
               <a href="foreign-visits.html" class="btn btn-sm">+ Record Office Foreign Visit</a>
-              <a href="employees.html" class="btn btn-light btn-sm">View Office Employees</a>
-              <a href="insights.html" class="btn btn-light btn-sm">Office Reports &amp; Export</a>
+              <a href="employees.html" class="btn btn-sm">View Office Employees</a>
+              <a href="insights.html" class="btn btn-sm">Office Reports &amp; Export</a>
             </div>
           </div>
+        </section>
+
+        <section class="card dashboard-fy-filter">
+          <label for="dashFiscalYearFilter">Nepali Fiscal Year</label>
+          <select id="dashFiscalYearFilter" aria-label="Filter dashboard by fiscal year">
+            <option value="ALL">All Fiscal Years</option>
+          </select>
+          <span class="fy-bounds-hint" id="dashFiscalYearHint"></span>
+          <span class="dashboard-fy-scope">Filters KPIs, charts, upcoming visits and recent visits.</span>
         </section>
 
         <section class="stats-grid-extended">
@@ -129,10 +139,10 @@
 
   <script src="js/nepali-date.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/api.js?v=3"></script>
-  <script src="js/auth.js?v=2"></script>
-  <script src="js/charts.js"></script>
-  <script src="js/dashboard.js?v=5"></script>
+  <script src="js/main.js?v=3"></script>
+  <script src="js/api.js?v=6"></script>
+  <script src="js/auth.js?v=7"></script>
+  <script src="js/charts.js?v=3"></script>
+  <script src="js/dashboard.js?v=12"></script>
 </body>
 </html>

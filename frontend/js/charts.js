@@ -94,7 +94,8 @@
 
     var html = items
       .map(function (item, idx) {
-        var pct = Math.max(6, Math.round((item.value / maxVal) * 100));
+        var val = Number(item.value || 0);
+        var pct = val > 0 ? Math.max(4, Math.round((val / maxVal) * 100)) : 0;
         var marginStyle = idx === items.length - 1 ? ' style="margin-bottom:0;"' : "";
         return (
           '<div class="bar-row"' + marginStyle + ">" +
@@ -117,7 +118,15 @@
     }
 
     var total = visits.length;
-    var counts = { CAT_1: 0, CAT_2: 0, CAT_3: 0, UNCLASSIFIED: 0 };
+    var counts = {
+      CAT_1: 0,
+      CAT_2: 0,
+      CAT_3: 0,
+      CAT_4: 0,
+      CAT_5: 0,
+      CAT_6: 0,
+      UNCLASSIFIED: 0
+    };
 
     for (var i = 0; i < visits.length; i++) {
       var v = visits[i];
@@ -126,6 +135,9 @@
         if (v.ta_provider === "NEA" && v.da_provider === "NEA") category = "CAT_1";
         else if (v.ta_provider === "OTHER_AGENCY" && v.da_provider === "NEA") category = "CAT_2";
         else if (v.ta_provider === "OTHER_AGENCY" && v.da_provider === "OTHER_AGENCY") category = "CAT_3";
+        else if (v.ta_provider === "NONE" && v.da_provider === "NEA") category = "CAT_4";
+        else if (v.ta_provider === "NEA" && v.da_provider === "NONE") category = "CAT_5";
+        else if (v.ta_provider === "NONE" && v.da_provider === "NONE") category = "CAT_6";
         else category = "UNCLASSIFIED";
       }
       counts[category] = (counts[category] || 0) + 1;
@@ -135,6 +147,9 @@
       { label: "Category 1 (TA: NEA, DA: NEA)", value: counts.CAT_1, color: "#0f3d73" },
       { label: "Category 2 (TA: Agency, DA: NEA)", value: counts.CAT_2, color: "#2563eb" },
       { label: "Category 3 (TA: Agency, DA: Agency)", value: counts.CAT_3, color: "#059669" },
+      { label: "Category 4 (TA: Self, DA: NEA)", value: counts.CAT_4, color: "#d97706" },
+      { label: "Category 5 (TA: NEA, DA: Self)", value: counts.CAT_5, color: "#7c3aed" },
+      { label: "Category 6 (TA: Self, DA: Self)", value: counts.CAT_6, color: "#0d9488" },
       { label: "Unclassified / Legacy", value: counts.UNCLASSIFIED, color: "#94a3b8" }
     ];
 
@@ -272,16 +287,18 @@
     // Line path
     var points = [];
     for (var i = 0; i < items.length; i++) {
-      var x = padLeft + i * stepX;
+      var x = items.length === 1 ? padLeft + plotW / 2 : padLeft + i * stepX;
       var y = padTop + plotH - (values[i] / maxVal) * plotH;
       points.push(x + "," + y);
     }
-    svg.push('<polyline points="' + points.join(" ") + '" fill="none" stroke="' + color +
-      '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>');
+    if (points.length > 1) {
+      svg.push('<polyline points="' + points.join(" ") + '" fill="none" stroke="' + color +
+        '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>');
+    }
 
     // Points + labels
     for (var i = 0; i < items.length; i++) {
-      var x = padLeft + i * stepX;
+      var x = items.length === 1 ? padLeft + plotW / 2 : padLeft + i * stepX;
       var y = padTop + plotH - (values[i] / maxVal) * plotH;
       svg.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4" fill="' + pointColor + '" stroke="#ffffff" stroke-width="1.5"></circle>');
       if (opts.showPointLabels !== false) {
@@ -293,7 +310,7 @@
 
     // X axis labels
     for (var i = 0; i < items.length; i++) {
-      var x = padLeft + i * stepX;
+      var x = items.length === 1 ? padLeft + plotW / 2 : padLeft + i * stepX;
       svg.push('<text x="' + x.toFixed(1) + '" y="' + (height - 10).toFixed(1) +
         '" text-anchor="middle" font-size="10.5" fill="#475569">' +
         window.NEAStore.escapeHtml(items[i].label) + "</text>");

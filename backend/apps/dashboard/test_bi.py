@@ -1,5 +1,4 @@
 from datetime import date
-from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase  # noqa: F401
@@ -477,6 +476,7 @@ class DashboardBITests(APITestCase):
         self.assertEqual(top_country["avg_duration_days"], 3.7)
 
         self.assertNotIn("data_quality", data)
+        self.assertNotIn("expense", data)
 
         filtered = self.client.get(
             "/api/dashboard/analytics/",
@@ -489,127 +489,6 @@ class DashboardBITests(APITestCase):
         self.assertEqual(comparison["previous"]["total_visits"], 1)
         self.assertEqual(comparison["deltas"]["total_visits_pct"], 400.0)
         self.assertEqual(comparison["deltas"]["total_days_pct"], 675.0)
-
-    def test_organization_analytics_expense_metrics(self):
-        allowance_rows = [
-            (self.v1, "100.00", "USD"),
-            (self.v2, "80.00", "USD"),
-            (self.v3, "50.00", "USD"),
-            (self.v4, "100.00", "EUR"),
-            (self.v5, "80.00", "USD"),
-            (self.v6, "25.00", "USD"),
-        ]
-        for visit, rate, currency in allowance_rows:
-            ForeignVisit.objects.filter(pk=visit.pk).update(
-                per_day_allowance=Decimal(rate),
-                allowance_currency=currency,
-            )
-
-        response = self.client.get("/api/dashboard/analytics/")
-        self.assertEqual(response.status_code, 200)
-        expense = response.data["expense"]
-        summary = expense["summary"]
-
-        self.assertEqual(summary["primary_currency"], "USD")
-        self.assertEqual(summary["currency_count"], 2)
-        self.assertEqual(summary["allowance_recorded_visits"], 6)
-        self.assertEqual(summary["allowance_coverage_pct"], 100.0)
-        self.assertEqual(summary["funded_visits"], 5)
-        self.assertEqual(summary["funded_days"], 25)
-        self.assertEqual(summary["nea_visits"], 4)
-        self.assertEqual(summary["total_allowance"], 1795.0)
-        self.assertEqual(summary["nea_allowance"], 1720.0)
-        self.assertEqual(summary["other_agency_allowance"], 0.0)
-        self.assertEqual(summary["self_allowance"], 0.0)
-        self.assertEqual(summary["unclassified_allowance"], 75.0)
-        self.assertEqual(summary["nea_share_pct"], 95.8)
-        self.assertEqual(summary["avg_allowance_per_funded_visit"], 359.0)
-        self.assertEqual(summary["avg_allowance_per_day"], 71.8)
-
-        by_currency = {
-            row["currency"]: row for row in summary["by_currency"]
-        }
-        self.assertEqual(by_currency["USD"]["funded_visits"], 5)
-        self.assertEqual(by_currency["USD"]["total_allowance"], 1795.0)
-        self.assertEqual(by_currency["USD"]["funded_visits_share_pct"], 83.3)
-        self.assertEqual(by_currency["EUR"]["funded_visits"], 1)
-        self.assertEqual(by_currency["EUR"]["total_allowance"], 1000.0)
-        self.assertEqual(by_currency["EUR"]["other_agency_allowance"], 1000.0)
-        self.assertEqual(by_currency["EUR"]["avg_per_day"], 100.0)
-
-        monthly = {
-            row["label"]: (row["total_allowance"], row["nea_allowance"], row["funded_visits"])
-            for row in expense["monthly_trends"]
-        }
-        self.assertEqual(
-            monthly,
-            {"Jul '25": (1595.0, 1520.0, 4), "Sep '25": (200.0, 200.0, 1)},
-        )
-
-        fy_rows = {
-            row["fiscal_year"]: row for row in expense["by_fiscal_year"]
-        }
-        self.assertIsNone(fy_rows["2081/82"]["growth_pct"])
-        self.assertEqual(fy_rows["2081/82"]["total_allowance"], 400.0)
-        self.assertEqual(fy_rows["2082/83"]["total_allowance"], 1395.0)
-        self.assertEqual(fy_rows["2082/83"]["nea_allowance"], 1320.0)
-        self.assertEqual(fy_rows["2082/83"]["funded_visits"], 4)
-        self.assertEqual(fy_rows["2082/83"]["funded_days"], 21)
-        self.assertEqual(fy_rows["2082/83"]["avg_per_visit"], 348.75)
-        self.assertEqual(fy_rows["2082/83"]["growth_pct"], 248.8)
-
-        countries = {
-            row["country"]: row for row in expense["by_country"]
-        }
-        self.assertEqual(countries["Japan"]["total_allowance"], 1120.0)
-        self.assertEqual(countries["Japan"]["nea_allowance"], 1120.0)
-        self.assertEqual(countries["Japan"]["funded_visits"], 2)
-        self.assertEqual(countries["Japan"]["share_pct"], 62.4)
-        self.assertEqual(countries["India"]["total_allowance"], 675.0)
-        self.assertEqual(countries["India"]["nea_allowance"], 600.0)
-        self.assertEqual(countries["India"]["avg_per_visit"], 225.0)
-        self.assertEqual(countries["India"]["share_pct"], 37.6)
-
-        directorates = {
-            row["directorate__name"]: row for row in expense["by_directorate"]
-        }
-        self.assertEqual(
-            directorates["Transmission Directorate"]["total_allowance"], 1080.0
-        )
-        self.assertEqual(
-            directorates["Transmission Directorate"]["nea_allowance"], 1080.0
-        )
-        self.assertEqual(
-            directorates["Distribution Directorate"]["total_allowance"], 715.0
-        )
-        self.assertEqual(
-            directorates["Distribution Directorate"]["nea_allowance"], 640.0
-        )
-
-        top_visits = expense["top_visits"]
-        self.assertEqual(len(top_visits), 5)
-        self.assertEqual(
-            (
-                top_visits[0]["full_name"],
-                top_visits[0]["country"],
-                top_visits[0]["total_allowance"],
-                top_visits[0]["payer"],
-                top_visits[0]["payer_label"],
-            ),
-            ("Chandra Gurung", "Japan", 640.0, "nea", "NEA"),
-        )
-        self.assertEqual(top_visits[-1]["total_allowance"], 75.0)
-        self.assertEqual(top_visits[-1]["payer"], "unclassified")
-
-        india = self.client.get(
-            "/api/dashboard/analytics/",
-            {"country_group": "india"},
-        )
-        self.assertEqual(india.status_code, 200)
-        india_summary = india.data["expense"]["summary"]
-        self.assertEqual(india_summary["total_allowance"], 675.0)
-        self.assertEqual(india_summary["nea_allowance"], 600.0)
-        self.assertEqual(india_summary["funded_visits"], 3)
 
     def test_organization_analytics_filters(self):
         india = self.client.get(
@@ -700,6 +579,65 @@ class DashboardBITests(APITestCase):
         self.assertEqual(office.data["summary"]["total_foreign_visits"], 2)
         self.assertEqual(office.data["summary"]["total_days_abroad"], 14)
         self.assertEqual(office.data["summary"]["total_employees_travelled"], 1)
+
+    def test_organization_analytics_agency_filter(self):
+        """Agency slicer must filter the analytics dataset by agency."""
+        # Filter by Asian Development Bank (agency_adb): v1, v3, v5, v6 = 4 visits
+        response = self.client.get(
+            "/api/dashboard/analytics/",
+            {"agency": str(self.agency_adb.id)},
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.data
+        self.assertEqual(data["summary"]["total_foreign_visits"], 4)
+        self.assertEqual(data["summary"]["total_agencies_engaged"], 1)
+        self.assertEqual(
+            [
+                (row["agency_name"], row["visit_count"], row["employee_count"], row["total_days"])
+                for row in data["agency_distribution"]
+            ],
+            [("Asian Development Bank", 4, 3, 19)],
+        )
+        # Country distribution must also reflect the agency filter.
+        self.assertEqual(
+            [(row["country"], row["visit_count"]) for row in data["country_distribution"]],
+            [("India", 3), ("Japan", 1)],
+        )
+
+        # Filter by JICA (agency_jica): v2, v4 = 2 visits
+        response = self.client.get(
+            "/api/dashboard/analytics/",
+            {"agency": str(self.agency_jica.id)},
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.data
+        self.assertEqual(data["summary"]["total_foreign_visits"], 2)
+        self.assertEqual(data["summary"]["total_agencies_engaged"], 1)
+        self.assertEqual(
+            [(row["agency_name"], row["visit_count"]) for row in data["agency_distribution"]],
+            [("JICA", 2)],
+        )
+
+        # Non-existent agency ID returns no visits.
+        response = self.client.get(
+            "/api/dashboard/analytics/",
+            {"agency": "99999"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["summary"]["total_foreign_visits"], 0)
+        self.assertEqual(response.data["agency_distribution"], [])
+
+        # Agency name (non-digit) also works as a slice value.
+        response = self.client.get(
+            "/api/dashboard/analytics/",
+            {"agency": "jica"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["summary"]["total_foreign_visits"], 2)
+        self.assertEqual(
+            [(row["agency_name"], row["visit_count"]) for row in response.data["agency_distribution"]],
+            [("JICA", 2)],
+        )
 
     def test_organization_analytics_directorate_scoped(self):
         self.client.force_authenticate(user=self.dir_user_a)

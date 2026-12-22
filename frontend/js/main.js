@@ -45,8 +45,236 @@
     }
   }
 
+  function resolveField(target) {
+    if (!target) return null;
+    if (typeof target === "string") {
+      return document.getElementById(target) || document.querySelector(target);
+    }
+    if (target.nodeType === 1) {
+      if (target.tagName === "LABEL") {
+        var forId = target.getAttribute("for");
+        if (forId) {
+          var byFor = document.getElementById(forId);
+          if (byFor) return byFor;
+        }
+        var group = target.closest ? target.closest(".form-group, .slicer-field") : null;
+        if (group) {
+          return group.querySelector(
+            'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
+          );
+        }
+      }
+      return target;
+    }
+    return null;
+  }
+
+  function fieldGroupFor(el) {
+    if (!el || !el.closest) return null;
+    return el.closest(".form-group, .slicer-field") || el.parentElement;
+  }
+
+  function clearFieldError(target) {
+    var el = resolveField(target);
+    if (!el) return;
+    var group = fieldGroupFor(el);
+    el.classList.remove("field-attention", "field-invalid");
+    el.removeAttribute("aria-invalid");
+    if (group) {
+      group.classList.remove("field-invalid");
+      var errors = group.querySelectorAll(".field-error-text");
+      for (var i = 0; i < errors.length; i++) {
+        errors[i].parentNode.removeChild(errors[i]);
+      }
+    }
+  }
+
+  function setFieldError(target, message) {
+    var el = resolveField(target);
+    if (!el) return;
+    var group = fieldGroupFor(el);
+    el.classList.add("field-invalid");
+    el.setAttribute("aria-invalid", "true");
+    if (!group) return;
+    group.classList.add("field-invalid");
+    var existing = group.querySelector(".field-error-text");
+    if (existing) {
+      existing.textContent = message || "This field is required.";
+      return;
+    }
+    var note = document.createElement("span");
+    note.className = "field-error-text";
+    note.setAttribute("role", "alert");
+    note.textContent = message || "This field is required.";
+    group.appendChild(note);
+  }
+
+  function focusField(target, options) {
+    var el = resolveField(target);
+    if (!el) return null;
+    var opts = options || {};
+    var modal = el.closest ? el.closest(".modal-backdrop") : null;
+    if (modal && !modal.classList.contains("open") && modal.id) {
+      openModal(modal.id);
+    }
+    try {
+      el.scrollIntoView({
+        behavior: opts.instant ? "auto" : "smooth",
+        block: "center",
+        inline: "nearest"
+      });
+    } catch (e) {
+      // Older browsers may not support options; focus still works.
+    }
+    try {
+      el.focus({ preventScroll: true });
+    } catch (e2) {
+      el.focus();
+    }
+    if (opts.flash !== false) {
+      el.classList.remove("field-attention");
+      // Force reflow so the animation can replay on repeated validation.
+      void el.offsetWidth;
+      el.classList.add("field-attention");
+      setTimeout(function () {
+        el.classList.remove("field-attention");
+      }, 1600);
+    }
+    return el;
+  }
+
+  function fieldLabel(el) {
+    if (!el) return "This field";
+    var id = el.id;
+    if (id) {
+      var label = document.querySelector('label[for="' + id.replace(/"/g, '\\"') + '"]');
+      if (label) {
+        var clone = label.cloneNode(true);
+        var star = clone.querySelector(".required-star");
+        if (star) star.parentNode.removeChild(star);
+        var text = String(clone.textContent || "").replace(/\s+/g, " ").trim();
+        if (text) return text;
+      }
+    }
+    if (el.getAttribute && el.getAttribute("aria-label")) {
+      return el.getAttribute("aria-label");
+    }
+    if (el.placeholder) return el.placeholder;
+    return "This field";
+  }
+
+  function clearFormErrors(scope) {
+    var root = scope || document;
+    var oldErrors = root.querySelectorAll(".field-invalid");
+    for (var r = 0; r < oldErrors.length; r++) {
+      oldErrors[r].classList.remove("field-invalid", "field-attention");
+      oldErrors[r].removeAttribute("aria-invalid");
+    }
+    var oldNotes = root.querySelectorAll(".field-error-text");
+    for (var n = 0; n < oldNotes.length; n++) {
+      if (oldNotes[n].parentNode) oldNotes[n].parentNode.removeChild(oldNotes[n]);
+    }
+  }
+
+  // Validate an ordered list of { field, valid, message } checks.
+  // Marks every invalid field and focuses/scrolls to the first one.
+  function validateFields(checks, form) {
+    var first = null;
+    clearFormErrors(form || document);
+    (checks || []).forEach(function (check) {
+      if (!check || check.valid) return;
+      var message = check.message || fieldLabel(resolveField(check.field)) + " is required.";
+      setFieldError(check.field, message);
+      if (!first) first = { field: check.field, message: message };
+    });
+    if (first) {
+      focusField(first.field);
+      return { ok: false, field: resolveField(first.field), message: first.message };
+    }
+    return { ok: true };
+  }
+
+  function validateRequiredFields(form) {
+    if (!form) return { ok: true };
+    var checks = [];
+    var controls = form.querySelectorAll("[required]");
+    for (var i = 0; i < controls.length; i++) {
+      var el = controls[i];
+      if (el.disabled) continue;
+      var group = fieldGroupFor(el);
+      if (el.hidden || (group && group.hidden)) continue;
+      if (el.offsetParent === null && el.tagName !== "INPUT") continue;
+      var value = String(el.value || "").trim();
+      var valid = el.type === "checkbox" || el.type === "radio" ? el.checked : !!value;
+      if (!valid) {
+        checks.push({
+          field: el,
+          valid: false,
+          message: fieldLabel(el) + " is required."
+        });
+      }
+    }
+    return validateFields(checks, form);
+  }
+
+  function focusFirstApiError(error, fieldMap) {
+    if (!error || !error.data || typeof error.data !== "object") return false;
+    var payload =
+      error.data.errors && typeof error.data.errors === "object"
+        ? error.data.errors
+        : error.data;
+    var map = fieldMap || {};
+    var keys = Object.keys(payload || {});
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (key === "non_field_errors" || key === "detail" || key === "message") continue;
+      var targetId = map[key] || key;
+      var el = document.getElementById(targetId);
+      if (!el) continue;
+      var raw = payload[key];
+      var message = Array.isArray(raw) ? raw[0] : String(raw || "");
+      if (typeof message === "object" && message !== null) {
+        message = Object.values(message)[0] || "Please check this field.";
+      }
+      setFieldError(el, message || "Please check this field.");
+      focusField(el);
+      return true;
+    }
+    return false;
+  }
+
+  function initLabelFocusNavigation(root) {
+    var scope = root || document;
+    if (scope.dataset && scope.dataset.labelNavReady === "1") return;
+    if (scope.dataset) scope.dataset.labelNavReady = "1";
+    scope.addEventListener("click", function (event) {
+      var label = event.target.closest ? event.target.closest("label") : null;
+      if (!label || !scope.contains(label)) return;
+      if (label.querySelector("input, select, textarea")) return;
+      var target = resolveField(label);
+      if (!target || target.disabled) return;
+      event.preventDefault();
+      focusField(target, { flash: false });
+    });
+  }
+
   window.addEventListener("DOMContentLoaded", function () {
     initPasswordToggles(document);
+    initLabelFocusNavigation(document);
+
+    // Clear validation styling as soon as the user edits or selects a value.
+    document.addEventListener("input", function (event) {
+      var el = event.target;
+      if (el && el.classList && el.classList.contains("field-invalid")) {
+        clearFieldError(el);
+      }
+    });
+    document.addEventListener("change", function (event) {
+      var el = event.target;
+      if (el && el.classList && el.classList.contains("field-invalid")) {
+        clearFieldError(el);
+      }
+    });
 
     var splash = document.getElementById("splashScreen");
     var login = document.getElementById("loginContainer");
@@ -125,7 +353,8 @@
     if (el) el.classList.remove("open");
   }
 
-  function confirmDialog(title, message, onConfirm) {
+  function confirmDialog(title, message, onConfirm, options) {
+    options = options || {};
     var existing = document.getElementById("neaConfirmModal");
     if (!existing) {
       existing = document.createElement("div");
@@ -147,6 +376,8 @@
     document.getElementById("neaConfirmMsg").textContent = message || "Are you sure?";
     var btn = document.getElementById("neaConfirmBtn");
     var cloned = btn.cloneNode(true);
+    cloned.textContent = options.confirmLabel || "Confirm";
+    cloned.className = "btn " + (options.confirmClass || "btn-danger");
     btn.parentNode.replaceChild(cloned, btn);
     cloned.addEventListener("click", function () {
       closeModal("neaConfirmModal");
@@ -155,11 +386,66 @@
     openModal("neaConfirmModal");
   }
 
+  // Shared regex rules for validating every form field on the client. These
+  // intentionally mirror the backend validators in
+  // backend/apps/employees/validators.py so both sides agree.
+  var REGEX_PATTERNS = {
+    username: /^[A-Za-z0-9_.-]{3,30}$/,
+    loginPassword: /^\S{1,128}$/,
+    password: /^(?=.*[A-Za-z])(?=.*\d)\S{8,128}$/,
+    employeeId: /^[A-Z0-9][A-Z0-9_-]{1,19}$/,
+    pan: /^\d{9}$/,
+    personName:
+      /^[A-Za-z\u00C0-\u024F\u0900-\u097F][A-Za-z\u00C0-\u024F\u0900-\u097F\s.'-]{1,254}$/,
+    designation:
+      /^[A-Za-z\u00C0-\u024F\u0900-\u097F][A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.&()\/'-]{1,99}$/,
+    orgName:
+      /^[A-Za-z0-9\u00C0-\u024F\u0900-\u097F][A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.,&()\/'_-]{0,254}$/,
+    directorateName:
+      /^[A-Za-z0-9\u00C0-\u024F\u0900-\u097F][A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.,&()\/'_-]{1,254}$/,
+    directorateCode: /^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$/,
+    email: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/,
+    website:
+      /^https?:\/\/(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,63}(?::\d{1,5})?(?:[\/?#]\S*)?$/i,
+    country:
+      /^[A-Za-z\u00C0-\u024F\u0900-\u097F][A-Za-z\u00C0-\u024F\u0900-\u097F\s.'(),&-]{1,99}$/,
+    phoneCode: /^\+[1-9]\d{0,2}(?:-\d{1,4})?$/,
+    phoneNumber: /^\d{9,11}$/,
+    agencyType: /^[A-Z][A-Z_]{1,29}$/,
+    status: /^(true|false)$/,
+    freeText255:
+      /^[A-Za-z0-9\u00C0-\u024F\u0900-\u097F][A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.,;:&()\/#'"!?%+\-_]{0,254}$/,
+    freeText500:
+      /^[A-Za-z0-9\u00C0-\u024F\u0900-\u097F][A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.,;:&()\/#'"!?%+\-_]{0,499}$/,
+    longText:
+      /^[A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.,;:&()\/#'"!?%+\-_]{0,2000}$/,
+    dpRate:
+      /^[A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.,&()\/:'_-]{0,100}$/,
+    fiscalYear: /^\d{4}\s*[\/-]\s*(?:\d{2}|\d{4})$/,
+    dateIso: /^\d{4}-\d{2}-\d{2}$/,
+    duration: /^\d+$/,
+    decimal: /^\d+(\.\d{1,2})?$/,
+    currency: /^(USD|NPR|EUR|GBP|INR|JPY|SGD|CNY)$/,
+    provider: /^(NEA|OTHER_AGENCY|NONE)$/,
+    arrangement: /^(OWN_OFFICE|ANOTHER_OFFICE|ANOTHER_AGENCY)$/,
+    role: /^(admin|directorate)$/
+  };
+
   window.NEAUI = {
     showToast: showToast,
     openModal: openModal,
     closeModal: closeModal,
     confirmDialog: confirmDialog,
-    initPasswordToggles: initPasswordToggles
+    initPasswordToggles: initPasswordToggles,
+    initLabelFocusNavigation: initLabelFocusNavigation,
+    focusField: focusField,
+    setFieldError: setFieldError,
+    clearFieldError: clearFieldError,
+    clearFormErrors: clearFormErrors,
+    validateFields: validateFields,
+    validateRequiredFields: validateRequiredFields,
+    focusFirstApiError: focusFirstApiError,
+    fieldLabel: fieldLabel,
+    patterns: REGEX_PATTERNS
   };
 })(window);

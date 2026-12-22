@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Agency Management</title>
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=30" />
 </head>
 <body data-page="agencies">
   <div class="wrapper">
@@ -14,7 +14,7 @@
       <header class="header">
         <h1>Agency Master &amp; History</h1>
         <div class="header-actions">
-          <span class="pill" id="agencyRolePill">Centralized Agencies</span>
+          <span class="pill" id="agencyRolePill">Agencies</span>
         </div>
       </header>
 
@@ -36,20 +36,24 @@
                 <select id="agencyType"></select>
               </div>
               <div class="form-group">
-                <label for="agencyCountry">Agency Country</label>
-                <input id="agencyCountry" type="text" placeholder="e.g. Japan" />
+                <label for="agencyCountry">Country <span class="required-star" aria-hidden="true">*</span></label>
+                <select id="agencyCountry" required>
+                  <option value="">-- Select Country --</option>
+                </select>
               </div>
-              <div class="form-group">
-                <label for="agencyContact">Contact Person</label>
-                <input id="agencyContact" type="text" placeholder="Name or focal point" />
+              <div class="form-group phone-code-row">
+                <div class="phone-code-col">
+                  <label for="agencyPhoneCode">Country Code <span class="required-star" aria-hidden="true">*</span></label>
+                  <input id="agencyPhoneCode" type="text" placeholder="+977" value="+977" maxlength="8" />
+                </div>
+                <div class="phone-number-col">
+                  <label for="agencyPhone">Phone Number <span class="required-star" aria-hidden="true">*</span></label>
+                  <input id="agencyPhone" type="text" placeholder="9841000000" />
+                </div>
               </div>
               <div class="form-group">
                 <label for="agencyEmail">Email</label>
                 <input id="agencyEmail" type="email" placeholder="contact@agency.org" />
-              </div>
-              <div class="form-group">
-                <label for="agencyPhone">Phone</label>
-                <input id="agencyPhone" type="text" placeholder="+81-..." />
               </div>
               <div class="form-group">
                 <label for="agencyWebsite">Website</label>
@@ -76,19 +80,33 @@
             <select id="agencyTypeFilter" aria-label="Filter by agency type">
               <option value="ALL">All Types</option>
             </select>
-            <input type="text" id="agencyCountryFilter" placeholder="Filter by country..." style="max-width:200px;" />
+            <select id="agencyCountryFilter" aria-label="Filter by country">
+              <option value="ALL">All Countries</option>
+            </select>
+            <select id="agencyStatusFilter" aria-label="Filter by status">
+              <option value="ALL">All Statuses</option>
+              <option value="ACTIVE">Active Only</option>
+              <option value="INACTIVE">Inactive Only</option>
+            </select>
+            <select id="agencyPageSize" aria-label="Rows per page">
+              <option value="10">10 / page</option>
+              <option value="15" selected>15 / page</option>
+              <option value="25">25 / page</option>
+              <option value="50">50 / page</option>
+            </select>
           </div>
 
           <div class="table-box">
-            <table>
+            <table class="agency-table" id="agenciesTable">
               <thead>
                 <tr>
-                  <th>Agency Name</th>
-                  <th>Type</th>
-                  <th>Country</th>
-                  <th>Contact</th>
-                  <th>Visits</th>
-                  <th>Employees</th>
+                  <th class="sortable" data-sort="name" tabindex="0" role="button" aria-sort="none">Agency Name <span class="sort-indicator" aria-hidden="true">&#8597;</span></th>
+                  <th class="sortable" data-sort="agency_type" tabindex="0" role="button" aria-sort="none">Type <span class="sort-indicator" aria-hidden="true">&#8597;</span></th>
+                  <th class="sortable" data-sort="country" tabindex="0" role="button" aria-sort="none">Country <span class="sort-indicator" aria-hidden="true">&#8597;</span></th>
+                  <th class="sortable" data-sort="created_at" tabindex="0" role="button" aria-sort="descending">Created <span class="sort-indicator" aria-hidden="true">&#9660;</span></th>
+                  <th>Phone / Email</th>
+                  <th class="sortable num-col" data-sort="visit_count" tabindex="0" role="button" aria-sort="none">Visits <span class="sort-indicator" aria-hidden="true">&#8597;</span></th>
+                  <th class="sortable num-col" data-sort="employee_count" tabindex="0" role="button" aria-sort="none">Employees <span class="sort-indicator" aria-hidden="true">&#8597;</span></th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -168,19 +186,23 @@
           </div>
           <div class="form-group">
             <label for="editAgencyCountry">Country</label>
-            <input id="editAgencyCountry" type="text" />
+            <select id="editAgencyCountry">
+              <option value="">-- Select Country --</option>
+            </select>
           </div>
-          <div class="form-group">
-            <label for="editAgencyContact">Contact Person</label>
-            <input id="editAgencyContact" type="text" />
+          <div class="form-group phone-code-row">
+            <div class="phone-code-col">
+              <label for="editAgencyPhoneCode">Country Code <span class="required-star" aria-hidden="true">*</span></label>
+              <input id="editAgencyPhoneCode" type="text" placeholder="+977" value="+977" maxlength="8" />
+            </div>
+            <div class="phone-number-col">
+              <label for="editAgencyPhone">Phone Number <span class="required-star" aria-hidden="true">*</span></label>
+              <input id="editAgencyPhone" type="text" placeholder="9841000000" />
+            </div>
           </div>
           <div class="form-group">
             <label for="editAgencyEmail">Email</label>
             <input id="editAgencyEmail" type="email" />
-          </div>
-          <div class="form-group">
-            <label for="editAgencyPhone">Phone</label>
-            <input id="editAgencyPhone" type="text" />
           </div>
           <div class="form-group">
             <label for="editAgencyWebsite">Website</label>
@@ -208,10 +230,10 @@
 
   <script src="js/nepali-date.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/api.js?v=4"></script>
-  <script src="js/auth.js?v=3"></script>
-  <script src="js/charts.js?v=2"></script>
-  <script src="js/agencies.js?v=1"></script>
+  <script src="js/main.js?v=3"></script>
+  <script src="js/api.js?v=6"></script>
+  <script src="js/auth.js?v=7"></script>
+  <script src="js/charts.js?v=3"></script>
+  <script src="js/agencies.js?v=10"></script>
 </body>
 </html>

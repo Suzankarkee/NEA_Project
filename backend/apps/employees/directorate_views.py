@@ -157,7 +157,7 @@ class DirectorateAccountListAPIView(APIView):
         directorates = Directorate.objects.annotate(
             total_employees=Count("employees", distinct=True),
             total_visits=Count("foreign_visits", distinct=True),
-        ).order_by("name")
+        ).order_by("-id")
 
         data = [
             _serialize_directorate(

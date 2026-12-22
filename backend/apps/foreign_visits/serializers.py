@@ -1,3 +1,5 @@
+import re
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
@@ -11,6 +13,7 @@ from .utils import (
     VISIT_TYPE_LABELS,
     canonicalize_country,
     is_placeholder_country,
+    normalize_ta_da_provider,
     normalize_whitespace,
 )
 
@@ -31,7 +34,6 @@ class AgencySerializer(serializers.ModelSerializer):
             "agency_type",
             "agency_type_label",
             "country",
-            "contact_person",
             "email",
             "phone",
             "website",
@@ -86,6 +88,14 @@ class AgencySerializer(serializers.ModelSerializer):
                 "Enter the actual agency country, not a placeholder."
             )
         return canonicalize_country(cleaned)
+
+    def validate_phone(self, value):
+        cleaned = normalize_whitespace(value or "")
+        if cleaned and not re.match(r"^\+\d{1,3}(?:-\d{1,4})?\s+\d{9,11}$", cleaned):
+            raise serializers.ValidationError(
+                "Phone must include a country code and 9-11 digits, e.g. +977 9841000000."
+            )
+        return cleaned
 
     @staticmethod
     def _raise_model_validation_error(exc):
@@ -315,6 +325,36 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             detail = {"non_field_errors": exc.messages}
         raise serializers.ValidationError(detail)
 
+    def to_internal_value(self, data):
+        # Normalize select values before DRF's ChoiceField validation so inputs
+        # such as "agency", "other_agency", "None (Self-sponsored)",
+        # "own_office" or "OWn office" work from any client.
+        if hasattr(data, "get"):
+            try:
+                mutable = data.copy()
+            except AttributeError:
+                mutable = dict(data)
+            if "ta_provider" in mutable:
+                mutable["ta_provider"] = normalize_ta_da_provider(
+                    mutable.get("ta_provider")
+                )
+            if "da_provider" in mutable:
+                mutable["da_provider"] = normalize_ta_da_provider(
+                    mutable.get("da_provider")
+                )
+            if "sending_arrangement" in mutable:
+                arrangement_raw = normalize_whitespace(
+                    str(mutable.get("sending_arrangement") or "")
+                )
+                arrangement_raw = re.sub(r"[\s\-]+", "_", arrangement_raw).upper()
+                mutable["sending_arrangement"] = arrangement_raw
+            if "country" in mutable and mutable.get("country") is not None:
+                mutable["country"] = canonicalize_country(
+                    str(mutable.get("country"))
+                )
+            data = mutable
+        return super().to_internal_value(data)
+
     def validate(self, attrs):
         instance = self.instance
 
@@ -370,7 +410,7 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
         elif not remarks and purpose:
             attrs["remarks"] = purpose
 
-        # Validate TA/DA provider logic strictly against the 3 confirmed categories.
+        # Validate TA/DA provider logic strictly against the confirmed categories.
         ta_provider_in = "ta_provider" in attrs
         da_provider_in = "da_provider" in attrs
         legacy_ta_in = "ta_provided" in attrs
@@ -477,7 +517,7 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             cleaned_country = canonicalize_country(attrs["country"])
             if not cleaned_country or is_placeholder_country(cleaned_country):
                 errors["country"] = [
-                    "Select India or enter the actual destination country; "
+                    "Enter the actual destination country; "
                     "'Other Countries' is not stored as a country."
                 ]
             else:

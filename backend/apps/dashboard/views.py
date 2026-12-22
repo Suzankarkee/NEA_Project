@@ -1,4 +1,3 @@
-from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from django.db.models import Case, CharField, Count, Q, Sum, Value, When
 from django.db.models.functions import Coalesce, TruncMonth
@@ -112,447 +111,6 @@ def _pct_change(current, previous):
     return float(change.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
-def _money(value):
-    """Round a Decimal/float to 2 decimal places for JSON output."""
-    amount = Decimal(str(value or 0)).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
-    )
-    return float(amount)
-
-
-def _visit_allowance_days(row):
-    """Eligible travel days matching ForeignVisit.calculate_duration()."""
-    if row.get("duration_days") is not None:
-        return int(row["duration_days"])
-    actual_departure = row.get("actual_departure_date")
-    actual_arrival = row.get("actual_arrival_date")
-    if actual_departure and actual_arrival:
-        return (actual_arrival - actual_departure).days
-    visit_from = row.get("visit_from")
-    visit_to = row.get("visit_to")
-    if visit_from and visit_to:
-        return (visit_to - visit_from).days
-    return None
-
-
-def build_expense_analytics(visits, total_visits):
-    """Build allowance/expense BI metrics from recorded per-day allowance.
-
-    Only the legacy ``per_day_allowance`` field is available for monetary
-    analysis, so expense is estimated as:
-        per_day_allowance * eligible travel days
-    Amounts are never summed across currencies. Charts use the primary
-    currency (the one with the most funded visits); every currency is still
-    returned in ``summary.by_currency``.
-
-    NEA-funded allowance means visits where ``da_provider == "NEA"`` (the
-    daily allowance is NEA's responsibility). Airfare or other expenses are
-    not recorded in the current schema.
-    """
-    rows = list(
-        visits.order_by()
-        .values(
-            "id",
-            "per_day_allowance",
-            "allowance_currency",
-            "duration_days",
-            "actual_departure_date",
-            "actual_arrival_date",
-            "visit_from",
-            "visit_to",
-            "ta_provider",
-            "da_provider",
-            "fiscal_year",
-            "country",
-            "directorate_id",
-            "directorate__name",
-            "sending_office",
-            "employee__employee_id",
-            "employee__full_name",
-        )
-    )
-
-    payer_labels = {
-        "nea": "NEA",
-        "other": "Agency",
-        "self": "Self-sponsored",
-        "unclassified": "Unclassified / Legacy",
-    }
-
-    currency_stats = {}
-    expense_records = []
-    total_recorded_visits = 0
-
-    for row in rows:
-        currency = (row["allowance_currency"] or "USD").upper()
-        stat = currency_stats.setdefault(
-            currency,
-            {
-                "currency": currency,
-                "visits_seen": 0,
-                "recorded_visits": 0,
-                "funded_visits": 0,
-                "funded_days": 0,
-                "nea_visits": 0,
-                "total_allowance": Decimal("0"),
-                "nea_allowance": Decimal("0"),
-                "other_agency_allowance": Decimal("0"),
-                "self_allowance": Decimal("0"),
-                "unclassified_allowance": Decimal("0"),
-            },
-        )
-        stat["visits_seen"] += 1
-
-        days = _visit_allowance_days(row)
-        rate = row["per_day_allowance"]
-        if rate is None or days is None:
-            continue
-
-        stat["recorded_visits"] += 1
-        total_recorded_visits += 1
-        amount = Decimal(rate) * Decimal(days)
-        if amount <= 0:
-            continue
-
-        da_provider = (row["da_provider"] or "").upper()
-        if da_provider == "NEA":
-            payer = "nea"
-        elif da_provider == "OTHER_AGENCY":
-            payer = "other"
-        elif da_provider == "NONE":
-            payer = "self"
-        else:
-            payer = "unclassified"
-
-        stat["funded_visits"] += 1
-        stat["funded_days"] += days
-        stat["total_allowance"] += amount
-        if payer == "nea":
-            stat["nea_visits"] += 1
-            stat["nea_allowance"] += amount
-        elif payer == "other":
-            stat["other_agency_allowance"] += amount
-        elif payer == "self":
-            stat["self_allowance"] += amount
-        else:
-            stat["unclassified_allowance"] += amount
-
-        expense_records.append(
-            {
-                "id": row["id"],
-                "amount": amount,
-                "currency": currency,
-                "payer": payer,
-                "payer_label": payer_labels[payer],
-                "days": days,
-                "country": row["country"] or "Not specified",
-                "fiscal_year": row["fiscal_year"] or "Unknown",
-                "visit_from": row["visit_from"],
-                "directorate_id": row["directorate_id"],
-                "directorate_name": row["directorate__name"]
-                or row["sending_office"]
-                or "Not specified",
-                "employee_id": row["employee__employee_id"] or "",
-                "employee_name": row["employee__full_name"] or "Unknown",
-            }
-        )
-
-    currency_rows = sorted(
-        currency_stats.values(),
-        key=lambda item: (
-            -item["funded_visits"],
-            -item["recorded_visits"],
-            -item["visits_seen"],
-            item["currency"],
-        ),
-    )
-    primary_currency = currency_rows[0]["currency"] if currency_rows else "USD"
-    primary = currency_stats.get(primary_currency) or {
-        "currency": primary_currency,
-        "recorded_visits": 0,
-        "funded_visits": 0,
-        "funded_days": 0,
-        "nea_visits": 0,
-        "total_allowance": Decimal("0"),
-        "nea_allowance": Decimal("0"),
-        "other_agency_allowance": Decimal("0"),
-        "self_allowance": Decimal("0"),
-        "unclassified_allowance": Decimal("0"),
-    }
-
-    total_funded_visits_all_currencies = sum(
-        item["funded_visits"] for item in currency_rows
-    )
-
-    by_currency = []
-    for item in currency_rows:
-        funded = item["funded_visits"]
-        funded_days = item["funded_days"]
-        total_amount = item["total_allowance"]
-        by_currency.append(
-            {
-                "currency": item["currency"],
-                "recorded_visits": item["recorded_visits"],
-                "funded_visits": funded,
-                "funded_days": funded_days,
-                "nea_visits": item["nea_visits"],
-                "total_allowance": _money(total_amount),
-                "nea_allowance": _money(item["nea_allowance"]),
-                "other_agency_allowance": _money(
-                    item["other_agency_allowance"]
-                ),
-                "self_allowance": _money(item["self_allowance"]),
-                "unclassified_allowance": _money(
-                    item["unclassified_allowance"]
-                ),
-                "avg_per_visit": _money(total_amount / funded)
-                if funded
-                else 0.0,
-                "avg_per_day": _money(total_amount / funded_days)
-                if funded_days
-                else 0.0,
-                "funded_visits_share_pct": round(
-                    funded / total_funded_visits_all_currencies * 100, 1
-                )
-                if total_funded_visits_all_currencies
-                else 0,
-            }
-        )
-
-    primary_total = primary["total_allowance"]
-    primary_nea = primary["nea_allowance"]
-    primary_records = [
-        record
-        for record in expense_records
-        if record["currency"] == primary_currency
-    ]
-
-    def group_amounts(records, key_fn):
-        grouped = {}
-        for record in records:
-            key = key_fn(record) or "Not specified"
-            bucket = grouped.setdefault(
-                key,
-                {
-                    "total": Decimal("0"),
-                    "nea": Decimal("0"),
-                    "funded_visits": 0,
-                    "funded_days": 0,
-                },
-            )
-            bucket["total"] += record["amount"]
-            bucket["funded_visits"] += 1
-            bucket["funded_days"] += record["days"]
-            if record["payer"] == "nea":
-                bucket["nea"] += record["amount"]
-        result = []
-        for key, bucket in grouped.items():
-            result.append(
-                {
-                    "key": key,
-                    "total_allowance": _money(bucket["total"]),
-                    "nea_allowance": _money(bucket["nea"]),
-                    "funded_visits": bucket["funded_visits"],
-                    "funded_days": bucket["funded_days"],
-                    "avg_per_visit": _money(
-                        bucket["total"] / bucket["funded_visits"]
-                    )
-                    if bucket["funded_visits"]
-                    else 0.0,
-                    "share_pct": round(
-                        float(bucket["total"]) / float(primary_total) * 100,
-                        1,
-                    )
-                    if primary_total
-                    else 0,
-                    "nea_share_pct": round(
-                        float(bucket["nea"]) / float(bucket["total"]) * 100,
-                        1,
-                    )
-                    if bucket["total"]
-                    else 0,
-                }
-            )
-        return result
-
-    # Fiscal-year breakdown (primary currency).
-    fy_grouped = group_amounts(
-        primary_records, lambda record: record["fiscal_year"]
-    )
-    fy_rows = {
-        row["key"]: {
-            "fiscal_year": row["key"],
-            "currency": primary_currency,
-            "total_allowance": row["total_allowance"],
-            "nea_allowance": row["nea_allowance"],
-            "funded_visits": row["funded_visits"],
-            "funded_days": row["funded_days"],
-            "avg_per_visit": row["avg_per_visit"],
-            "share_pct": row["share_pct"],
-            "growth_pct": None,
-        }
-        for row in fy_grouped
-    }
-    expense_by_fiscal_year = sorted(
-        fy_rows.values(), key=lambda item: item["fiscal_year"]
-    )
-    previous_amount = None
-    for item in expense_by_fiscal_year:
-        if previous_amount is not None:
-            item["growth_pct"] = _pct_change(
-                item["total_allowance"], previous_amount
-            )
-        previous_amount = item["total_allowance"]
-
-    # Monthly trend (Gregorian month of departure, primary currency).
-    monthly_grouped = {}
-    for record in primary_records:
-        visit_from = record["visit_from"]
-        if not visit_from:
-            continue
-        month_key = visit_from.strftime("%Y-%m")
-        bucket = monthly_grouped.setdefault(
-            month_key,
-            {"total": Decimal("0"), "nea": Decimal("0"), "visits": 0},
-        )
-        bucket["total"] += record["amount"]
-        bucket["visits"] += 1
-        if record["payer"] == "nea":
-            bucket["nea"] += record["amount"]
-    expense_monthly_trends = [
-        {
-            "month": month_key,
-            "label": datetime.strptime(month_key, "%Y-%m").strftime("%b '%y"),
-            "currency": primary_currency,
-            "total_allowance": _money(bucket["total"]),
-            "nea_allowance": _money(bucket["nea"]),
-            "funded_visits": bucket["visits"],
-        }
-        for month_key, bucket in sorted(monthly_grouped.items())
-    ]
-
-    # Country and directorate breakdowns (primary currency).
-    country_grouped = group_amounts(
-        primary_records, lambda record: record["country"]
-    )
-    expense_by_country = sorted(
-        [
-            {
-                "country": row["key"],
-                "currency": primary_currency,
-                "total_allowance": row["total_allowance"],
-                "nea_allowance": row["nea_allowance"],
-                "funded_visits": row["funded_visits"],
-                "funded_days": row["funded_days"],
-                "avg_per_visit": row["avg_per_visit"],
-                "share_pct": row["share_pct"],
-                "nea_share_pct": row["nea_share_pct"],
-            }
-            for row in country_grouped
-        ],
-        key=lambda item: (-item["total_allowance"], item["country"]),
-    )
-
-    directorate_grouped = group_amounts(
-        primary_records, lambda record: record["directorate_name"]
-    )
-    expense_by_directorate = sorted(
-        [
-            {
-                "directorate_id": next(
-                    (
-                        record["directorate_id"]
-                        for record in primary_records
-                        if record["directorate_name"] == row["key"]
-                    ),
-                    None,
-                ),
-                "directorate__name": row["key"],
-                "currency": primary_currency,
-                "total_allowance": row["total_allowance"],
-                "nea_allowance": row["nea_allowance"],
-                "funded_visits": row["funded_visits"],
-                "funded_days": row["funded_days"],
-                "avg_per_visit": row["avg_per_visit"],
-                "share_pct": row["share_pct"],
-                "nea_share_pct": row["nea_share_pct"],
-            }
-            for row in directorate_grouped
-        ],
-        key=lambda item: (-item["total_allowance"], item["directorate__name"]),
-    )
-
-    expense_top_visits = [
-        {
-            "id": record["id"],
-            "employee_id": record["employee_id"],
-            "full_name": record["employee_name"],
-            "country": record["country"],
-            "fiscal_year": record["fiscal_year"],
-            "visit_from": record["visit_from"].isoformat()
-            if record["visit_from"]
-            else "",
-            "duration_days": record["days"],
-            "currency": primary_currency,
-            "total_allowance": _money(record["amount"]),
-            "nea_allowance": _money(record["amount"])
-            if record["payer"] == "nea"
-            else 0.0,
-            "payer": record["payer"],
-            "payer_label": record["payer_label"],
-        }
-        for record in sorted(
-            primary_records, key=lambda item: -item["amount"]
-        )[:10]
-    ]
-
-    return {
-        "summary": {
-            "primary_currency": primary_currency,
-            "currency_count": len(currency_rows),
-            "allowance_recorded_visits": total_recorded_visits,
-            "allowance_coverage_pct": round(
-                total_recorded_visits / total_visits * 100, 1
-            )
-            if total_visits
-            else 0,
-            "funded_visits": primary["funded_visits"],
-            "funded_days": primary["funded_days"],
-            "nea_visits": primary["nea_visits"],
-            "total_allowance": _money(primary_total),
-            "nea_allowance": _money(primary_nea),
-            "other_agency_allowance": _money(
-                primary["other_agency_allowance"]
-            ),
-            "self_allowance": _money(primary["self_allowance"]),
-            "unclassified_allowance": _money(
-                primary["unclassified_allowance"]
-            ),
-            "nea_share_pct": round(
-                float(primary_nea) / float(primary_total) * 100, 1
-            )
-            if primary_total
-            else 0,
-            "avg_allowance_per_funded_visit": _money(
-                primary_total / primary["funded_visits"]
-            )
-            if primary["funded_visits"]
-            else 0.0,
-            "avg_allowance_per_day": _money(
-                primary_total / primary["funded_days"]
-            )
-            if primary["funded_days"]
-            else 0.0,
-            "by_currency": by_currency,
-        },
-        "monthly_trends": expense_monthly_trends,
-        "by_fiscal_year": expense_by_fiscal_year,
-        "by_country": expense_by_country,
-        "by_directorate": expense_by_directorate,
-        "top_visits": expense_top_visits,
-    }
-
-
 class DashboardAPIView(APIView):
     permission_classes = [IsAdminOrDirectorate]
 
@@ -633,6 +191,12 @@ class OrganizationAnalyticsAPIView(APIView):
         total_visits = agg["total_visits"]
         employees_travelled = agg["employees_travelled"]
         total_days = agg["total_days"]
+        current_fiscal_year = derive_fiscal_year(today)
+
+        def _avg_duration(days_sum, recorded_count):
+            if not recorded_count:
+                return None
+            return round(float(days_sum) / recorded_count, 1)
 
         # Duration statistics (average, median, max) over recorded durations.
         duration_values = [
@@ -753,10 +317,36 @@ class OrganizationAnalyticsAPIView(APIView):
                 visit_count=Count("id"),
                 employee_count=Count("employee_id", distinct=True),
                 total_days=Coalesce(Sum("duration_days"), 0),
+                recorded_duration_count=Count(
+                    "id", filter=Q(duration_days__isnull=False)
+                ),
             )
             .order_by("-visit_count", "country")
         )
+        # Employees who visited each country (for the "Who Visited" column).
+        country_employee_rows = (
+            filtered_visits.order_by()
+            .values(
+                "country",
+                "employee_id",
+                "employee__employee_id",
+                "employee__full_name",
+            )
+            .annotate(visit_count=Count("id"))
+            .order_by("country", "-visit_count", "employee__full_name")
+        )
+        country_employees_map = {}
+        for emp_row in country_employee_rows:
+            country_employees_map.setdefault(emp_row["country"], []).append(
+                {
+                    "id": emp_row["employee_id"],
+                    "employee_id": emp_row["employee__employee_id"],
+                    "full_name": emp_row["employee__full_name"],
+                    "visit_count": emp_row["visit_count"],
+                }
+            )
         for row in country_distribution:
+            row["employees"] = country_employees_map.get(row["country"], [])
             row["share_pct"] = (
                 round(row["visit_count"] / total_visits * 100, 1)
                 if total_visits
@@ -767,10 +357,8 @@ class OrganizationAnalyticsAPIView(APIView):
                 if total_days
                 else 0
             )
-            row["avg_duration_days"] = (
-                round(float(row["total_days"]) / row["visit_count"], 1)
-                if row["visit_count"]
-                else 0
+            row["avg_duration_days"] = _avg_duration(
+                row["total_days"], row["recorded_duration_count"]
             )
 
         # Working office-wise visit distribution (snapshot with employee fallback)
@@ -817,6 +405,9 @@ class OrganizationAnalyticsAPIView(APIView):
                 visit_count=Count("id"),
                 employee_count=Count("employee_id", distinct=True),
                 total_days=Coalesce(Sum("duration_days"), 0),
+                recorded_duration_count=Count(
+                    "id", filter=Q(duration_days__isnull=False)
+                ),
             )
             .order_by("-visit_count", "sending_office")
         )
@@ -826,14 +417,23 @@ class OrganizationAnalyticsAPIView(APIView):
                 if total_visits
                 else 0
             )
-            row["avg_duration_days"] = (
-                round(float(row["total_days"]) / row["visit_count"], 1)
-                if row["visit_count"]
-                else 0
+            row["avg_duration_days"] = _avg_duration(
+                row["total_days"], row["recorded_duration_count"]
             )
 
         # Directorate-wise distribution (the sending office is a snapshot of
         # the visit's owning directorate).
+        dir_top_countries = {}
+        for drow in (
+            filtered_visits.order_by()
+            .values("directorate_id", "country")
+            .annotate(cnt=Count("id"))
+            .order_by("directorate_id", "-cnt", "country")
+        ):
+            did = drow["directorate_id"]
+            if did not in dir_top_countries and drow["country"]:
+                dir_top_countries[did] = (drow["country"], drow["cnt"])
+
         directorate_distribution = list(
             filtered_visits.values(
                 "directorate_id",
@@ -843,19 +443,23 @@ class OrganizationAnalyticsAPIView(APIView):
                 visit_count=Count("id"),
                 employee_count=Count("employee_id", distinct=True),
                 total_days=Coalesce(Sum("duration_days"), 0),
+                recorded_duration_count=Count(
+                    "id", filter=Q(duration_days__isnull=False)
+                ),
             )
             .order_by("-visit_count", "directorate__name")
         )
         for row in directorate_distribution:
+            top_c = dir_top_countries.get(row["directorate_id"])
+            row["most_visited_country"] = top_c[0] if top_c else None
+            row["most_visited_country_count"] = top_c[1] if top_c else 0
             row["share_pct"] = (
                 round(row["visit_count"] / total_visits * 100, 1)
                 if total_visits
                 else 0
             )
-            row["avg_duration_days"] = (
-                round(float(row["total_days"]) / row["visit_count"], 1)
-                if row["visit_count"]
-                else 0
+            row["avg_duration_days"] = _avg_duration(
+                row["total_days"], row["recorded_duration_count"]
             )
             row["visits_per_employee"] = (
                 round(row["visit_count"] / row["employee_count"], 1)
@@ -863,40 +467,89 @@ class OrganizationAnalyticsAPIView(APIView):
                 else 0
             )
 
-        # Agency-wise visit statistics
-        agency_rows = list(
-            filtered_visits.values(
+        # Agency-wise visit statistics aligned with ForeignVisitSerializer.get_agency_name
+        # (FK Agency -> manual sponsor_agency_name -> sending_office_or_agency for ANOTHER_AGENCY).
+        agency_buckets = {}
+        for vrow in (
+            filtered_visits.order_by()
+            .values(
                 "agency_id",
                 "agency__name",
                 "agency__agency_type",
                 "agency__country",
+                "sponsor_agency_name",
+                "sending_arrangement",
+                "sending_office_or_agency",
+                "employee_id",
+                "duration_days",
             )
-            .annotate(
-                visit_count=Count("id"),
-                employee_count=Count("employee_id", distinct=True),
-                total_days=Coalesce(Sum("duration_days"), 0),
-            )
-            .order_by("-visit_count", "agency__name")
-        )
+        ):
+            if vrow["agency_id"]:
+                resolved_name = (vrow["agency__name"] or "").strip() or "Not specified"
+                key = ("fk", vrow["agency_id"])
+                agency_type = vrow["agency__agency_type"] or ""
+                agency_country = vrow["agency__country"] or ""
+            elif (vrow["sponsor_agency_name"] or "").strip():
+                resolved_name = vrow["sponsor_agency_name"].strip()
+                key = ("manual", resolved_name.lower())
+                agency_type = "MANUAL"
+                agency_country = ""
+            elif (
+                (vrow["sending_arrangement"] or "").upper() == "ANOTHER_AGENCY"
+                and (vrow["sending_office_or_agency"] or "").strip()
+            ):
+                resolved_name = vrow["sending_office_or_agency"].strip()
+                key = ("manual", resolved_name.lower())
+                agency_type = "OTHER_AGENCY"
+                agency_country = ""
+            else:
+                resolved_name = "Not specified"
+                key = ("none", "")
+                agency_type = ""
+                agency_country = ""
+
+            bucket = agency_buckets.get(key)
+            if bucket is None:
+                bucket = {
+                    "agency_id": vrow["agency_id"],
+                    "agency_name": resolved_name,
+                    "agency_type": agency_type,
+                    "agency_country": agency_country,
+                    "visit_count": 0,
+                    "employees": set(),
+                    "total_days": 0,
+                    "recorded_duration_count": 0,
+                }
+                agency_buckets[key] = bucket
+
+            bucket["visit_count"] += 1
+            if vrow["employee_id"] is not None:
+                bucket["employees"].add(vrow["employee_id"])
+            if vrow["duration_days"] is not None:
+                bucket["total_days"] += int(vrow["duration_days"])
+                bucket["recorded_duration_count"] += 1
+
         agency_distribution = [
             {
-                "agency_id": row["agency_id"],
-                "agency_name": row["agency__name"] or "Not specified",
-                "agency_type": row["agency__agency_type"] or "",
-                "agency_country": row["agency__country"] or "",
-                "visit_count": row["visit_count"],
-                "employee_count": row["employee_count"],
-                "total_days": row["total_days"],
-                "share_pct": round(row["visit_count"] / total_visits * 100, 1)
+                "agency_id": b["agency_id"],
+                "agency_name": b["agency_name"],
+                "agency_type": b["agency_type"],
+                "agency_country": b["agency_country"],
+                "visit_count": b["visit_count"],
+                "employee_count": len(b["employees"]),
+                "total_days": b["total_days"],
+                "recorded_duration_count": b["recorded_duration_count"],
+                "share_pct": round(b["visit_count"] / total_visits * 100, 1)
                 if total_visits
                 else 0,
-                "avg_duration_days": round(
-                    float(row["total_days"]) / row["visit_count"], 1
-                )
-                if row["visit_count"]
-                else 0,
+                "avg_duration_days": _avg_duration(
+                    b["total_days"], b["recorded_duration_count"]
+                ),
             }
-            for row in agency_rows
+            for b in sorted(
+                agency_buckets.values(),
+                key=lambda item: (-item["visit_count"], item["agency_name"].lower()),
+            )
         ]
 
         # Fiscal-year-wise comparisons
@@ -906,21 +559,28 @@ class OrganizationAnalyticsAPIView(APIView):
                 visit_count=Count("id"),
                 employee_count=Count("employee_id", distinct=True),
                 total_days=Coalesce(Sum("duration_days"), 0),
+                recorded_duration_count=Count(
+                    "id", filter=Q(duration_days__isnull=False)
+                ),
                 unique_countries=Count("country", distinct=True),
             )
             .order_by("fiscal_year")
         )
         previous_fy_visits = None
+        previous_fy_is_partial = False
         for row in fiscal_year_comparison:
+            is_partial = bool(
+                row["fiscal_year"] and row["fiscal_year"] >= current_fiscal_year
+            )
+            row["is_partial"] = is_partial
+            row["prev_is_partial"] = previous_fy_is_partial
             row["share_pct"] = (
                 round(row["visit_count"] / total_visits * 100, 1)
                 if total_visits
                 else 0
             )
-            row["avg_duration_days"] = (
-                round(float(row["total_days"]) / row["visit_count"], 1)
-                if row["visit_count"]
-                else 0
+            row["avg_duration_days"] = _avg_duration(
+                row["total_days"], row["recorded_duration_count"]
             )
             if previous_fy_visits:
                 row["growth_pct"] = round(
@@ -932,6 +592,7 @@ class OrganizationAnalyticsAPIView(APIView):
             else:
                 row["growth_pct"] = None
             previous_fy_visits = row["visit_count"]
+            previous_fy_is_partial = is_partial
 
         # Monthly trends
         monthly_rows = list(
@@ -1010,43 +671,68 @@ class OrganizationAnalyticsAPIView(APIView):
                 }
             )
 
-        # Employee visit frequency (top 15)
-        freq_rows = list(
+        # Full employee-wise summary (not truncated) and top-15 frequency chart.
+        emp_country_map = {}
+        for ecrow in (
+            filtered_visits.order_by()
+            .values("employee_id", "country")
+            .annotate(cnt=Count("id"))
+            .order_by("employee_id", "-cnt", "country")
+        ):
+            if not ecrow["country"]:
+                continue
+            emp_country_map.setdefault(ecrow["employee_id"], []).append(
+                (ecrow["country"], ecrow["cnt"])
+            )
+
+        all_emp_rows = list(
             filtered_visits.values(
                 "employee_id",
                 "employee__employee_id",
                 "employee__full_name",
                 "employee__designation",
                 "employee__working_office",
+                "employee__directorate_id",
+                "employee__directorate__name",
             )
             .annotate(
                 visit_count=Count("id"),
                 total_days=Coalesce(Sum("duration_days"), 0),
+                recorded_duration_count=Count(
+                    "id", filter=Q(duration_days__isnull=False)
+                ),
                 unique_countries=Count("country", distinct=True),
             )
-            .order_by("-visit_count", "-total_days", "employee__full_name")[:15]
+            .order_by("-visit_count", "-total_days", "employee__full_name")
         )
-        employee_visit_frequency = [
-            {
-                "id": row["employee_id"],
-                "employee_id": row["employee__employee_id"],
-                "full_name": row["employee__full_name"],
-                "designation": row["employee__designation"],
-                "working_office": row["employee__working_office"],
-                "visit_count": row["visit_count"],
-                "total_days": row["total_days"],
-                "unique_countries": row["unique_countries"],
-                "share_pct": round(row["visit_count"] / total_visits * 100, 1)
-                if total_visits
-                else 0,
-                "avg_duration_days": round(
-                    float(row["total_days"]) / row["visit_count"], 1
-                )
-                if row["visit_count"]
-                else 0,
-            }
-            for row in freq_rows
-        ]
+        employee_summary = []
+        for row in all_emp_rows:
+            c_pairs = emp_country_map.get(row["employee_id"], [])
+            countries_sorted = sorted(c for c, _cnt in c_pairs)
+            employee_summary.append(
+                {
+                    "id": row["employee_id"],
+                    "employee_id": row["employee__employee_id"],
+                    "full_name": row["employee__full_name"],
+                    "designation": row["employee__designation"],
+                    "directorate_id": row["employee__directorate_id"],
+                    "directorate_name": row["employee__directorate__name"] or "",
+                    "working_office": row["employee__working_office"],
+                    "visit_count": row["visit_count"],
+                    "total_days": row["total_days"],
+                    "recorded_duration_count": row["recorded_duration_count"],
+                    "unique_countries": row["unique_countries"],
+                    "countries_visited": countries_sorted,
+                    "most_visited_country": c_pairs[0][0] if c_pairs else None,
+                    "share_pct": round(row["visit_count"] / total_visits * 100, 1)
+                    if total_visits
+                    else 0,
+                    "avg_duration_days": _avg_duration(
+                        row["total_days"], row["recorded_duration_count"]
+                    ),
+                }
+            )
+        employee_visit_frequency = employee_summary[:15]
 
         # Previous-fiscal-year comparison when a single FY is selected.
         comparison = None
@@ -1068,6 +754,8 @@ class OrganizationAnalyticsAPIView(APIView):
                 comparison = {
                     "current_fiscal_year": fy_norm,
                     "previous_fiscal_year": prev_fy,
+                    "is_current_partial": fy_norm >= current_fiscal_year,
+                    "is_previous_partial": prev_fy >= current_fiscal_year,
                     "has_previous_data": prev_agg["total_visits"] > 0,
                     "previous": {
                         "total_visits": prev_agg["total_visits"],
@@ -1100,8 +788,6 @@ class OrganizationAnalyticsAPIView(APIView):
             if per_employee_counts
             else 0
         )
-
-        expense = build_expense_analytics(filtered_visits, total_visits)
 
         return Response(
             {
@@ -1149,7 +835,6 @@ class OrganizationAnalyticsAPIView(APIView):
                 "fiscal_month_trends": fiscal_month_trends,
                 "quarterly_distribution": quarterly_distribution,
                 "duration_buckets": duration_buckets,
-                "expense": expense,
                 "monthly_trends": monthly_trends,
                 "ta_da_distribution": ta_da_distribution,
                 "ta_provider_distribution": ta_provider_distribution,
@@ -1177,6 +862,8 @@ class OrganizationAnalyticsAPIView(APIView):
                 ),
                 "duration_distribution": duration_distribution,
                 "employee_visit_frequency": employee_visit_frequency,
+                "employee_summary": employee_summary,
+                "current_fiscal_year": current_fiscal_year,
             }
         )
 
@@ -1249,8 +936,8 @@ class DashboardMetadataAPIView(APIView):
                         ).distinct()
                         if fy
                     },
-                    reverse=True,
                 ),
+
                 "working_offices": working_offices,
                 "sending_offices": sorted(
                     {

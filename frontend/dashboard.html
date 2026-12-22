@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Admin Dashboard</title>
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=30" />
 </head>
 <body data-page="admin-dashboard">
   <div class="wrapper">
@@ -14,7 +14,8 @@
       <header class="header">
         <h1>Admin Dashboard</h1>
         <div class="header-actions">
-          <span class="pill" id="adminRolePill">प्रशासन (Admin)</span>
+          <span class="pill" id="adminRolePill">Admin Dashboard</span>
+          <span id="nepalClock" class="nepal-clock"></span>
         </div>
       </header>
 
@@ -25,12 +26,22 @@
             <h3>Quick Actions</h3>
             <div class="quick-actions">
               <a href="create-directorate.html" class="btn btn-sm">+ Create Directorate Account</a>
-              <a href="employees.html" class="btn btn-light btn-sm">+ Manage Employees</a>
-              <a href="foreign-visits.html" class="btn btn-light btn-sm">+ Record Foreign Visit</a>
-              <a href="insights.html" class="btn btn-light btn-sm">Insights &amp; Exports</a>
-              <a href="activity-logs.html" class="btn btn-light btn-sm">Activity Logs</a>
+              <a href="employees.html" class="btn btn-sm">+ Manage Employees</a>
+              <a href="foreign-visits.html" class="btn btn-sm">+ Record Foreign Visit</a>
+              <a href="insights.html" class="btn btn-sm">Insights &amp; Exports</a>
+              <a href="activity-logs.html" class="btn btn-sm">Activity Logs</a>
             </div>
           </div>
+        </section>
+
+        <!-- Fiscal Year Filter -->
+        <section class="card dashboard-fy-filter">
+          <label for="dashFiscalYearFilter">Nepali Fiscal Year</label>
+          <select id="dashFiscalYearFilter" aria-label="Filter dashboard by fiscal year">
+            <option value="ALL">All Fiscal Years</option>
+          </select>
+          <span class="fy-bounds-hint" id="dashFiscalYearHint"></span>
+          <span class="dashboard-fy-scope">Filters KPIs, charts, upcoming visits and recent visits.</span>
         </section>
 
         <!-- KPI Summary -->
@@ -60,16 +71,6 @@
             <strong id="kpiCompleted">0</strong>
             <span class="stat-sub">Returned / concluded</span>
           </div>
-          <div class="stat-card">
-            <span>Total Allowance Spent</span>
-            <strong id="kpiTotalSpent">USD 0</strong>
-            <span class="stat-sub" id="kpiTotalSpentSub">0 funded visits</span>
-          </div>
-          <div class="stat-card">
-            <span>Avg. Allowance / Visit</span>
-            <strong id="kpiAvgSpent">USD 0</strong>
-            <span class="stat-sub" id="kpiAvgSpentSub">Across funded visits</span>
-          </div>
         </section>
 
         <!-- Analytics Row 1 -->
@@ -96,31 +97,13 @@
           </div>
         </section>
 
-        <!-- Analytics Row 3: Financial Expenditure Insights -->
-        <section class="two-col-grid">
-          <div class="card">
-            <h3>Monthly Allowance Expenditure</h3>
-            <div class="chart-container" id="chartSpendMonthly"></div>
+        <!-- Upcoming & Ongoing Visits -->
+        <section class="card">
+          <div class="card-header">
+            <h3>Upcoming &amp; Ongoing Visits</h3>
+            <a href="foreign-visits.html" class="btn btn-light btn-sm">View All</a>
           </div>
-          <div class="card">
-            <h3>Expenditure by Directorate</h3>
-            <div id="chartSpendDirectorates"></div>
-          </div>
-        </section>
-
-        <!-- Analytics Row 4 -->
-        <section class="two-col-grid">
-          <div class="card">
-            <h3>Top Spending Countries</h3>
-            <div id="chartSpendCountries"></div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <h3>Upcoming &amp; Ongoing Visits</h3>
-              <a href="foreign-visits.html" class="btn btn-light btn-sm">View All</a>
-            </div>
-            <div id="upcomingVisitsList"></div>
-          </div>
+          <div id="upcomingVisitsList"></div>
         </section>
 
         <!-- Recent Activities -->
@@ -174,10 +157,10 @@
 
   <script src="js/nepali-date.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/api.js?v=3"></script>
-  <script src="js/auth.js?v=2"></script>
-  <script src="js/charts.js"></script>
-  <script src="js/dashboard.js?v=5"></script>
+  <script src="js/main.js?v=3"></script>
+  <script src="js/api.js?v=6"></script>
+  <script src="js/auth.js?v=7"></script>
+  <script src="js/charts.js?v=3"></script>
+  <script src="js/dashboard.js?v=12"></script>
 </body>
 </html>
