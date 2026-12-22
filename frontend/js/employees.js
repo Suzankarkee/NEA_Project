@@ -55,7 +55,7 @@
 
     var pill = document.getElementById("empRolePill");
     if (pill) {
-      pill.textContent = user.role === "ADMIN" ? "All Directorates • Admin" : user.directorateName;
+      pill.textContent = "Employees";
     }
 
     var searchEl = document.getElementById("empSearch");
@@ -86,7 +86,8 @@
     async function loadData() {
       var requests = [
         Api.get("/employees/"),
-        Api.get("/foreign-visits/")
+        Api.get("/foreign-visits/"),
+        Api.get("/foreign-visits/options/")
       ];
 
       if (user.role === "ADMIN") {
@@ -96,9 +97,10 @@
       var results = await Promise.all(requests);
       employees = results[0].map(Api.mapEmployee);
       foreignVisits = results[1].map(Api.mapVisit);
+      var options = results[2] || {};
 
       if (user.role === "ADMIN") {
-        directorates = results[2].map(Api.mapDirectorate);
+        directorates = results[3].map(Api.mapDirectorate);
       } else {
         directorates = [
           {
@@ -108,6 +110,14 @@
             isActive: true
           }
         ];
+      }
+
+      if (pill) {
+        var fy = options.current_fiscal_year ? " • FY " + options.current_fiscal_year : "";
+        pill.textContent =
+          user.role === "ADMIN"
+            ? "All Directorates • Admin" + fy
+            : user.directorateName + fy;
       }
     }
 
@@ -226,12 +236,25 @@
         var workingOffice = document.getElementById("empWorkingOffice").value.trim();
         var directorateId = user.role === "DIRECTORATE" ? user.directorateId : Number(addDirSelect ? addDirSelect.value : 0);
 
-        if (!eid || !pan || !fullName || !designation || !workingOffice || !directorateId) {
-          showFormMsg(addMsg, "error", "Please fill in all required employee fields.");
+        var requiredCheck = window.NEAUI.validateFields(
+          [
+            { field: "empEid", valid: !!eid, message: "Employee ID (EID) is required." },
+            { field: "empPan", valid: !!pan, message: "PAN Number is required." },
+            { field: "empFullName", valid: !!fullName, message: "Full Name is required." },
+            { field: "empDesignation", valid: !!designation, message: "Designation is required." },
+            { field: "empWorkingOffice", valid: !!workingOffice, message: "Working Office is required." },
+            { field: "empDirectorate", valid: !!directorateId, message: "Assigned Directorate is required." }
+          ],
+          addForm
+        );
+        if (!requiredCheck.ok) {
+          showFormMsg(addMsg, "error", "Please fill in all required employee fields. " + requiredCheck.message);
           return;
         }
 
         if (checkEidExists(eid, null)) {
+          window.NEAUI.setFieldError("empEid", "Employee ID '" + eid + "' already exists.");
+          window.NEAUI.focusField("empEid");
           showFormMsg(addMsg, "error", "Employee ID '" + eid + "' already exists.");
           return;
         }
@@ -255,11 +278,22 @@
           });
 
           addForm.reset();
+          if (window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(addForm);
           populateDirectorateDropdowns();
           addMsg.hidden = true;
           window.NEAUI.showToast("Employee " + eid + " added.", "success");
           refreshFiltersAndTable();
         } catch (error) {
+          if (window.NEAUI && window.NEAUI.focusFirstApiError) {
+            window.NEAUI.focusFirstApiError(error, {
+              employee_id: "empEid",
+              pan_number: "empPan",
+              full_name: "empFullName",
+              designation: "empDesignation",
+              working_office: "empWorkingOffice",
+              directorate: "empDirectorate"
+            });
+          }
           showFormMsg(addMsg, "error", error.message || "Unable to add employee.");
         } finally {
           if (submitBtn) submitBtn.disabled = false;
@@ -281,8 +315,19 @@
         var workingOffice = document.getElementById("editEmpWorkingOffice").value.trim();
         var directorateId = user.role === "DIRECTORATE" ? user.directorateId : Number(editDirSelect ? editDirSelect.value : 0);
 
-        if (!eid || !pan || !fullName || !designation || !workingOffice || !directorateId) {
-          showFormMsg(editMsg, "error", "All employee fields are required.");
+        var editRequiredCheck = window.NEAUI.validateFields(
+          [
+            { field: "editEmpEid", valid: !!eid, message: "Employee ID (EID) is required." },
+            { field: "editEmpPan", valid: !!pan, message: "PAN Number is required." },
+            { field: "editEmpFullName", valid: !!fullName, message: "Full Name is required." },
+            { field: "editEmpDesignation", valid: !!designation, message: "Designation is required." },
+            { field: "editEmpWorkingOffice", valid: !!workingOffice, message: "Working Office is required." },
+            { field: "editEmpDirectorate", valid: !!directorateId, message: "Assigned Directorate is required." }
+          ],
+          editForm
+        );
+        if (!editRequiredCheck.ok) {
+          showFormMsg(editMsg, "error", "All employee fields are required. " + editRequiredCheck.message);
           return;
         }
 
@@ -293,6 +338,8 @@
         }
 
         if (checkEidExists(eid, id)) {
+          window.NEAUI.setFieldError("editEmpEid", "Employee ID '" + eid + "' is already used by another employee.");
+          window.NEAUI.focusField("editEmpEid");
           showFormMsg(editMsg, "error", "Employee ID '" + eid + "' is already used by another employee.");
           return;
         }
@@ -325,6 +372,16 @@
           window.NEAUI.showToast("Employee updated.", "success");
           refreshFiltersAndTable();
         } catch (error) {
+          if (window.NEAUI && window.NEAUI.focusFirstApiError) {
+            window.NEAUI.focusFirstApiError(error, {
+              employee_id: "editEmpEid",
+              pan_number: "editEmpPan",
+              full_name: "editEmpFullName",
+              designation: "editEmpDesignation",
+              working_office: "editEmpWorkingOffice",
+              directorate: "editEmpDirectorate"
+            });
+          }
           showFormMsg(editMsg, "error", error.message || "Unable to update employee.");
         } finally {
           if (submitBtn) submitBtn.disabled = false;
@@ -386,6 +443,7 @@
         document.getElementById("editEmpWorkingOffice").value = editEmp.working_office;
         document.getElementById("editEmpDirectorate").value = String(editEmp.directorateId);
         editMsg.hidden = true;
+        if (window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(editForm);
         window.NEAUI.openModal("editEmployeeModal");
       } else if (delId) {
         var delEmp = findEmployee(delId);

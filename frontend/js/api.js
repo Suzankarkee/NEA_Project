@@ -2,12 +2,18 @@
 (function (window) {
     "use strict";
 
-    // Use the same hostname the frontend is served from so the CSRF and
-    // session cookies are readable by this page and sent with requests.
+    // When served from a separate local dev server (e.g. VS Code Live Server on
+    // port 5500/5501), target the Django backend on port 8000. When served
+    // directly by Django or through a reverse proxy / Cloudflare Tunnel, use the
+    // same origin so standard ports (80/443) and cookies work seamlessly.
     const API_HOST = window.location.hostname || "127.0.0.1";
     const API_PROTOCOL =
         window.location.protocol === "https:" ? "https:" : "http:";
-    const API_BASE_URL = `${API_PROTOCOL}//${API_HOST}:8000/api`;
+    const IS_SEPARATE_DEV_SERVER =
+        window.location.port === "5500" || window.location.port === "5501";
+    const API_BASE_URL = IS_SEPARATE_DEV_SERVER
+        ? `${API_PROTOCOL}//${API_HOST}:8000/api`
+        : "/api";
 
     function getCookie(name) {
         const prefix = name + "=";
@@ -203,6 +209,49 @@
         });
     }
 
+    function mapAgency(agency) {
+        if (!agency) return agency;
+        return Object.assign({}, agency, {
+            typeLabel: agency.agency_type_label || agency.agency_type || "Other",
+            visitCount: agency.visit_count || 0,
+            employeeCount: agency.employee_count || 0,
+            isActive: agency.is_active !== undefined ? Boolean(agency.is_active) : true,
+            createdAt: agency.created_at || null
+        });
+    }
+
+    function extractResults(payload) {
+        if (Array.isArray(payload)) {
+            return { items: payload, meta: null };
+        }
+        if (payload && Array.isArray(payload.results)) {
+            return {
+                items: payload.results,
+                meta: {
+                    count: payload.count,
+                    page: payload.page,
+                    page_size: payload.page_size,
+                    total_pages: payload.total_pages,
+                    next: payload.next,
+                    previous: payload.previous
+                }
+            };
+        }
+        return { items: [], meta: null };
+    }
+
+    function buildQuery(params) {
+        const search = new URLSearchParams();
+        Object.keys(params || {}).forEach(key => {
+            const val = params[key];
+            if (val !== undefined && val !== null && String(val).trim() !== "" && val !== "ALL") {
+                search.set(key, String(val).trim());
+            }
+        });
+        const qs = search.toString();
+        return qs ? `?${qs}` : "";
+    }
+
     window.NEAApi = {
         baseUrl: API_BASE_URL,
         getCookie,
@@ -216,7 +265,10 @@
         mapEmployee,
         mapVisit,
         mapDirectorate,
-        mapActivity
+        mapActivity,
+        mapAgency,
+        extractResults,
+        buildQuery
     };
 
 })(window);

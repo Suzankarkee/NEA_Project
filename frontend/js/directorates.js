@@ -49,20 +49,36 @@
       var password = document.getElementById("dirPassword").value;
       var confirmPassword = document.getElementById("dirConfirmPassword").value;
 
-      if (!name || !username || !password || !confirmPassword) {
-        showMessage(msgEl, "error", "Please complete all required fields.");
-        return;
+      var checks = [
+        { field: "dirName", valid: !!name, message: "Directorate / Office Name is required." },
+        { field: "dirUsername", valid: !!username, message: "Username is required." },
+        { field: "dirPassword", valid: !!password, message: "Temporary Password is required." },
+        { field: "dirConfirmPassword", valid: !!confirmPassword, message: "Confirm Password is required." }
+      ];
+      if (username && !/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+        checks.push({
+          field: "dirUsername",
+          valid: false,
+          message: "Username must be 3-30 characters (letters, numbers, _, ., -)."
+        });
       }
-      if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
-        showMessage(msgEl, "error", "Username must be 3-30 characters (letters, numbers, _, ., -).");
-        return;
+      if (password && password.length < 8) {
+        checks.push({
+          field: "dirPassword",
+          valid: false,
+          message: "Temporary password must be at least 8 characters."
+        });
       }
-      if (password.length < 8) {
-        showMessage(msgEl, "error", "Temporary password must be at least 8 characters.");
-        return;
+      if (password && confirmPassword && password !== confirmPassword) {
+        checks.push({
+          field: "dirConfirmPassword",
+          valid: false,
+          message: "Password and Confirm Password do not match."
+        });
       }
-      if (password !== confirmPassword) {
-        showMessage(msgEl, "error", "Password and Confirm Password do not match.");
+      var createCheck = window.NEAUI.validateFields(checks, form);
+      if (!createCheck.ok) {
+        showMessage(msgEl, "error", createCheck.message);
         return;
       }
 
@@ -77,6 +93,7 @@
         });
 
         form.reset();
+        if (window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(form);
         var createdName = created && created.name ? created.name : name;
         var createdUsername = created && created.username ? created.username : username;
         showMessage(
@@ -86,6 +103,14 @@
         );
         window.NEAUI.showToast("Directorate account created.", "success");
       } catch (error) {
+        if (window.NEAUI && window.NEAUI.focusFirstApiError) {
+          window.NEAUI.focusFirstApiError(error, {
+            name: "dirName",
+            code: "dirCode",
+            username: "dirUsername",
+            password: "dirPassword"
+          });
+        }
         showMessage(msgEl, "error", error.message || "Unable to create directorate account.");
       } finally {
         setSubmitting(form, false);
@@ -192,12 +217,20 @@
         var username = document.getElementById("editDirUsername").value.trim();
         var msg = document.getElementById("editDirMsg");
 
-        if (!name || !username) {
-          showMessage(msg, "error", "Directorate name and username are required.");
-          return;
+        var editChecks = [
+          { field: "editDirName", valid: !!name, message: "Directorate / Office Name is required." },
+          { field: "editDirUsername", valid: !!username, message: "Username is required." }
+        ];
+        if (username && !/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+          editChecks.push({
+            field: "editDirUsername",
+            valid: false,
+            message: "Username must be 3-30 characters (letters, numbers, _, ., -)."
+          });
         }
-        if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
-          showMessage(msg, "error", "Username must be 3-30 characters (letters, numbers, _, ., -).");
+        var editCheck = window.NEAUI.validateFields(editChecks, editForm);
+        if (!editCheck.ok) {
+          showMessage(msg, "error", editCheck.message);
           return;
         }
 
@@ -213,6 +246,13 @@
           window.NEAUI.showToast("Directorate details updated.", "success");
           await loadDirectorates();
         } catch (error) {
+          if (window.NEAUI && window.NEAUI.focusFirstApiError) {
+            window.NEAUI.focusFirstApiError(error, {
+              name: "editDirName",
+              code: "editDirCode",
+              username: "editDirUsername"
+            });
+          }
           showMessage(msg, "error", error.message || "Unable to update Directorate details.");
         } finally {
           setSubmitting(editForm, false);
@@ -234,12 +274,27 @@
           showMessage(msg, "error", "Please select a Directorate account.");
           return;
         }
-        if (pwd.length < 8) {
-          showMessage(msg, "error", "Temporary password must be at least 8 characters.");
-          return;
+        var resetChecks = [
+          { field: "resetTempPwd", valid: !!pwd, message: "New Temporary Password is required." },
+          { field: "resetConfirmPwd", valid: !!confirmPwd, message: "Confirm Password is required." }
+        ];
+        if (pwd && pwd.length < 8) {
+          resetChecks.push({
+            field: "resetTempPwd",
+            valid: false,
+            message: "Temporary password must be at least 8 characters."
+          });
         }
-        if (pwd !== confirmPwd) {
-          showMessage(msg, "error", "Temporary password and confirmation do not match.");
+        if (pwd && confirmPwd && pwd !== confirmPwd) {
+          resetChecks.push({
+            field: "resetConfirmPwd",
+            valid: false,
+            message: "Temporary password and confirmation do not match."
+          });
+        }
+        var resetCheck = window.NEAUI.validateFields(resetChecks, resetForm);
+        if (!resetCheck.ok) {
+          showMessage(msg, "error", resetCheck.message);
           return;
         }
 
@@ -254,6 +309,12 @@
           window.NEAUI.showToast("Password reset successfully.", "success");
           await loadDirectorates();
         } catch (error) {
+          if (window.NEAUI && window.NEAUI.focusFirstApiError) {
+            window.NEAUI.focusFirstApiError(error, {
+              new_password: "resetTempPwd",
+              confirm_password: "resetConfirmPwd"
+            });
+          }
           showMessage(msg, "error", error.message || "Unable to reset password.");
         } finally {
           setSubmitting(resetForm, false);
@@ -275,6 +336,7 @@
         document.getElementById("editDirCode").value = dir.code || "";
         document.getElementById("editDirUsername").value = dir.username || "";
         document.getElementById("editDirMsg").hidden = true;
+        if (window.NEAUI.clearFormErrors && editForm) window.NEAUI.clearFormErrors(editForm);
         window.NEAUI.openModal("editDirectorateModal");
       } else if (resetId) {
         var resetDir = findDirectorate(resetId);
@@ -283,6 +345,7 @@
         document.getElementById("resetDirId").value = resetDir.id;
         document.getElementById("resetDirTarget").textContent = resetDir.name + " (@" + (resetDir.username || "") + ")";
         document.getElementById("resetDirMsg").hidden = true;
+        if (window.NEAUI.clearFormErrors && resetForm) window.NEAUI.clearFormErrors(resetForm);
         window.NEAUI.openModal("resetDirPasswordModal");
       } else if (toggleId) {
         var target = findDirectorate(toggleId);

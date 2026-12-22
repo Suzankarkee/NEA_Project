@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Insights &amp; Reporting</title>
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=34" />
 </head>
 <body data-page="insights">
   <div class="wrapper">
@@ -14,7 +14,7 @@
       <header class="header">
         <h1>Insights &amp; Reporting</h1>
         <div class="header-actions">
-          <span class="pill" id="insightsRolePill">Analytics &amp; Export</span>
+          <span class="pill" id="insightsRolePill">Insights & Reports</span>
         </div>
       </header>
 
@@ -25,118 +25,444 @@
             <h3>Report Filters &amp; Export</h3>
             <div class="quick-actions">
               <button type="button" class="btn btn-sm" id="btnExportPdf">Export PDF</button>
-              <button type="button" class="btn btn-light btn-sm" id="btnExportExcel">Export Excel (.xls)</button>
-              <button type="button" class="btn btn-light btn-sm" id="btnExportCsv">Export CSV</button>
-              <button type="button" class="btn btn-light btn-sm" id="btnPrintReport">Print / Save PDF</button>
+              <button type="button" class="btn btn-sm" id="btnExportExcel">Export Excel (.xls)</button>
+              <button type="button" class="btn btn-sm" id="btnExportCsv">Export CSV</button>
+              <button type="button" class="btn btn-sm" id="btnPrintReport">Print / Save PDF</button>
             </div>
           </div>
 
-          <div class="filters" style="margin-bottom:0;">
-            <input type="date" id="repFromDate" aria-label="Filter from date" title="Visit From >= date" />
-            <input type="date" id="repToDate" aria-label="Filter to date" title="Visit To <= date" />
-            <select id="repDirectorateFilter" aria-label="Filter by Directorate">
-              <option value="ALL">All Directorates</option>
-            </select>
-            <select id="repCountryFilter" aria-label="Filter by Country">
-              <option value="ALL">All Countries</option>
-            </select>
-            <button type="button" class="btn btn-light btn-sm" id="btnClearRepFilters">Reset Filters</button>
+          <div class="slicer-panel">
+            <div class="slicer-group">
+              <div class="slicer-group-title">Common Filters</div>
+              <div class="slicer-grid">
+                <div class="slicer-field">
+                  <label for="repFiscalYearFilter">Nepali Fiscal Year</label>
+                  <select id="repFiscalYearFilter" aria-label="Filter by fiscal year">
+                    <option value="ALL">All Fiscal Years</option>
+                  </select>
+                  <span class="fy-bounds-hint" id="repFiscalYearHint"></span>
+                </div>
+                <div class="slicer-field">
+                  <label for="repFromDate">Departure From</label>
+                  <input type="date" id="repFromDate" aria-label="Filter from date" title="Visit From >= date" />
+                </div>
+                <div class="slicer-field">
+                  <label for="repToDate">Return To</label>
+                  <input type="date" id="repToDate" aria-label="Filter to date" title="Visit To <= date" />
+                </div>
+                <div class="slicer-field">
+                  <label>Filter Calendar</label>
+                  <div class="cal-toggle cal-toggle-sm" role="group" aria-label="Choose report date calendar">
+                    <button type="button" class="cal-btn active" data-cal="ad" id="repFilterCalAd">AD</button>
+                    <button type="button" class="cal-btn" data-cal="bs" id="repFilterCalBs">BS (नेपाली)</button>
+                  </div>
+                </div>
+                <div class="slicer-field">
+                  <label for="repEmployeeFilter">Employee</label>
+                  <div class="combo-wrap">
+                    <input
+                      type="text"
+                      id="repEmployeeFilter"
+                      placeholder="Type employee name or EID..."
+                      aria-label="Filter by employee"
+                      autocomplete="off"
+                    />
+                    <input type="hidden" id="repEmployeeFilterId" value="" />
+                    <div class="combo-list" id="repEmployeeFilterCombo" role="listbox"></div>
+                  </div>
+                </div>
+                <div class="slicer-field">
+                  <label for="repCountryFilter">Destination Country</label>
+                  <select id="repCountryFilter" aria-label="Filter by Country">
+                    <option value="ALL">All Countries</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="filter-advanced" id="repAdvancedFilters" hidden>
+              <div class="slicer-group">
+                <div class="slicer-group-title">More Report Filters</div>
+                <div class="slicer-grid">
+                  <div class="slicer-field">
+                    <label for="repDurationFilter">Duration Condition</label>
+                    <select id="repDurationFilter" aria-label="Filter by duration condition">
+                      <option value="ALL">All Durations</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field" id="repDirectorateField">
+                    <label for="repDirectorateFilter">Directorate</label>
+                    <select id="repDirectorateFilter" aria-label="Filter by Directorate">
+                      <option value="ALL">All Directorates</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repSendingOfficeFilter">Sending Office</label>
+                    <select id="repSendingOfficeFilter" aria-label="Filter by sending office">
+                      <option value="ALL">All Sending Offices</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repWorkingOfficeFilter">Working Office</label>
+                    <select id="repWorkingOfficeFilter" aria-label="Filter by working office">
+                      <option value="ALL">All Working Offices</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repAgencyFilter">Agency / Sponsor</label>
+                    <select id="repAgencyFilter" aria-label="Filter by agency">
+                      <option value="ALL">All Agencies</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repTaDaFilter">TA / DA Category</label>
+                    <select id="repTaDaFilter" aria-label="Filter by TA/DA category">
+                      <option value="ALL">All TA/DA Categories</option>
+                      <option value="CAT_1">Category 1: TA NEA, DA NEA</option>
+                      <option value="CAT_2">Category 2: TA Agency, DA NEA</option>
+                      <option value="CAT_3">Category 3: TA Agency, DA Agency</option>
+                      <option value="CAT_4">Category 4: TA Self, DA NEA</option>
+                      <option value="CAT_5">Category 5: TA NEA, DA Self</option>
+                      <option value="CAT_6">Category 6: TA Self, DA Self</option>
+                      <option value="UNCLASSIFIED">Unclassified / Legacy</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repTaProviderFilter">TA Provider</label>
+                    <select id="repTaProviderFilter" aria-label="Filter by TA provider">
+                      <option value="ALL">All TA Providers</option>
+                      <option value="NEA">TA: NEA</option>
+                      <option value="OTHER_AGENCY">TA: Agency</option>
+                      <option value="NONE">TA: None (Self-sponsored)</option>
+                    </select>
+                  </div>
+                  <div class="slicer-field">
+                    <label for="repDaProviderFilter">DA Provider</label>
+                    <select id="repDaProviderFilter" aria-label="Filter by DA provider">
+                      <option value="ALL">All DA Providers</option>
+                      <option value="NEA">DA: NEA</option>
+                      <option value="OTHER_AGENCY">DA: Agency</option>
+                      <option value="NONE">DA: None (Self-sponsored)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="slicer-footer filter-toolbar">
+              <button type="button" class="btn btn-light btn-sm filter-more-btn" id="btnToggleRepFilters" aria-expanded="false" aria-controls="repAdvancedFilters">
+                <span class="filter-more-label">More Filters</span>
+                <span class="filter-count-badge" id="repAdvancedFilterCount" hidden>0</span>
+                <span class="filter-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="filter-toolbar-right">
+                <span class="slicer-active-summary" id="repActiveFilterSummary" aria-live="polite">No filters applied</span>
+                <button type="button" class="btn btn-light btn-sm filter-reset-btn" id="btnClearRepFilters">Reset Filters</button>
+              </div>
+            </div>
+            <div class="filter-chips" id="repActiveFilterChips" aria-label="Active filters" hidden></div>
           </div>
+        </section>
+
+        <!-- Executive Insights -->
+        <section class="card insight-summary-card">
+          <div class="card-header">
+            <div>
+              <h3>Executive Insights</h3>
+              <span class="field-hint">Auto-generated narrative from the currently filtered dataset.</span>
+            </div>
+            <span class="pill" id="repInsightScopePill">All data</span>
+          </div>
+          <div id="repInsightList" class="insight-list"></div>
         </section>
 
         <!-- Summary KPIs -->
         <section class="stats-grid-extended">
-          <div class="stat-card">
+          <div class="stat-card kpi-card">
             <span>Filtered Visits</span>
             <strong id="repTotalVisits">0</strong>
+            <span class="stat-sub" id="repTotalVisitsSub">Matching current filters</span>
+            <span class="kpi-delta" id="repTotalVisitsDelta"></span>
           </div>
-          <div class="stat-card">
+          <div class="stat-card kpi-card">
+            <span>Employees Travelled</span>
+            <strong id="repEmployeesTravelled">0</strong>
+            <span class="stat-sub" id="repEmployeesTravelledSub">Distinct travellers</span>
+            <span class="kpi-delta" id="repEmployeesTravelledDelta"></span>
+          </div>
+          <div class="stat-card kpi-card">
             <span>Countries Visited</span>
             <strong id="repCountriesCount">0</strong>
+            <span class="stat-sub" id="repCountriesCountSub">Distinct destinations</span>
+            <span class="kpi-delta" id="repCountriesCountDelta"></span>
           </div>
-          <div class="stat-card">
+          <div class="stat-card kpi-card">
+            <span>Total Days Abroad</span>
+            <strong id="repTotalDays">0</strong>
+            <span class="stat-sub" id="repTotalDaysSub">Sum of recorded durations</span>
+            <span class="kpi-delta" id="repTotalDaysDelta"></span>
+          </div>
+          <div class="stat-card kpi-card">
+            <span>Avg Duration</span>
+            <strong id="repAvgDuration">0 d</strong>
+            <span class="stat-sub" id="repAvgDurationSub">Median 0 d • Max 0 d</span>
+          </div>
+          <div class="stat-card kpi-card">
+            <span>Repeat Travellers</span>
+            <strong id="repRepeatTravellers">0%</strong>
+            <span class="stat-sub" id="repRepeatTravellersSub">Employees with 2+ visits</span>
+          </div>
+          <div class="stat-card kpi-card">
             <span>Upcoming / Ongoing</span>
             <strong id="repUpcomingCount">0</strong>
+            <span class="stat-sub">Scheduled or in progress</span>
           </div>
-          <div class="stat-card">
+          <div class="stat-card kpi-card">
             <span>Completed Visits</span>
             <strong id="repCompletedCount">0</strong>
+            <span class="stat-sub">Returned visits</span>
           </div>
         </section>
 
-        <!-- Charts -->
+        <!-- BI Trend & Seasonality -->
         <section class="two-col-grid">
           <div class="card">
-            <h3>Monthly Visit Trends</h3>
+            <div class="card-header">
+              <div>
+                <h3>Nepali Fiscal-Month Seasonality</h3>
+                <span class="field-hint">Visits by Bikram Sambat month in fiscal order (Shrawan → Asar).</span>
+              </div>
+            </div>
+            <div class="chart-container" id="repFiscalMonthChart"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Duration Distribution</h3>
+                <span class="field-hint">Trip-length buckets based on recorded duration.</span>
+              </div>
+            </div>
+            <div class="chart-container" id="repDurationChart"></div>
+          </div>
+        </section>
+
+        <section class="two-col-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Monthly Visit Trends</h3>
+                <span class="field-hint">Gregorian departure month trend.</span>
+              </div>
+            </div>
             <div class="chart-container" id="repMonthlyChart"></div>
           </div>
           <div class="card">
-            <h3>Annual Visit Statistics</h3>
+            <div class="card-header">
+              <div>
+                <h3>Fiscal-Year Visit Comparison</h3>
+                <span class="field-hint">Visits per Nepali fiscal year.</span>
+              </div>
+            </div>
             <div class="chart-container" id="repAnnualChart"></div>
           </div>
         </section>
 
+        <!-- Destination & Directorate Analysis -->
         <section class="two-col-grid">
-          <div class="card">
-            <h3>Country-wise Analysis</h3>
+          <div class="card" id="repCountryCard">
+            <div class="card-header">
+              <div>
+                <h3>Country-wise Analysis</h3>
+                <span class="field-hint">Top destinations by visit volume.</span>
+              </div>
+            </div>
             <div id="repCountryChart"></div>
           </div>
           <div class="card" id="repDirCompareCard">
-            <h3>Directorate-wise Comparison</h3>
+            <div class="card-header">
+              <div>
+                <h3>Directorate-wise Comparison</h3>
+                <span class="field-hint">Visits by owning directorate.</span>
+              </div>
+            </div>
             <div id="repDirChart"></div>
           </div>
         </section>
 
+        <!-- BI Scorecards: Destinations & Fiscal Year Performance -->
         <section class="two-col-grid">
           <div class="card">
-            <h3>TA / DA Distribution</h3>
+            <div class="card-header">
+              <div>
+                <h3>Country-wise Visit Summary</h3>
+                <span class="field-hint">Destinations ranked by visits, travellers, total days, and average trip length.</span>
+              </div>
+              <span class="pill" id="repCountryTablePill">Top 10</span>
+            </div>
+            <div id="repCountryTable"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Fiscal-Year Summary</h3>
+                <span class="field-hint">Year-over-year visits, employees, days, and growth. Current in-progress FY is marked Partial.</span>
+              </div>
+              <span class="pill" id="repFyScorecardPill">All years</span>
+            </div>
+            <div id="repFyScorecard"></div>
+          </div>
+        </section>
+
+        <!-- Sponsorship & Visit Type -->
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>TA / DA Category Distribution</h3>
             <div id="repTaDaChart"></div>
           </div>
+          <div class="card">
+            <h3>Visit Type Breakdown</h3>
+            <div id="repVisitTypeChart"></div>
+          </div>
+        </section>
+
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>TA Provider Sponsorship</h3>
+            <div id="repTaProviderChart"></div>
+          </div>
+          <div class="card">
+            <h3>DA Provider Sponsorship</h3>
+            <div id="repDaProviderChart"></div>
+          </div>
+        </section>
+
+        <!-- People & Status -->
+        <section class="two-col-grid">
           <div class="card">
             <h3>Employee Visit Frequency</h3>
             <div id="repEmployeeFreqChart"></div>
           </div>
+          <div class="card">
+            <h3>Visit Status Breakdown</h3>
+            <div id="repStatusChart"></div>
+          </div>
+        </section>
+
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Sending Arrangement Breakdown</h3>
+            <div id="repArrangementChart"></div>
+          </div>
+          <div class="card">
+            <h3>Working Office-wise Visits</h3>
+            <div id="repWorkingOfficeChart"></div>
+          </div>
+        </section>
+
+        <section class="two-col-grid">
+          <div class="card">
+            <h3>Sending Office-wise Visits</h3>
+            <div id="repSendingOfficeChart"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Top Sponsor Agencies</h3>
+                <span class="field-hint">Agencies ranked by visits and total days.</span>
+              </div>
+              <span class="pill" id="repAgencyTablePill">Top 8</span>
+            </div>
+            <div id="repAgencyTable"></div>
+          </div>
+        </section>
+
+        <!-- Employee-wise Visit Summary -->
+        <section class="card" id="repEmployeeSummaryCard">
+          <div class="card-header">
+            <div>
+              <h3>Employee-wise Visit Summary</h3>
+              <span class="field-hint">Travellers with employee ID, directorate, total visits, countries visited, and total days abroad.</span>
+            </div>
+            <span class="pill" id="repEmployeeSummaryPill">0 employee(s)</span>
+          </div>
+          <div id="repEmployeeSummaryTable"></div>
+        </section>
+
+        <!-- Directorate Scorecard (Admin only) -->
+        <section class="card" id="repDirectorateScorecardCard">
+          <div class="card-header">
+            <div>
+              <h3>Directorate-wise Visit Summary</h3>
+              <span class="field-hint">Benchmark directorates by employees travelled, foreign visits, total days, and most visited country.</span>
+            </div>
+            <span class="pill" id="repDirectorateScorecardPill">All directorates</span>
+          </div>
+          <div id="repDirectorateScorecard"></div>
         </section>
 
         <section class="card">
-          <h3>Upcoming &amp; Ongoing Visit Analysis</h3>
+          <div class="card-header">
+            <div>
+              <h3>Upcoming &amp; Ongoing Visit Analysis</h3>
+              <span class="field-hint">Scheduled departures and visits currently in progress.</span>
+            </div>
+            <span class="pill" id="repUpcomingPill">0 visit(s)</span>
+          </div>
           <div id="repUpcomingContainer"></div>
         </section>
 
-        <!-- Printable Report Table -->
+        <!-- Printable Report Table: Who Visited When -->
         <section class="card">
-          <h3>Detailed Foreign Visit Report</h3>
+          <div class="card-header">
+            <div>
+              <h3>Foreign Visit Log (Who Visited When)</h3>
+              <span class="field-hint">Chronological record of employees, destinations, travel dates, and Nepali Fiscal Year.</span>
+            </div>
+            <div class="quick-actions">
+              <input
+                type="text"
+                id="repTableSearch"
+                placeholder="Quick search name, EID, country, purpose..."
+                aria-label="Quick search visit log"
+                class="no-print"
+                style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;min-width:220px;"
+              />
+              <span class="pill" id="repTableCountPill">0 visit(s)</span>
+            </div>
+          </div>
           <div class="table-box">
             <table>
               <thead>
                 <tr>
-                  <th>EID</th>
-                  <th>PAN No</th>
-                  <th>Employee</th>
-                  <th>Designation</th>
-                  <th>Sending Office</th>
-                  <th>Country</th>
-                  <th>TA</th>
-                  <th>DA</th>
-                  <th>Dates</th>
+                  <th>S.N.</th>
+                  <th>Employee (Who)</th>
+                  <th>Nepali FY</th>
+                  <th>Destination</th>
+                  <th>Visit Dates (When)</th>
+                  <th>Duration</th>
+                  <th>Purpose &amp; Sponsor</th>
+                  <th>TA / DA</th>
                   <th>Status</th>
                 </tr>
               </thead>
               <tbody id="repTableBody"></tbody>
             </table>
           </div>
+          <div id="repTablePagination" class="pagination-bar no-print" hidden></div>
         </section>
       </div>
     </main>
   </div>
 
+  <script src="js/nepali-date.js"></script>
+  <script src="js/nepali-date-picker.js?v=2"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/api.js?v=3"></script>
-  <script src="js/auth.js?v=2"></script>
+  <script src="js/main.js?v=3"></script>
+  <script src="js/api.js?v=6"></script>
+  <script src="js/auth.js?v=7"></script>
   <script src="vendor/html2canvas.min.js"></script>
   <script src="vendor/jspdf.umd.min.js"></script>
-  <script src="js/charts.js"></script>
-  <script src="js/insights.js?v=4"></script>
+  <script src="js/charts.js?v=6"></script>
+  <script src="js/insights.js?v=31"></script>
 </body>
 </html>

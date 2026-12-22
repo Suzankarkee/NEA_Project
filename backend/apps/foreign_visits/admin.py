@@ -1,6 +1,22 @@
 from django.contrib import admin
 
-from .models import ForeignVisit
+from .models import Agency, ForeignVisit
+
+
+@admin.register(Agency)
+class AgencyAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "name",
+        "agency_type",
+        "country",
+        "phone",
+        "email",
+        "is_active",
+    )
+    list_filter = ("agency_type", "country", "is_active")
+    search_fields = ("name", "country", "phone", "email", "description")
+    ordering = ("name",)
 
 
 @admin.register(ForeignVisit)
@@ -12,34 +28,49 @@ class ForeignVisitAdmin(admin.ModelAdmin):
         "working_office",
         "directorate",
         "sending_office",
+        "sending_arrangement",
+        "sending_office_or_agency",
+        "agency",
         "country",
+        "fiscal_year",
         "visit_from",
         "visit_to",
         "duration_days",
-        "ta_provided",
-        "da_provided",
-        "allowance_currency",
-        "per_day_allowance",
+        "ta_provider",
+        "da_provider",
     )
     list_filter = (
-        "ta_provided",
-        "da_provided",
-        "allowance_currency",
+        "fiscal_year",
+        "ta_provider",
+        "da_provider",
+        "sending_arrangement",
         "directorate",
         "sending_office",
+        "visit_category",
+        "policy_reference",
         "country",
+        "agency",
     )
     search_fields = (
         "employee__employee_id",
         "employee__full_name",
         "employee__pan_number",
+        "agency__name",
         "sending_office",
+        "sending_office_or_agency",
+        "working_office_snapshot",
+        "visit_category",
+        "policy_reference",
+        "approving_authority",
+        "approval_reference",
         "country",
+        "purpose",
         "remarks",
+        "fiscal_year",
     )
     date_hierarchy = "visit_from"
-    list_select_related = ("employee", "directorate")
-    autocomplete_fields = ("employee", "directorate")
+    list_select_related = ("employee", "directorate", "agency")
+    autocomplete_fields = ("employee", "directorate", "agency")
     ordering = ("-visit_from", "-id")
 
     fieldsets = (
@@ -48,9 +79,15 @@ class ForeignVisitAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "employee",
+                    "agency",
                     "directorate",
                     "sending_office",
+                    "working_office_snapshot",
+                    "sending_arrangement",
+                    "sending_office_or_agency",
                     "country",
+                    "purpose",
+                    "fiscal_year",
                     "visit_from",
                     "visit_to",
                     "actual_departure_date",
@@ -60,15 +97,36 @@ class ForeignVisitAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Allowance Details",
+            "Visit Category & Policy / Approval Details",
             {
                 "fields": (
+                    "visit_category",
+                    "policy_reference",
+                    "approving_authority",
+                    "approval_reference",
+                )
+            },
+        ),
+        (
+            "TA / DA Provider Classification",
+            {
+                "fields": (
+                    "ta_provider",
+                    "da_provider",
                     "ta_provided",
                     "da_provided",
+                )
+            },
+        ),
+        (
+            "Legacy Allowance Fields",
+            {
+                "classes": ("collapse",),
+                "fields": (
                     "dp_rate",
                     "per_day_allowance",
                     "allowance_currency",
-                )
+                ),
             },
         ),
         ("Remarks", {"fields": ("remarks",)}),
@@ -82,6 +140,9 @@ class ForeignVisitAdmin(admin.ModelAdmin):
     def employee_name(self, obj):
         return obj.employee.full_name
 
-    @admin.display(description="Working Office", ordering="employee__working_office")
+    @admin.display(
+        description="Working Office",
+        ordering="working_office_snapshot",
+    )
     def working_office(self, obj):
-        return obj.employee.working_office
+        return obj.working_office_snapshot or obj.employee.working_office

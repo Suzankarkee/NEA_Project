@@ -148,6 +148,50 @@
     return iso;
   }
 
+  /**
+   * Convert Gregorian ISO date (YYYY-MM-DD) to exact Bikram Sambat (BS) date.
+   * Delegates to window.NepaliDateLib (SandipGhimire/Nepali-Date-Library, 1976-2100 BS).
+   */
+  function adToBs(iso) {
+    if (!iso || typeof iso !== "string") return null;
+    if (window.NepaliDateLib && window.NepaliDateLib.adToBsInfo) {
+      return window.NepaliDateLib.adToBsInfo(iso);
+    }
+    return null;
+  }
+
+  /**
+   * Convert Bikram Sambat date (YYYY-MM-DD BS) to Gregorian ISO date (YYYY-MM-DD AD).
+   * Delegates to window.NepaliDateLib (SandipGhimire/Nepali-Date-Library, 1976-2100 BS).
+   */
+  function bsToAd(bsIso) {
+    if (!bsIso || typeof bsIso !== "string") return null;
+    if (window.NepaliDateLib && window.NepaliDateLib.BStoAD) {
+      return window.NepaliDateLib.BStoAD(bsIso);
+    }
+    return null;
+  }
+
+  /**
+   * Derive Nepali Fiscal Year (e.g. "2083/84") from an ISO YYYY-MM-DD date string
+   * using exact Bikram Sambat conversion (1 Shrawan = BS month 4 start).
+   */
+  function deriveNepaliFiscalYear(iso) {
+    if (!iso || typeof iso !== "string") return "";
+    if (window.NepaliDateLib && window.NepaliDateLib.deriveFiscalYear) {
+      var exactFy = window.NepaliDateLib.deriveFiscalYear(iso);
+      if (exactFy) return exactFy;
+    }
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+    if (!match) return "";
+    var year = Number(match[1]);
+    var month = Number(match[2]);
+    var day = Number(match[3]);
+    var bsStart = (month > 7 || (month === 7 && day >= 17)) ? year + 57 : year + 56;
+    var bsEndShort = String((bsStart + 1) % 100).padStart(2, "0");
+    return bsStart + "/" + bsEndShort;
+  }
+
   function parseIsoDateUtc(iso) {
     if (!iso || typeof iso !== "string") return null;
     var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
@@ -328,6 +372,9 @@
     getVisitStatus: getVisitStatus,
     formatDateTime: formatDateTime,
     formatDate: formatDate,
+    adToBs: adToBs,
+    bsToAd: bsToAd,
+    deriveNepaliFiscalYear: deriveNepaliFiscalYear,
     diffDays: diffDays,
     calculateVisitMetrics: calculateVisitMetrics,
     getScopedEmployees: getScopedEmployees,

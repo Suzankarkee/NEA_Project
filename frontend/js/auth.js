@@ -262,14 +262,18 @@
             { href: "admin.html", label: "Directorate Accounts" },
             { href: "create-directorate.html", label: "Create Directorate" },
             { href: "employees.html", label: "Employees" },
+            { href: "agencies.html", label: "Agencies" },
             { href: "foreign-visits.html", label: "Foreign Visits" },
+            { href: "employee-bi.html", label: "Employee BI" },
             { href: "insights.html", label: "Insights & Reports" },
             { href: "activity-logs.html", label: "Activity Logs" }
           ]
         : [
             { href: "directorate.html", label: "Directorate Dashboard" },
             { href: "employees.html", label: "Office Employees" },
+            { href: "agencies.html", label: "Agencies" },
             { href: "foreign-visits.html", label: "Foreign Visits" },
+            { href: "employee-bi.html", label: "Employee BI" },
             { href: "insights.html", label: "Office Insights & Reports" }
           ];
 
@@ -294,11 +298,18 @@
         ? "प्रशासन (Admin)"
         : "निर्देशनालय (Directorate)";
 
+    var dashboardHref =
+      user.role === "ADMIN" ? "dashboard.html" : "directorate.html";
+
     aside.innerHTML =
       "<div>" +
       '<div class="logo">' +
+      '<a class="logo-link" href="' +
+      dashboardHref +
+      '" title="Go to dashboard">' +
       '<img src="assets/nea-emblem.png" alt="Nepal Electricity Authority logo" />' +
       "<div><h2>NEA Portal</h2><span>Foreign Visit System</span></div>" +
+      "</a>" +
       '<button type="button" class="sidebar-close-btn" id="btnCloseSidebar" aria-label="Close navigation">&times;</button>' +
       "</div>" +
       '<div class="sidebar-user">' +
@@ -345,8 +356,30 @@
       toggleBtn.setAttribute("aria-label", "Open navigation");
       toggleBtn.innerHTML = "&#9776;";
 
+      var sidebarHovered = false;
+
       toggleBtn.addEventListener("click", function () {
         setSidebarOpen(!aside.classList.contains("open"));
+      });
+
+      // Hover to open: sidebar slides out when hovering the hamburger button.
+      toggleBtn.addEventListener("mouseenter", function () {
+        setSidebarOpen(true);
+      });
+      toggleBtn.addEventListener("mouseleave", function () {
+        window.setTimeout(function () {
+          if (!sidebarHovered && aside.classList.contains("open")) {
+            setSidebarOpen(false);
+          }
+        }, 250);
+      });
+
+      aside.addEventListener("mouseenter", function () {
+        sidebarHovered = true;
+      });
+      aside.addEventListener("mouseleave", function () {
+        sidebarHovered = false;
+        setSidebarOpen(false);
       });
 
       headerEl.insertBefore(toggleBtn, headerEl.firstChild);
@@ -381,6 +414,17 @@
     if (logoutBtn) {
       logoutBtn.addEventListener("click", function (e) {
         e.preventDefault();
+        if (window.NEAUI && window.NEAUI.confirmDialog) {
+          window.NEAUI.confirmDialog(
+            "Log Out",
+            "Do you want to log out?",
+            function () {
+              logout();
+            },
+            { confirmLabel: "Log Out", confirmClass: "btn-danger" }
+          );
+          return;
+        }
         logout();
       });
     }
@@ -479,14 +523,39 @@
       var msg = document.getElementById("ownPwdMsg");
       var submitBtn = cloned.querySelector('button[type="submit"]');
 
-      if (newPwd.length < 8) {
+      var pwdChecks = [
+        { field: "ownCurrentPwd", valid: !!currentPwd, message: "Current Password is required." },
+        { field: "ownNewPwd", valid: !!newPwd, message: "New Password is required." },
+        { field: "ownConfirmPwd", valid: !!confirmPwd, message: "Confirm New Password is required." }
+      ];
+      if (newPwd && newPwd.length < 8) {
+        pwdChecks.push({
+          field: "ownNewPwd",
+          valid: false,
+          message: "New password must be at least 8 characters."
+        });
+      }
+      if (newPwd && confirmPwd && newPwd !== confirmPwd) {
+        pwdChecks.push({
+          field: "ownConfirmPwd",
+          valid: false,
+          message: "New password and confirmation do not match."
+        });
+      }
+      if (window.NEAUI && window.NEAUI.validateFields) {
+        var pwdCheck = window.NEAUI.validateFields(pwdChecks, cloned);
+        if (!pwdCheck.ok) {
+          msg.className = "form-message error";
+          msg.textContent = pwdCheck.message;
+          msg.hidden = false;
+          return;
+        }
+      } else if (newPwd.length < 8) {
         msg.className = "form-message error";
         msg.textContent = "New password must be at least 8 characters.";
         msg.hidden = false;
         return;
-      }
-
-      if (newPwd !== confirmPwd) {
+      } else if (newPwd !== confirmPwd) {
         msg.className = "form-message error";
         msg.textContent = "New password and confirmation do not match.";
         msg.hidden = false;
@@ -548,25 +617,10 @@
       loginMsg.hidden = false;
     }
 
-    // Check whether the user already has a valid Django session.
-    (async function () {
-      try {
-        var existingUser = await getCurrentUser();
-
-        if (existingUser) {
-          redirectByRole(existingUser);
-        }
-      } catch (error) {
-        console.error("Unable to check existing session:", error);
-
-        if (loginMsg) {
-          loginMsg.className = "form-message error";
-          loginMsg.textContent =
-            "Unable to connect to the server. Please try again.";
-          loginMsg.hidden = false;
-        }
-      }
-    })();
+    // Note: We intentionally do NOT auto-redirect to the dashboard here.
+    // Opening the backend root (localhost:8000/) should always show the login
+    // page. Users who are already logged in can navigate directly to
+    // dashboard.html / directorate.html, or log in again from this page.
 
     loginForm.addEventListener("submit", async function (e) {
       e.preventDefault();
@@ -575,6 +629,24 @@
       var selectedRole = roleEl ? roleEl.value : "";
       var username = document.getElementById("username").value;
       var password = document.getElementById("password").value;
+
+      if (window.NEAUI && window.NEAUI.validateFields) {
+        var loginCheck = window.NEAUI.validateFields(
+          [
+            { field: "username", valid: !!username.trim(), message: "Username is required." },
+            { field: "password", valid: !!password, message: "Password is required." }
+          ],
+          loginForm
+        );
+        if (!loginCheck.ok) {
+          if (loginMsg) {
+            loginMsg.className = "form-message error";
+            loginMsg.textContent = loginCheck.message;
+            loginMsg.hidden = false;
+          }
+          return;
+        }
+      }
 
       if (submitBtn) {
         submitBtn.disabled = true;
@@ -601,6 +673,24 @@
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.textContent = "Sign In";
+        }
+        if (
+          window.NEAUI &&
+          window.NEAUI.focusFirstApiError &&
+          result &&
+          result.data &&
+          !window.NEAUI.focusFirstApiError(result, {
+            username: "username",
+            password: "password",
+            role: "role"
+          })
+        ) {
+          // Fall back to the most likely field when the API only returns a
+          // generic credential error.
+        }
+        if (window.NEAUI && window.NEAUI.focusField) {
+          var focusId = /password/i.test(result.error || "") ? "password" : "username";
+          window.NEAUI.focusField(focusId);
         }
 
         return;
