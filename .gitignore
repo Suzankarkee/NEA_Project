@@ -246,3 +246,17 @@ Thumbs.db
 # Local test/session artifacts
 cookies.txt
 *_cookies.txt
+
+# Testing artifacts
+backend/config/test_settings.py
+backend/apps/foreign_visits/tests_selenium.py
+backend/requirements-test.txt
+backend/test_db.sqlite3
+backend/venv/
+frontend/cypress.config.js
+frontend/cypress/
+frontend/node_modules/
+TESTING.md
+
+# Scalability / load tests
+scalability_test/
