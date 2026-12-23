@@ -1,8 +1,13 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+
+
+_MISSING = object()
 
 
 class Directorate(models.Model):
@@ -17,11 +22,46 @@ class Directorate(models.Model):
         return self.name
 
 
-class Employee(models.Model):
+class EmployeeIdentity(models.Model):
+    """Normalized employee identity: one row per unique EID + PAN pair."""
+
     employee_id = models.CharField(
         max_length=20,
-        unique=True,
+        primary_key=True,
         verbose_name="Employee ID (EID)",
+    )
+    pan_number = models.CharField(max_length=10, verbose_name="PAN Number")
+
+    class Meta:
+        ordering = ("employee_id",)
+        verbose_name = "Employee Identity"
+        verbose_name_plural = "Employee Identities"
+        constraints = [
+            models.UniqueConstraint(
+                Lower("employee_id"),
+                name="employee_employee_id_ci_unique",
+            ),
+            models.UniqueConstraint(
+                Lower("pan_number"),
+                name="employee_pan_ci_unique",
+            ),
+            models.UniqueConstraint(
+                Lower("employee_id"),
+                Lower("pan_number"),
+                name="employee_eid_pan_ci_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.employee_id} / {self.pan_number}"
+
+
+class Employee(models.Model):
+    identity = models.OneToOneField(
+        EmployeeIdentity,
+        on_delete=models.CASCADE,
+        related_name="employee",
+        verbose_name="Employee Identity (EID / PAN)",
     )
     directorate = models.ForeignKey(
         Directorate,
@@ -29,7 +69,6 @@ class Employee(models.Model):
         related_name="employees",
         verbose_name="Directorate",
     )
-    pan_number = models.CharField(max_length=10, verbose_name="PAN Number")
     full_name = models.CharField(max_length=255, verbose_name="Full Name")
     designation = models.CharField(max_length=100, verbose_name="Designation")
     department = models.CharField(
@@ -54,53 +93,140 @@ class Employee(models.Model):
     is_active = models.BooleanField(default=True, verbose_name="Active")
 
     class Meta:
-        ordering = ("employee_id",)
-        constraints = [
-            models.UniqueConstraint(
-                Lower("employee_id"),
-                name="employee_employee_id_ci_unique",
-            ),
-            models.UniqueConstraint(
-                Lower("pan_number"),
-                name="employee_pan_ci_unique",
-            ),
-        ]
+        ordering = ("identity_id",)
         indexes = [
             models.Index(fields=["full_name"], name="employee_full_name_idx"),
             models.Index(fields=["working_office"], name="employee_working_office_idx"),
             models.Index(fields=["department"], name="employee_department_idx"),
         ]
 
+    def __init__(self, *args, **kwargs):
+        # Keep the public Employee(employee_id=..., pan_number=...) API working
+        # while storing the normalized identity in EmployeeIdentity.
+        employee_id = kwargs.pop("employee_id", _MISSING)
+        pan_number = kwargs.pop("pan_number", _MISSING)
+        super().__init__(*args, **kwargs)
+        if employee_id is not _MISSING:
+            self.employee_id = employee_id
+        if pan_number is not _MISSING:
+            self.pan_number = pan_number
+
+    @property
+    def employee_id(self):
+        pending = getattr(self, "_pending_employee_id", None)
+        if pending is not None:
+            return pending
+        return self.identity_id or ""
+
+    @employee_id.setter
+    def employee_id(self, value):
+        self._pending_employee_id = " ".join((value or "").split()).upper()
+
+    @property
+    def pan_number(self):
+        pending = getattr(self, "_pending_pan_number", None)
+        if pending is not None:
+            return pending
+        if not self.identity_id:
+            return ""
+        return self.identity.pan_number
+
+    @pan_number.setter
+    def pan_number(self, value):
+        self._pending_pan_number = " ".join((value or "").split())
+
     def clean(self):
         super().clean()
-        self.employee_id = (self.employee_id or "").strip().upper()
-        self.pan_number = (self.pan_number or "").strip()
-        if not self.employee_id:
+        employee_id = (self.employee_id or "").strip().upper()
+        pan_number = (self.pan_number or "").strip()
+        if not employee_id:
             raise ValidationError({"employee_id": "Employee ID (EID) is required."})
-        if not self.pan_number:
+        if not pan_number:
             raise ValidationError({"pan_number": "PAN number is required."})
 
         errors = {}
-        eid_dupes = Employee.objects.filter(employee_id__iexact=self.employee_id)
-        if self.pk:
-            eid_dupes = eid_dupes.exclude(pk=self.pk)
+        eid_dupes = EmployeeIdentity.objects.filter(employee_id__iexact=employee_id)
+        if self.identity_id:
+            eid_dupes = eid_dupes.exclude(pk=self.identity_id)
         if eid_dupes.exists():
             errors["employee_id"] = (
-                f"An employee with EID '{self.employee_id}' already exists."
+                f"An employee with EID '{employee_id}' already exists."
             )
 
-        pan_dupes = Employee.objects.filter(pan_number__iexact=self.pan_number)
-        if self.pk:
-            pan_dupes = pan_dupes.exclude(pk=self.pk)
+        pan_dupes = EmployeeIdentity.objects.filter(pan_number__iexact=pan_number)
+        if self.identity_id:
+            pan_dupes = pan_dupes.exclude(pk=self.identity_id)
         if pan_dupes.exists():
             errors["pan_number"] = (
-                f"An employee with PAN '{self.pan_number}' already exists."
+                f"An employee with PAN '{pan_number}' already exists."
             )
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args, **kwargs):
+        pending_eid = getattr(self, "_pending_employee_id", None)
+        pending_pan = getattr(self, "_pending_pan_number", None)
+        old_identity = None
+
+        with transaction.atomic():
+            identity = None
+            if self.identity_id:
+                try:
+                    identity = self.identity
+                except EmployeeIdentity.DoesNotExist:
+                    identity = None
+
+            if pending_eid is not None or pending_pan is not None or identity is None:
+                desired_eid = (
+                    pending_eid
+                    if pending_eid is not None
+                    else (identity.employee_id if identity else self.identity_id)
+                )
+                desired_pan = (
+                    pending_pan
+                    if pending_pan is not None
+                    else (identity.pan_number if identity else "")
+                )
+                desired_eid = " ".join((desired_eid or "").split()).upper()
+                desired_pan = " ".join((desired_pan or "").split())
+
+                if identity is None:
+                    identity = EmployeeIdentity.objects.create(
+                        employee_id=desired_eid,
+                        pan_number=desired_pan,
+                    )
+                elif pending_eid is not None and desired_eid != identity.employee_id:
+                    old_identity = identity
+                    identity = EmployeeIdentity.objects.create(
+                        employee_id=desired_eid,
+                        pan_number=desired_pan,
+                    )
+                elif pending_pan is not None and desired_pan != identity.pan_number:
+                    identity.pan_number = desired_pan
+                    identity.save(update_fields=["pan_number"])
+
+                self.identity = identity
+                if old_identity is not None and kwargs.get("update_fields"):
+                    update_fields = set(kwargs["update_fields"])
+                    update_fields.add("identity")
+                    kwargs["update_fields"] = list(update_fields)
+
+            super().save(*args, **kwargs)
+
+            if old_identity is not None:
+                EmployeeIdentity.objects.filter(pk=old_identity.pk).delete()
+
+        self.__dict__.pop("_pending_employee_id", None)
+        self.__dict__.pop("_pending_pan_number", None)
+
     def __str__(self):
         return f"{self.employee_id} - {self.full_name}"
+
+
+@receiver(post_delete, sender=Employee)
+def _delete_employee_identity(sender, instance, **kwargs):
+    if instance.identity_id:
+        EmployeeIdentity.objects.filter(pk=instance.identity_id).delete()
 
 
 class UserProfile(models.Model):

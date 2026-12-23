@@ -3,7 +3,7 @@ import re
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import Agency, ForeignVisit
+from .models import ForeignVisit
 from .nepali_date import ad_to_bs_str, normalize_fiscal_year
 from .utils import (
     ALLOWED_TA_DA_PAIRS,
@@ -15,110 +15,8 @@ from .utils import (
     is_placeholder_country,
     normalize_ta_da_provider,
     normalize_whitespace,
+    resolve_sponsor_agency_name,
 )
-
-
-class AgencySerializer(serializers.ModelSerializer):
-    agency_type_label = serializers.CharField(
-        source="get_agency_type_display",
-        read_only=True,
-    )
-    visit_count = serializers.SerializerMethodField()
-    employee_count = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Agency
-        fields = [
-            "id",
-            "name",
-            "agency_type",
-            "agency_type_label",
-            "country",
-            "email",
-            "phone",
-            "website",
-            "address",
-            "description",
-            "is_active",
-            "visit_count",
-            "employee_count",
-            "created_at",
-            "updated_at",
-        ]
-        read_only_fields = [
-            "id",
-            "agency_type_label",
-            "visit_count",
-            "employee_count",
-            "created_at",
-            "updated_at",
-        ]
-
-    def get_visit_count(self, obj):
-        annotated = getattr(obj, "total_visits", None)
-        if annotated is not None:
-            return annotated
-        return obj.foreign_visits.count()
-
-    def get_employee_count(self, obj):
-        annotated = getattr(obj, "total_employees", None)
-        if annotated is not None:
-            return annotated
-        return obj.foreign_visits.values("employee_id").distinct().count()
-
-    def validate_name(self, value):
-        normalized = normalize_whitespace(value)
-        if not normalized:
-            raise serializers.ValidationError("Agency name is required.")
-        duplicates = Agency.objects.filter(name__iexact=normalized)
-        if self.instance is not None:
-            duplicates = duplicates.exclude(pk=self.instance.pk)
-        if duplicates.exists():
-            raise serializers.ValidationError(
-                f"An agency named '{normalized}' already exists."
-            )
-        return normalized
-
-    def validate_country(self, value):
-        cleaned = normalize_whitespace(value)
-        if not cleaned:
-            return ""
-        if is_placeholder_country(cleaned):
-            raise serializers.ValidationError(
-                "Enter the actual agency country, not a placeholder."
-            )
-        return canonicalize_country(cleaned)
-
-    def validate_phone(self, value):
-        cleaned = normalize_whitespace(value or "")
-        if cleaned and not re.match(r"^\+\d{1,3}(?:-\d{1,4})?\s+\d{9,11}$", cleaned):
-            raise serializers.ValidationError(
-                "Phone must include a country code and 9-11 digits, e.g. +977 9841000000."
-            )
-        return cleaned
-
-    @staticmethod
-    def _raise_model_validation_error(exc):
-        if hasattr(exc, "message_dict"):
-            detail = {
-                ("non_field_errors" if k == "__all__" else k): v
-                for k, v in exc.message_dict.items()
-            }
-        else:
-            detail = {"non_field_errors": exc.messages}
-        raise serializers.ValidationError(detail)
-
-    def create(self, validated_data):
-        try:
-            return super().create(validated_data)
-        except DjangoValidationError as exc:
-            self._raise_model_validation_error(exc)
-
-    def update(self, instance, validated_data):
-        try:
-            return super().update(instance, validated_data)
-        except DjangoValidationError as exc:
-            self._raise_model_validation_error(exc)
 
 
 class ForeignVisitSerializer(serializers.ModelSerializer):
@@ -152,8 +50,6 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
     )
     working_office = serializers.SerializerMethodField()
     agency_name = serializers.SerializerMethodField()
-    agency_type = serializers.SerializerMethodField()
-    agency_country = serializers.SerializerMethodField()
     ta_provider_label = serializers.SerializerMethodField()
     da_provider_label = serializers.SerializerMethodField()
     ta_da_category = serializers.SerializerMethodField()
@@ -167,6 +63,8 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
     actual_arrival_date_bs = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
     display_purpose = serializers.CharField(read_only=True)
+    nomination_letter_download_url = serializers.SerializerMethodField()
+    departure_approval_letter_download_url = serializers.SerializerMethodField()
 
     # Allow legacy payloads to omit ta_provided/da_provided when sending
     # ta_provider/da_provider explicitly (validated in validate()).
@@ -184,11 +82,8 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             "employee_designation",
             "employee_department",
             "employee_pan",
-            "agency",
             "agency_name",
             "sponsor_agency_name",
-            "agency_type",
-            "agency_country",
             "directorate",
             "sending_office",
             "working_office",
@@ -200,6 +95,10 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             "policy_reference",
             "approving_authority",
             "approval_reference",
+            "nomination_letter",
+            "departure_approval_letter",
+            "nomination_letter_download_url",
+            "departure_approval_letter_download_url",
             "country",
             "purpose",
             "display_purpose",
@@ -237,8 +136,6 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             "employee_department",
             "employee_pan",
             "agency_name",
-            "agency_type",
-            "agency_country",
             "working_office",
             "sending_arrangement_label",
             "display_purpose",
@@ -253,7 +150,25 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             "actual_departure_date_bs",
             "actual_arrival_date_bs",
             "status",
+            "nomination_letter_download_url",
+            "departure_approval_letter_download_url",
         ]
+
+    def _document_download_url(self, obj, field_name):
+        if obj.pk is None:
+            return None
+        field_file = getattr(obj, field_name)
+        has_file = bool(field_file and getattr(field_file, "name", ""))
+        has_db_copy = getattr(obj, f"{field_name}_data", None) is not None
+        if not has_file and not has_db_copy:
+            return None
+        return f"/api/foreign-visits/{obj.pk}/documents/{field_name}/"
+
+    def get_nomination_letter_download_url(self, obj):
+        return self._document_download_url(obj, "nomination_letter")
+
+    def get_departure_approval_letter_download_url(self, obj):
+        return self._document_download_url(obj, "departure_approval_letter")
 
     def get_working_office(self, obj):
         return obj.working_office_snapshot or (
@@ -261,19 +176,11 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
         )
 
     def get_agency_name(self, obj):
-        if obj.agency_id:
-            return obj.agency.name
-        if obj.sponsor_agency_name:
-            return obj.sponsor_agency_name
-        if obj.sending_arrangement == "ANOTHER_AGENCY":
-            return obj.sending_office_or_agency or ""
-        return ""
-
-    def get_agency_type(self, obj):
-        return obj.agency.get_agency_type_display() if obj.agency_id else ""
-
-    def get_agency_country(self, obj):
-        return obj.agency.country if obj.agency_id else ""
+        return resolve_sponsor_agency_name(
+            obj.sponsor_agency_name,
+            obj.sending_arrangement,
+            obj.sending_office_or_agency,
+        )
 
     def get_ta_provider_label(self, obj):
         return TA_DA_PROVIDER_LABELS.get(obj.ta_provider or "", "Not specified")
@@ -334,6 +241,25 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
                 mutable = data.copy()
             except AttributeError:
                 mutable = dict(data)
+            # Multipart form submissions send empty strings for cleared optional
+            # fields. Convert those to None so nullable dates/FKs/numeric fields
+            # are cleared cleanly instead of failing validation.
+            for field in (
+                "actual_departure_date",
+                "actual_arrival_date",
+                "duration_days",
+                "per_day_allowance",
+                "nomination_letter",
+                "departure_approval_letter",
+            ):
+                if field in mutable:
+                    value = mutable.get(field)
+                    if isinstance(value, str) and value.strip().lower() in (
+                        "",
+                        "null",
+                        "none",
+                    ):
+                        mutable[field] = None
             if "ta_provider" in mutable:
                 mutable["ta_provider"] = normalize_ta_da_provider(
                     mutable.get("ta_provider")
@@ -483,9 +409,13 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
         if sending_arrangement and sending_arrangement not in valid_arrangements:
             errors["sending_arrangement"] = [
                 "Invalid sending arrangement. Choose Own Office, Another Office, "
-                "or Another Agency."
+                "or Agency."
             ]
-        if sending_arrangement and not sending_office_or_agency:
+        if (
+            sending_arrangement
+            and sending_arrangement != "ANOTHER_AGENCY"
+            and not sending_office_or_agency
+        ):
             errors["sending_office_or_agency"] = [
                 "Record the sending office name for the "
                 "selected sending arrangement."

@@ -19,6 +19,7 @@ from apps.foreign_visits.utils import (
     get_visit_category_distribution,
     get_visit_type_distribution,
     paginate_queryset,
+    resolve_sponsor_agency_name,
 )
 from apps.foreign_visits.nepali_date import (
     MONTH_NAMES_EN,
@@ -38,8 +39,8 @@ from .serializers import EmployeeSerializer
 ALLOWED_EMPLOYEE_ORDERINGS = {
     "id": "id",
     "-id": "-id",
-    "employee_id": "employee_id",
-    "-employee_id": "-employee_id",
+    "employee_id": "identity_id",
+    "-employee_id": "-identity_id",
     "full_name": "full_name",
     "-full_name": "-full_name",
     "designation": "designation",
@@ -57,7 +58,7 @@ ALLOWED_EMPLOYEE_ORDERINGS = {
 
 def get_employee_queryset(user):
     profile = get_user_profile(user)
-    base = Employee.objects.select_related("directorate")
+    base = Employee.objects.select_related("directorate", "identity")
 
     # Superusers and Admins can access all employees.
     if user.is_superuser or (
@@ -93,9 +94,9 @@ def apply_employee_filters(qs, params):
     search = (params.get("search") or params.get("q") or "").strip()
     if search:
         qs = qs.filter(
-            Q(employee_id__icontains=search)
+            Q(identity__employee_id__icontains=search)
             | Q(full_name__icontains=search)
-            | Q(pan_number__icontains=search)
+            | Q(identity__pan_number__icontains=search)
             | Q(designation__icontains=search)
             | Q(department__icontains=search)
             | Q(working_office__icontains=search)
@@ -105,7 +106,7 @@ def apply_employee_filters(qs, params):
 
     employee_id = (params.get("employee_id") or "").strip()
     if employee_id:
-        qs = qs.filter(employee_id__icontains=employee_id)
+        qs = qs.filter(identity__employee_id__icontains=employee_id)
 
     full_name = (params.get("full_name") or "").strip()
     if full_name:
@@ -138,7 +139,7 @@ def apply_employee_filters(qs, params):
     ordering = (params.get("ordering") or params.get("sort") or "").strip()
     order_field = ALLOWED_EMPLOYEE_ORDERINGS.get(ordering)
     if order_field:
-        return qs.order_by(order_field, "employee_id")
+        return qs.order_by(order_field, "identity_id")
     return qs.order_by("-id")
 
 
@@ -632,38 +633,55 @@ class EmployeeAnalyticsAPIView(APIView):
             for row in working_office_rows
         ]
 
-        # Agency-wise visit history.
-        agency_rows = list(
-            visits.values(
-                "agency_id",
-                "agency__name",
-                "agency__agency_type",
-                "agency__country",
+        # Agency-wise visit history derived from manual sponsor fields.
+        agency_buckets = {}
+        for arow in visits.order_by().values(
+            "sponsor_agency_name",
+            "sending_arrangement",
+            "sending_office_or_agency",
+            "duration_days",
+        ):
+            resolved = resolve_sponsor_agency_name(
+                arow["sponsor_agency_name"],
+                arow["sending_arrangement"],
+                arow["sending_office_or_agency"],
             )
-            .annotate(
-                visit_count=Count("id"),
-                total_days=Coalesce(Sum("duration_days"), 0),
-            )
-            .order_by("-visit_count", "agency__name")
-        )
+            if resolved:
+                resolved_name = resolved
+                key = ("named", resolved.casefold())
+            else:
+                resolved_name = "Not specified"
+                key = ("none", "")
+            bucket = agency_buckets.get(key)
+            if bucket is None:
+                bucket = {
+                    "agency_name": resolved_name,
+                    "visit_count": 0,
+                    "total_days": 0,
+                }
+                agency_buckets[key] = bucket
+            bucket["visit_count"] += 1
+            if arow["duration_days"] is not None:
+                bucket["total_days"] += int(arow["duration_days"])
+
         agency_stats = [
             {
-                "agency_id": row["agency_id"],
-                "agency_name": row["agency__name"] or "Not specified",
-                "agency_type": row["agency__agency_type"] or "",
-                "agency_country": row["agency__country"] or "",
-                "visit_count": row["visit_count"],
-                "total_days": row["total_days"],
-                "share_pct": round(row["visit_count"] / total_visits * 100, 1)
+                "agency_name": bucket["agency_name"],
+                "visit_count": bucket["visit_count"],
+                "total_days": bucket["total_days"],
+                "share_pct": round(bucket["visit_count"] / total_visits * 100, 1)
                 if total_visits
                 else 0,
                 "avg_duration_days": round(
-                    float(row["total_days"]) / row["visit_count"], 1
+                    float(bucket["total_days"]) / bucket["visit_count"], 1
                 )
-                if row["visit_count"]
+                if bucket["visit_count"]
                 else 0,
             }
-            for row in agency_rows
+            for bucket in sorted(
+                agency_buckets.values(),
+                key=lambda item: (-item["visit_count"], item["agency_name"].lower()),
+            )
         ]
 
         # TA/DA provider & category distribution.

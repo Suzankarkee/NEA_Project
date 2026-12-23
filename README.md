@@ -219,16 +219,14 @@ The frontend calls the API through `frontend/js/api.js`. When the app is served 
 
 Permissions are enforced by reusable DRF permission classes in `backend/apps/employees/permissions.py`, with queryset-level scoping in the employees, foreign visits, agencies, and dashboard views.
 
-### Data Model
+All requests read from and write to a central **PostgreSQL** database organized around six core models:
 
-| Model | App | Purpose and Key Fields |
-|---|---|---|
-| `Directorate` | `employees` | Organizational unit with unique `name`, unique `code`, and `is_active`. |
-| `Employee` | `employees` | Employee master record: `employee_id` (case-insensitive unique), `pan_number`, `full_name`, `designation`, `department`, `working_office`, `email`, `phone`, `directorate`, `is_active`. |
-| `UserProfile` | `employees` | One-to-one extension of Django's `User` storing portal `role` and optional `directorate`. Database constraints require a Directorate for `DIRECTORATE` users and no Directorate for `ADMIN` users. |
-| `Agency` | `foreign_visits` | Central agency/sponsor master: unique case-insensitive `name`, `agency_type`, `country`, contact fields, `is_active`, timestamps. |
-| `ForeignVisit` | `foreign_visits` | Travel record linked to an `Employee`, optional `Agency`, and `Directorate`. Stores sending arrangement, manual sponsor name, office snapshots, approval metadata, country, purpose, fiscal year, approved/actual dates, duration, TA/DA providers, legacy allowance fields, and remarks. Protected from invalid dates and provider combinations by database constraints. |
-| `ActivityLog` | `dashboard` | Audit entry with `user`, `action`, `model_name`, `object_id`, `description`, and `timestamp`. |
+- `Directorate` (`apps.employees`): Organizational units with unique name, code, and active status.
+- `EmployeeIdentity` (`apps.employees`): Normalized employee identity table containing only `employee_id` and `pan_number`.
+- `Employee` (`apps.employees`): Employee detail records linked 1:1 to `EmployeeIdentity` and to a `Directorate`.
+- `UserProfile` (`apps.employees`): Extends Django's `User` with `role` (`ADMIN` or `DIRECTORATE`) and an enforced `directorate` constraint for Directorate users.
+- `ForeignVisit` (`apps.foreign_visits`): Travel records linked to `Employee` and `Directorate`, storing approved/actual dates, duration, and TA/DA details.
+- `ActivityLog` (`apps.dashboard`): Audit trail of administrative and data actions.
 
 ---
 

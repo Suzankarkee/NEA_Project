@@ -1,10 +1,12 @@
 import csv
+import mimetypes
 from datetime import date
 from html import escape as html_escape
-from io import StringIO
+from io import BytesIO, StringIO
+from pathlib import PurePosixPath
 
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,7 +14,7 @@ from rest_framework.views import APIView
 from apps.dashboard.utils import log_activity
 from apps.employees.permissions import IsAdminOrDirectorate, get_user_profile
 
-from .models import Agency, ForeignVisit
+from .models import ForeignVisit
 from .nepali_date import (
     ad_to_bs_str,
     get_fiscal_year_bounds,
@@ -34,8 +36,10 @@ from .utils import (
     get_duration_thresholds,
     get_policy_db_values,
     get_policy_options,
+    get_sponsor_agency_options,
     normalize_visit_category_filter,
     paginate_queryset,
+    resolve_sponsor_agency_name,
 )
 
 ALLOWED_ORDERINGS = {
@@ -63,12 +67,12 @@ ALLOWED_ORDERINGS = {
     "-employee": "-employee__full_name",
     "employee_name": "employee__full_name",
     "-employee_name": "-employee__full_name",
-    "employee_id": "employee__employee_id",
-    "-employee_id": "-employee__employee_id",
-    "employee_eid": "employee__employee_id",
-    "-employee_eid": "-employee__employee_id",
-    "agency": "agency__name",
-    "-agency": "-agency__name",
+    "employee_id": "employee__identity__employee_id",
+    "-employee_id": "-employee__identity__employee_id",
+    "employee_eid": "employee__identity__employee_id",
+    "-employee_eid": "-employee__identity__employee_id",
+    "agency": "sponsor_agency_name",
+    "-agency": "-sponsor_agency_name",
     "purpose": "purpose",
     "-purpose": "-purpose",
     "remarks": "remarks",
@@ -106,9 +110,9 @@ def get_foreign_visit_queryset(user):
     profile = get_user_profile(user)
     base = ForeignVisit.objects.select_related(
         "employee",
+        "employee__identity",
         "employee__directorate",
         "directorate",
-        "agency",
     )
 
     # Superusers and Admins can access all foreign visits.
@@ -139,16 +143,16 @@ def apply_foreign_visit_filters(qs, params):
     search = (params.get("search") or params.get("q") or "").strip()
     if search:
         qs = qs.filter(
-            Q(employee__employee_id__icontains=search)
+            Q(employee__identity__employee_id__icontains=search)
             | Q(employee__full_name__icontains=search)
-            | Q(employee__pan_number__icontains=search)
+            | Q(employee__identity__pan_number__icontains=search)
             | Q(employee__designation__icontains=search)
             | Q(employee__working_office__icontains=search)
             | Q(working_office_snapshot__icontains=search)
             | Q(sending_office__icontains=search)
             | Q(directorate__name__icontains=search)
             | Q(country__icontains=search)
-            | Q(agency__name__icontains=search)
+            | Q(sponsor_agency_name__icontains=search)
             | Q(purpose__icontains=search)
             | Q(remarks__icontains=search)
             | Q(fiscal_year__icontains=search)
@@ -166,7 +170,7 @@ def apply_foreign_visit_filters(qs, params):
 
     employee_id = (params.get("employee_id") or "").strip()
     if employee_id:
-        qs = qs.filter(employee__employee_id__icontains=employee_id)
+        qs = qs.filter(employee__identity__employee_id__icontains=employee_id)
 
     employee_name = (params.get("employee_name") or "").strip()
     if employee_name:
@@ -175,19 +179,28 @@ def apply_foreign_visit_filters(qs, params):
     agency = (params.get("agency") or "").strip()
     if agency and agency.upper() != "ALL":
         if agency.lower() == "none":
-            qs = qs.filter(agency__isnull=True)
-        elif agency.isdigit():
-            qs = qs.filter(agency_id=int(agency))
+            qs = qs.filter(sponsor_agency_name="").filter(
+                ~Q(sending_arrangement="ANOTHER_AGENCY")
+                | Q(sending_office_or_agency="")
+            )
         else:
-            qs = qs.filter(agency__name__icontains=agency)
-
-    agency_type = (params.get("agency_type") or "").strip().upper()
-    if agency_type and agency_type != "ALL":
-        qs = qs.filter(agency__agency_type=agency_type)
+            qs = qs.filter(
+                Q(sponsor_agency_name__icontains=agency)
+                | Q(
+                    sending_arrangement="ANOTHER_AGENCY",
+                    sending_office_or_agency__icontains=agency,
+                )
+            )
 
     agency_name = (params.get("agency_name") or "").strip()
     if agency_name:
-        qs = qs.filter(agency__name__icontains=agency_name)
+        qs = qs.filter(
+            Q(sponsor_agency_name__icontains=agency_name)
+            | Q(
+                sending_arrangement="ANOTHER_AGENCY",
+                sending_office_or_agency__icontains=agency_name,
+            )
+        )
 
     working_office = (params.get("working_office") or "").strip()
     if working_office and working_office.upper() != "ALL":
@@ -583,6 +596,70 @@ class ForeignVisitDetailAPIView(APIView):
         return Response(status=204)
 
 
+class ForeignVisitDocumentAPIView(APIView):
+    """Serve an uploaded letter from disk, falling back to the DB copy."""
+
+    permission_classes = [IsAdminOrDirectorate]
+    DOCUMENT_FIELDS = {
+        "nomination_letter": "nomination_letter",
+        "departure_approval_letter": "departure_approval_letter",
+    }
+
+    def get(self, request, pk, document):
+        field_name = self.DOCUMENT_FIELDS.get(document)
+        if field_name is None:
+            return Response({"error": "Document not found"}, status=404)
+
+        visit = (
+            get_foreign_visit_queryset(request.user)
+            .filter(pk=pk)
+            .first()
+        )
+        if visit is None:
+            return Response({"error": "Foreign visit not found"}, status=404)
+
+        field_file = getattr(visit, field_name)
+        filename = ""
+        if field_file and getattr(field_file, "name", ""):
+            filename = PurePosixPath(field_file.name).name
+
+        # Prefer the on-disk copy, then fall back to the database copy.
+        if field_file and getattr(field_file, "name", ""):
+            try:
+                if field_file.storage.exists(field_file.name):
+                    stored = field_file.storage.open(field_file.name, "rb")
+                    content_type = (
+                        mimetypes.guess_type(filename)[0]
+                        or "application/octet-stream"
+                    )
+                    return FileResponse(
+                        stored,
+                        content_type=content_type,
+                        filename=filename,
+                        as_attachment=False,
+                    )
+            except OSError:
+                pass
+
+        data = getattr(visit, f"{field_name}_data", None)
+        if data:
+            content = bytes(data)
+            if not filename:
+                filename = f"{field_name}.bin"
+            content_type = (
+                mimetypes.guess_type(filename)[0]
+                or "application/octet-stream"
+            )
+            return FileResponse(
+                BytesIO(content),
+                content_type=content_type,
+                filename=filename,
+                as_attachment=False,
+            )
+
+        return Response({"error": "Document not found"}, status=404)
+
+
 class ForeignVisitOptionsAPIView(APIView):
     """Return configured dropdown options driven by backend settings and DB."""
 
@@ -611,6 +688,7 @@ class ForeignVisitOptionsAPIView(APIView):
         policy_options = get_policy_options(
             get_policy_db_values(options_visits)
         )
+        sponsor_agency_names = get_sponsor_agency_options(options_visits)
         return Response(
             {
                 "duration_thresholds": get_duration_thresholds(),
@@ -693,11 +771,7 @@ class ForeignVisitOptionsAPIView(APIView):
                     options_visits.values_list("country", flat=True).distinct()
                 ),
                 "visited_countries": visited_countries,
-                "agencies": list(
-                    Agency.objects.order_by("name").values(
-                        "id", "name", "agency_type", "country"
-                    )
-                ),
+                "sponsor_agency_names": sponsor_agency_names,
                 "today_ad": timezone.localdate().isoformat(),
                 "today_bs": ad_to_bs_str(timezone.localdate()),
                 "current_fiscal_year": derive_fiscal_year(timezone.localdate()),
@@ -708,10 +782,6 @@ class ForeignVisitOptionsAPIView(APIView):
                     {"value": "NEA", "label": "NEA"},
                     {"value": "OTHER_AGENCY", "label": "Agency"},
                     {"value": "NONE", "label": "None (Self-sponsored)"},
-                ],
-                "agency_types": [
-                    {"value": val, "label": label}
-                    for val, label in Agency.AgencyType.choices
                 ],
                 "fiscal_years": sorted(
                     {
@@ -791,10 +861,10 @@ def _export_rows(visits):
                 visit.sending_office,
                 visit.sending_arrangement_label,
                 visit.sending_office_or_agency,
-                (
-                    visit.agency.name
-                    if visit.agency_id
-                    else (visit.sponsor_agency_name or "")
+                resolve_sponsor_agency_name(
+                    visit.sponsor_agency_name,
+                    visit.sending_arrangement,
+                    visit.sending_office_or_agency,
                 ),
                 visit.country,
                 visit.fiscal_year,

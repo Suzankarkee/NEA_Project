@@ -134,24 +134,28 @@
         return data;
     }
 
+    function serializeBody(body) {
+        return body instanceof FormData ? body : JSON.stringify(body);
+    }
+
     function post(endpoint, body = {}) {
         return request(endpoint, {
             method: "POST",
-            body: JSON.stringify(body)
+            body: serializeBody(body)
         });
     }
 
     function put(endpoint, body = {}) {
         return request(endpoint, {
             method: "PUT",
-            body: JSON.stringify(body)
+            body: serializeBody(body)
         });
     }
 
     function patch(endpoint, body = {}) {
         return request(endpoint, {
             method: "PATCH",
-            body: JSON.stringify(body)
+            body: serializeBody(body)
         });
     }
 
@@ -209,17 +213,6 @@
         });
     }
 
-    function mapAgency(agency) {
-        if (!agency) return agency;
-        return Object.assign({}, agency, {
-            typeLabel: agency.agency_type_label || agency.agency_type || "Other",
-            visitCount: agency.visit_count || 0,
-            employeeCount: agency.employee_count || 0,
-            isActive: agency.is_active !== undefined ? Boolean(agency.is_active) : true,
-            createdAt: agency.created_at || null
-        });
-    }
-
     function extractResults(payload) {
         if (Array.isArray(payload)) {
             return { items: payload, meta: null };
@@ -266,7 +259,6 @@
         mapVisit,
         mapDirectorate,
         mapActivity,
-        mapAgency,
         extractResults,
         buildQuery
     };

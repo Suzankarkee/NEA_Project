@@ -411,7 +411,6 @@
       /^[A-Za-z\u00C0-\u024F\u0900-\u097F][A-Za-z\u00C0-\u024F\u0900-\u097F\s.'(),&-]{1,99}$/,
     phoneCode: /^\+[1-9]\d{0,2}(?:-\d{1,4})?$/,
     phoneNumber: /^\d{9,11}$/,
-    agencyType: /^[A-Z][A-Z_]{1,29}$/,
     status: /^(true|false)$/,
     freeText255:
       /^[A-Za-z0-9\u00C0-\u024F\u0900-\u097F][A-Za-z0-9\u00C0-\u024F\u0900-\u097F\s.,;:&()\/#'"!?%+\-_]{0,254}$/,

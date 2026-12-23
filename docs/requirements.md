@@ -30,7 +30,7 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 
 | ID | Requirement |
 |----|-------------|
-| EMP-01 | Maintain employee master records: Employee ID (EID), PAN number, full name, designation, department, working office, email, phone, directorate, active status. |
+| EMP-01 | Maintain a normalized employee identity table containing only Employee ID (EID) and PAN number, linked 1:1 to employee detail records (full name, designation, department, working office, email, phone, directorate, active status). |
 | EMP-02 | EID and PAN are unique (case-insensitive) and normalized to uppercase / trimmed on save. |
 | EMP-03 | CRUD endpoints: `GET/POST /api/employees/`, `GET/PUT/PATCH /api/employees/<id>/`. |
 | EMP-04 | Employee search supports filtering by name, EID, PAN, designation, department, working office, directorate. |
@@ -41,7 +41,7 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 
 | ID | Requirement |
 |----|-------------|
-| FV-01 | Record foreign visits: employee, agency (optional FK), directorate, sending office snapshot, working office snapshot, sending arrangement, sponsor agency name, visit category, policy reference, approving authority, approval reference, country, purpose, fiscal year, approved/actual departure and arrival dates, duration, TA/DA providers, allowance fields, remarks. |
+| FV-01 | Record foreign visits: employee, directorate, sending office snapshot, working office snapshot, sending arrangement, manual sponsor agency name, visit category, policy reference, approving authority, approval reference, country, purpose, fiscal year, approved/actual departure and arrival dates, duration, TA/DA providers, allowance fields, remarks. |
 | FV-02 | Date integrity: approved arrival ≥ approved departure; actual arrival ≥ actual departure (when both provided). Enforced by DB check constraints and frontend validation. |
 | FV-03 | Duration auto-calculated from actual dates first, then approved dates (arrival − departure, non-inclusive) when not manually provided. |
 | FV-04 | Fiscal year auto-derived from departure date using Nepali calendar conversion when omitted. |
@@ -57,8 +57,8 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 |----|-------------|
 | DSH-01 | Admin dashboard: system-wide summary cards (total visits, employees, directorates, countries), directorate breakdown, recent activities. |
 | DSH-02 | Directorate dashboard: summary cards scoped to own directorate (total visits, total employees, current FY visits). |
-| DSH-03 | Insights page: charts and filters across dates, employee, agency, directorate; PDF/Excel export. |
-| DSH-04 | Employee BI page (`employee-bi.html`): per-employee foreign-visit analytics — KPIs, fiscal-year/monthly/duration/country/office/TA-DA/provider distributions, sending offices, agency stats, full visit history. |
+| DSH-03 | Insights page: charts and filters across dates, employee, sponsor agency, directorate; PDF/Excel export. |
+| DSH-04 | Employee BI page (`employee-bi.html`): per-employee foreign-visit analytics — KPIs, fiscal-year/monthly/duration/country/office/TA-DA/provider distributions, sending offices, sponsor agency stats, full visit history. |
 | DSH-05 | Data restricted by role/directorate on every API request. |
 
 ### 2.5 Directorate Account Administration (Admin only)
@@ -70,22 +70,14 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 | DIR-03 | Reset Directorate user passwords (`/api/employees/directorates/<pk>/reset-password/`). |
 | DIR-04 | Admin-only endpoints; Directorate users cannot access. |
 
-### 2.6 Agencies
-
-| ID | Requirement |
-|----|-------------|
-| AGY-01 | Central Agency master: name (unique), type, country, email, phone, website, address, description, active status. |
-| AGY-02 | CRUD: `GET/POST /api/agencies/`, `GET/PUT/PATCH /api/agencies/<pk>/`, analytics `GET /api/agencies/<pk>/analytics/`. |
-| AGY-03 | Phone must include country code (e.g. `+977 9841000000`). |
-
-### 2.7 Audit & Activity Logging
+### 2.6 Audit & Activity Logging
 
 | ID | Requirement |
 |----|-------------|
 | AUD-01 | `ActivityLog` model records key administrative and record-level actions (create/update/delete, login, password reset, directorate account changes). |
 | AUD-02 | `GET /api/dashboard/activities/` exposes recent activity; Admins have full visibility. |
 
-### 2.8 Reporting & Export
+### 2.7 Reporting & Export
 
 | ID | Requirement |
 |----|-------------|

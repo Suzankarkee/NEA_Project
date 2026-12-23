@@ -96,7 +96,6 @@ APP_PAGES = (
     "/admin.html",
     "/create-directorate.html",
     "/activity-logs.html",
-    "/agencies.html",
     "/employee-bi.html",
 )
 
@@ -108,7 +107,6 @@ STATIC_ASSETS = (
     "/js/employees.js",
     "/js/foreign-visits.js",
     "/js/insights.js",
-    "/js/agencies.js",
     "/js/employee-bi.js",
     "/js/charts.js",
     "/js/nepali-date.js",
@@ -286,11 +284,6 @@ class AuthenticatedUser(HttpUser):
     @task(1)
     def activity_logs(self):
         self.client.get("/api/dashboard/activities/?limit=1000")
-
-    @tag("auth", "agencies")
-    @task(1)
-    def agencies_list(self):
-        self.client.get("/api/agencies/?page=1&page_size=20")
 
     @tag("auth", "admin")
     @task(1)

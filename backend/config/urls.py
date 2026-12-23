@@ -19,12 +19,18 @@ urlpatterns = [
     # CSRF cookie initialization for the frontend
     path('api/csrf/', csrf_cookie, name='csrf-cookie'),
 
-    # Employee, Foreign Visit, and Agency API endpoints
+    # Employee and Foreign Visit API endpoints
     path('api/employees/', include('apps.employees.urls')),
     path('api/foreign-visits/', include('apps.foreign_visits.urls')),
-    path('api/agencies/', include('apps.foreign_visits.agency_urls')),
     # Dashboard Endpoints
     path('api/dashboard/', include('apps.dashboard.urls')),
+
+    # Serve uploaded media files (nomination / departure letters)
+    re_path(
+        r'^media/(?P<path>.+)$',
+        serve,
+        {'document_root': settings.MEDIA_ROOT},
+    ),
 
     # Serve static frontend pages and assets (same-origin for Cloudflare Tunnel)
     re_path(

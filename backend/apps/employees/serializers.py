@@ -1,10 +1,12 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import Employee
+from .models import Employee, EmployeeIdentity
 
 
 class EmployeeSerializer(serializers.ModelSerializer):
+    employee_id = serializers.CharField(max_length=20)
+    pan_number = serializers.CharField(max_length=10)
     directorate_name = serializers.CharField(
         source="directorate.name",
         read_only=True,
@@ -44,9 +46,11 @@ class EmployeeSerializer(serializers.ModelSerializer):
         normalized = self._normalize(value).upper()
         if not normalized:
             raise serializers.ValidationError("Employee ID (EID) is required.")
-        duplicates = Employee.objects.filter(employee_id__iexact=normalized)
-        if self.instance is not None:
-            duplicates = duplicates.exclude(pk=self.instance.pk)
+        duplicates = EmployeeIdentity.objects.filter(
+            employee_id__iexact=normalized
+        )
+        if self.instance is not None and self.instance.identity_id:
+            duplicates = duplicates.exclude(pk=self.instance.identity_id)
         if duplicates.exists():
             raise serializers.ValidationError(
                 f"An employee with EID '{normalized}' already exists."
@@ -57,9 +61,11 @@ class EmployeeSerializer(serializers.ModelSerializer):
         normalized = self._normalize(value)
         if not normalized:
             raise serializers.ValidationError("PAN number is required.")
-        duplicates = Employee.objects.filter(pan_number__iexact=normalized)
-        if self.instance is not None:
-            duplicates = duplicates.exclude(pk=self.instance.pk)
+        duplicates = EmployeeIdentity.objects.filter(
+            pan_number__iexact=normalized
+        )
+        if self.instance is not None and self.instance.identity_id:
+            duplicates = duplicates.exclude(pk=self.instance.identity_id)
         if duplicates.exists():
             raise serializers.ValidationError(
                 f"An employee with PAN '{normalized}' already exists."

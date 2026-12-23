@@ -146,19 +146,7 @@ When frontend is served from the same origin as Django (production), endpoints a
 
 ---
 
-## 5. Agencies
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/agencies/` | List agencies |
-| POST | `/api/agencies/` | Create agency |
-| GET | `/api/agencies/<pk>/` | Agency detail |
-| PUT/PATCH | `/api/agencies/<pk>/` | Update agency |
-| GET | `/api/agencies/<pk>/analytics/` | Agency analytics |
-
----
-
-## 6. Dashboard
+## 5. Dashboard
 
 | Method | Endpoint | Description | Access |
 |--------|----------|-------------|--------|
@@ -170,7 +158,7 @@ When frontend is served from the same origin as Django (production), endpoints a
 
 ---
 
-## 7. Django Admin
+## 6. Django Admin
 
 | Endpoint | Description |
 |----------|-------------|
@@ -178,7 +166,7 @@ When frontend is served from the same origin as Django (production), endpoints a
 
 ---
 
-## 8. Role Scoping Rules
+## 7. Role Scoping Rules
 
 - `ADMIN` / superuser: organization-wide access to all employees, visits, directorates, activities.
 - `DIRECTORATE`: access limited to their assigned `directorate_id`; visits require both `foreign_visits__directorate_id` and `employee__directorate_id` to match.
@@ -187,7 +175,7 @@ Every API request enforces scoping server-side (see `get_user_profile`, `get_emp
 
 ---
 
-## 9. Error Responses
+## 8. Error Responses
 
 Validation errors return HTTP 400 with field-level detail:
 ```json
