@@ -70,5 +70,5 @@ Then type users + spawn rate in the Locust GUI and click **Start**.
 ## Notes
 
 - Press **Stop** / `Ctrl+C` between tests — only one Locust process at a time.
-- Dev DB has limited data (~21 visits, 13 employees, 2 agencies) and Django `runserver` is single-process, so results reflect dev overhead rather than large-scale production capacity.
+- Dev DB has limited data (~21 visits, 13 employees) and Django `runserver` is single-process, so results reflect dev overhead rather than large-scale production capacity.
 - For realistic production numbers, test against Gunicorn + PostgreSQL, not `runserver`.

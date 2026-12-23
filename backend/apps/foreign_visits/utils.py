@@ -1,4 +1,4 @@
-"""Shared domain helpers for ForeignVisit, Agency, filtering, pagination, and BI."""
+"""Shared domain helpers for ForeignVisit, filtering, pagination, and BI."""
 
 import math
 import re
@@ -86,7 +86,7 @@ VISIT_TYPE_TA_DA_PAIRS = {
 SENDING_ARRANGEMENT_LABELS = {
     "OWN_OFFICE": "Own Office",
     "ANOTHER_OFFICE": "Another Office",
-    "ANOTHER_AGENCY": "Another Agency",
+    "ANOTHER_AGENCY": "Agency",
     "": "Not recorded / Legacy",
 }
 
@@ -153,6 +153,52 @@ def get_policy_options(extra_values_by_key=None) -> dict:
 def normalize_whitespace(value: str) -> str:
     """Trim leading/trailing whitespace and collapse internal runs of spaces."""
     return re.sub(r"\s+", " ", (value or "").strip())
+
+
+def resolve_sponsor_agency_name(
+    sponsor_agency_name: str = "",
+    sending_arrangement: str = "",
+    sending_office_or_agency: str = "",
+) -> str:
+    """Resolve the displayed sponsor/agency name from manual visit fields.
+
+    Manual ``sponsor_agency_name`` takes priority. Visits recorded with the
+    Agency sending arrangement fall back to the recorded sender name.
+    """
+    sponsor = normalize_whitespace(sponsor_agency_name or "")
+    if sponsor:
+        return sponsor
+    if (sending_arrangement or "").strip().upper() == "ANOTHER_AGENCY":
+        return normalize_whitespace(sending_office_or_agency or "")
+    return ""
+
+
+def count_sponsor_agencies(queryset) -> int:
+    """Count distinct non-empty sponsor/agency names in a visit queryset."""
+    names = set()
+    for sponsor, arrangement, sender in queryset.order_by().values_list(
+        "sponsor_agency_name",
+        "sending_arrangement",
+        "sending_office_or_agency",
+    ):
+        name = resolve_sponsor_agency_name(sponsor, arrangement, sender)
+        if name:
+            names.add(name.casefold())
+    return len(names)
+
+
+def get_sponsor_agency_options(queryset) -> list[str]:
+    """Return sorted unique manual sponsor/agency names present in visits."""
+    seen = {}
+    for sponsor, arrangement, sender in queryset.order_by().values_list(
+        "sponsor_agency_name",
+        "sending_arrangement",
+        "sending_office_or_agency",
+    ):
+        name = resolve_sponsor_agency_name(sponsor, arrangement, sender)
+        if name:
+            seen.setdefault(name.casefold(), name)
+    return sorted(seen.values(), key=lambda value: value.casefold())
 
 
 def derive_ta_da_category(ta_provider: str, da_provider: str) -> str:

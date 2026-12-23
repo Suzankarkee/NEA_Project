@@ -1,8 +1,8 @@
 /// <reference types="cypress" />
 
 describe("NEA Foreign Visit Portal — Frontend E2E", () => {
-  const adminUsername = "selenium_admin";
-  const adminPassword = "SeleniumPass123!";
+  const adminUsername = "nea_selenium";
+  const adminPassword = "nea12345";
 
   beforeEach(() => {
     // Log in via the Django API and capture the session cookie.

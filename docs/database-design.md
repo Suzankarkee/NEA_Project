@@ -8,8 +8,10 @@ This document describes the PostgreSQL schema, core models, relationships, and c
 
 ```text
 Directorate 1──< Employee 1──< ForeignVisit
-                 ↑              ↑
-            UserProfile        Agency (optional FK, 1──<)
+                 ↑      │
+            UserProfile │ 1:1
+                  │     ▼
+                  │  EmployeeIdentity (EID, PAN)
                   │
                   │ 1:1
                   ▼
@@ -17,10 +19,10 @@ Directorate 1──< Employee 1──< ForeignVisit
 ```
 
 - `Directorate` — organizational unit (e.g. Transmission, Distribution).
-- `Employee` — master record linked to one `Directorate`.
+- `EmployeeIdentity` — normalized identity table containing only `employee_id` (EID, primary key) and `pan_number`.
+- `Employee` — employee detail record linked 1:1 to `EmployeeIdentity` and to one `Directorate`.
 - `UserProfile` — extends Django `User` with `role` (`ADMIN`/`DIRECTORATE`) and an enforced `directorate`.
-- `ForeignVisit` — travel record linked to `Employee`, `Directorate`, and optionally `Agency`.
-- `Agency` — central master of sponsoring/travel agencies.
+- `ForeignVisit` — travel record linked to `Employee` and `Directorate`; sponsor/agency names are recorded as free text on the visit.
 - `ActivityLog` — audit trail of administrative and data actions.
 
 ---
@@ -39,13 +41,28 @@ Ordering: by `name`.
 
 ---
 
-### 2.2 `Employee` (`apps.employees`)
+### 2.2 `EmployeeIdentity` (`apps.employees`)
+
+This normalized table stores only the employee identifier fields.
 
 | Field | Type | Constraints | Notes |
 |-------|------|-------------|-------|
-| `employee_id` | CharField(20) | unique (case-insensitive) | Employee ID (EID), normalized uppercase |
-| `directorate` | FK → Directorate | PROTECT, not null | Assigned directorate |
+| `employee_id` | CharField(20) | primary key, unique (case-insensitive) | Employee ID (EID), normalized uppercase |
 | `pan_number` | CharField(10) | unique (case-insensitive) | PAN number |
+
+Constraints:
+- Unique EID (case-insensitive): `employee_employee_id_ci_unique`
+- Unique PAN (case-insensitive): `employee_pan_ci_unique`
+- Unique EID + PAN pair (case-insensitive): `employee_eid_pan_ci_unique`
+
+---
+
+### 2.3 `Employee` (`apps.employees`)
+
+| Field | Type | Constraints | Notes |
+|-------|------|-------------|-------|
+| `identity` | OneToOne → EmployeeIdentity | CASCADE, not null | Links employee details to the unique EID/PAN row |
+| `directorate` | FK → Directorate | PROTECT, not null | Assigned directorate |
 | `full_name` | CharField(255) | not null | Employee full name |
 | `designation` | CharField(100) | not null | Job designation |
 | `department` | CharField(255) | blank, default='' | Department |
@@ -56,15 +73,11 @@ Ordering: by `name`.
 
 Indexes: `full_name`, `working_office`, `department`.
 
-Constraints:
-- Unique EID (case-insensitive): `employee_employee_id_ci_unique`
-- Unique PAN (case-insensitive): `employee_pan_ci_unique`
-
-`clean()` normalizes `employee_id` to uppercase/trim and `pan_number` to trim; raises validation errors for duplicates.
+`Employee` exposes `employee_id` and `pan_number` properties backed by its `EmployeeIdentity`. The API and forms still accept these fields and synchronize the identity row; normalizing EID to uppercase/trim and PAN to trim happens on save.
 
 ---
 
-### 2.3 `UserProfile` (`apps.employees`)
+### 2.4 `UserProfile` (`apps.employees`)
 
 | Field | Type | Constraints | Notes |
 |-------|------|-------------|-------|
@@ -80,26 +93,6 @@ Constraint `userprofile_role_directorate_consistency`:
 
 ---
 
-### 2.4 `Agency` (`apps.foreign_visits`)
-
-| Field | Type | Constraints | Notes |
-|-------|------|-------------|-------|
-| `name` | CharField(255) | unique (case-insensitive) | Agency name |
-| `agency_type` | CharField(30) | choices, default=`OTHER` | Donor / Government / INTL_ORG / PRIVATE_VENDOR / UNIVERSITY / CONSULTANT / NGO / OTHER |
-| `country` | CharField(100) | blank | Canonicalized country |
-| `email` | EmailField(255) | blank | |
-| `phone` | CharField(50) | blank | Must include country code (e.g. `+977 9841000000`) |
-| `website` | URLField(255) | blank | |
-| `address` | TextField | blank | |
-| `description` | TextField | blank | |
-| `is_active` | BooleanField | default=True | |
-| `created_at` | DateTimeField | auto_now_add | |
-| `updated_at` | DateTimeField | auto_now | |
-
-Ordering: by `name`. Indexes: `agency_type`, `country`.
-
----
-
 ### 2.5 `ForeignVisit` (`apps.foreign_visits`)
 
 Key fields:
@@ -107,17 +100,20 @@ Key fields:
 | Field | Type | Constraints | Notes |
 |-------|------|-------------|-------|
 | `employee` | FK → Employee | PROTECT, not null | Related name `foreign_visits` |
-| `agency` | FK → Agency | PROTECT, null, blank | Optional central agency link |
 | `directorate` | FK → Directorate | PROTECT, not null | Visit's own directorate (for scoping) |
 | `sending_office` | CharField(255) | not null | Snapshot of sending directorate name |
 | `working_office_snapshot` | CharField(255) | blank | Employee's working office at time of visit |
-| `sending_arrangement` | CharField(20) | choices, blank | Own Office / Another Office / Another Agency |
-| `sponsor_agency_name` | CharField(255) | blank | Manual sponsor name when not in Agency master |
+| `sending_arrangement` | CharField(20) | choices, blank | Own Office / Another Office / Agency |
+| `sponsor_agency_name` | CharField(255) | blank | Manual sponsor/agency name |
 | `sending_office_or_agency` | CharField(255) | blank | Free-text sending office/agency |
 | `visit_category` | CharField(255) | blank | Configurable category |
 | `policy_reference` | CharField(255) | blank | Policy/regulation reference |
 | `approving_authority` | CharField(255) | blank | Approving authority |
 | `approval_reference` | CharField(255) | blank | Approval reference / doc number |
+| `nomination_letter` | FileField | null, blank | Nomination letter stored in media storage |
+| `departure_approval_letter` | FileField | null, blank | Departure approval letter stored in media storage |
+| `nomination_letter_data` | BinaryField | null, blank | Database fallback copy of the nomination letter |
+| `departure_approval_letter_data` | BinaryField | null, blank | Database fallback copy of the departure approval letter |
 | `country` | CharField(100) | not null | Destination country (canonicalized) |
 | `purpose` | TextField | blank | Visit purpose |
 | `fiscal_year` | CharField(20) | blank | Nepali fiscal year (auto-derived) |
@@ -171,8 +167,8 @@ Audit trail model (see `apps/dashboard/models.py`). Records administrative and d
 | Directorate | UserProfile | 1:N | `Directorate.users` |
 | Directorate | ForeignVisit | 1:N | `Directorate.foreign_visits` |
 | Django User | UserProfile | 1:1 | `user.profile` |
+| EmployeeIdentity | Employee | 1:1 | `Employee.identity` / `EmployeeIdentity.employee` |
 | Employee | ForeignVisit | 1:N | `Employee.foreign_visits` |
-| Agency | ForeignVisit | 1:N | `Agency.foreign_visits` (optional) |
 
 ---
 

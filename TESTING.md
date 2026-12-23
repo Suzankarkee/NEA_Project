@@ -21,9 +21,9 @@ pip install -r requirements-test.txt
 ### Create a test superuser
 ```bash
 cd /home/samiee/NEA_Project/backend
-python3 manage.py createsuperuser --username selenium_admin --email admin@example.com
+python3 manage.py createsuperuser --username nea_selenium --email admin@example.com
 ```
-(Set password to `SeleniumPass123!` or update the test file.)
+(Set password to `nea12345`.)
 
 ### Run the Selenium tests
 ```bash
@@ -34,8 +34,6 @@ python3 manage.py test apps.foreign_visits.tests_selenium
 ### What the Selenium tests cover
 | Test | What it checks |
 |------|----------------|
-| `AgencyAdminSeleniumTest.test_admin_agency_list_shows_website_column` | Django Admin agencies list shows the **Website** column |
-| `AgencyAdminSeleniumTest.test_admin_create_agency_with_website` | Can create an agency via Admin with a website URL |
 | `FrontendVisitSeleniumTest.test_add_visit_with_past_dates` | Can enter approved dates in the past (e.g. Dec 15 when today is Dec 26) |
 | `FrontendVisitSeleniumTest.test_future_actual_date_is_rejected` | Future actual dates are blocked with a validation error |
 | `InsightsSeleniumTest.test_insights_graphs_render` | Insights page renders SVG graphs |
@@ -103,7 +101,7 @@ npx cypress run
 - Make sure Chrome is installed and its version matches ChromeDriver. `webdriver-manager` usually handles this.
 
 **Selenium: Tests fail on login**
-- Make sure you created the `selenium_admin` superuser with password `SeleniumPass123!`.
+- Make sure you created the `nea_selenium` superuser with password `nea12345`.
 
 **Cypress: `ECONNREFUSED localhost:8000`**
 - Start the Django dev server first: `python3 manage.py runserver`

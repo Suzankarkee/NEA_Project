@@ -5,7 +5,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
-from apps.foreign_visits.models import Agency, ForeignVisit
+from apps.foreign_visits.models import ForeignVisit
 
 from .models import Directorate, Employee, UserProfile
 
@@ -108,21 +108,13 @@ class EmployeeAPIBITests(APITestCase):
             department="Grid",
             working_office="Pokhara Office",
         )
-        self.agency_adb = Agency.objects.create(
-            name="Asian Development Bank",
-            agency_type="DONOR",
-            country="Philippines",
-        )
-        self.agency_jica = Agency.objects.create(
-            name="JICA",
-            agency_type="INTERNATIONAL_ORG",
-            country="Japan",
-        )
+        self.agency_adb = "Asian Development Bank"
+        self.agency_jica = "JICA"
         self.visit_a1 = ForeignVisit.objects.create(
             employee=self.employee_a1,
             directorate=self.directorate_a,
             sending_office=self.directorate_a.name,
-            agency=self.agency_jica,
+            sponsor_agency_name=self.agency_jica,
             country="Japan",
             visit_from=date(2025, 7, 20),
             visit_to=date(2025, 7, 26),
@@ -135,7 +127,7 @@ class EmployeeAPIBITests(APITestCase):
             employee=self.employee_a1,
             directorate=self.directorate_a,
             sending_office=self.directorate_a.name,
-            agency=self.agency_adb,
+            sponsor_agency_name=self.agency_adb,
             country="Japan",
             visit_from=date(2025, 8, 1),
             visit_to=date(2025, 8, 4),
@@ -148,7 +140,7 @@ class EmployeeAPIBITests(APITestCase):
             employee=self.employee_a1,
             directorate=self.directorate_a,
             sending_office=self.directorate_a.name,
-            agency=self.agency_adb,
+            sponsor_agency_name=self.agency_adb,
             country="India",
             visit_from=date(2025, 5, 1),
             visit_to=date(2025, 5, 8),
@@ -161,7 +153,7 @@ class EmployeeAPIBITests(APITestCase):
             employee=self.employee_b1,
             directorate=self.directorate_b,
             sending_office=self.directorate_b.name,
-            agency=self.agency_adb,
+            sponsor_agency_name=self.agency_adb,
             country="United Kingdom",
             visit_from=date(2025, 9, 1),
             visit_to=date(2025, 9, 6),

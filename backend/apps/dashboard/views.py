@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.employees.models import Directorate, Employee
 from apps.employees.permissions import IsAdminOrDirectorate, get_user_profile
-from apps.foreign_visits.models import Agency, ForeignVisit
+from apps.foreign_visits.models import ForeignVisit
 from apps.foreign_visits.nepali_date import (
     MONTH_NAMES_EN,
     MONTH_NAMES_NP,
@@ -26,6 +26,7 @@ from apps.foreign_visits.utils import (
     VISIT_TYPE_LABELS,
     VISIT_TYPE_TA_DA_PAIRS,
     canonicalize_country,
+    count_sponsor_agencies,
     derive_fiscal_year,
     get_approval_reference_distribution,
     get_approving_authority_distribution,
@@ -35,9 +36,11 @@ from apps.foreign_visits.utils import (
     get_policy_reference_distribution,
     get_sending_arrangement_distribution,
     get_sending_office_or_agency_distribution,
+    get_sponsor_agency_options,
     get_ta_da_distribution,
     get_visit_category_distribution,
     get_visit_type_distribution,
+    resolve_sponsor_agency_name,
 )
 from apps.foreign_visits.views import apply_foreign_visit_filters
 
@@ -64,7 +67,6 @@ def get_dashboard_querysets(user):
             ForeignVisit.objects.select_related(
                 "employee",
                 "directorate",
-                "agency",
             ),
         )
 
@@ -83,7 +85,6 @@ def get_dashboard_querysets(user):
             ForeignVisit.objects.select_related(
                 "employee",
                 "directorate",
-                "agency",
             ).filter(
                 directorate_id=directorate_id,
                 employee__directorate_id=directorate_id,
@@ -130,11 +131,6 @@ class DashboardAPIView(APIView):
             employees_travelled=Count("employee_id", distinct=True),
             total_days=Coalesce(Sum("duration_days"), 0),
             unique_countries=Count("country", distinct=True),
-            agencies_engaged=Count(
-                "agency_id",
-                filter=Q(agency_id__isnull=False),
-                distinct=True,
-            ),
             upcoming_visits=Count("id", filter=Q(visit_from__gt=today)),
             ongoing_visits=Count(
                 "id",
@@ -142,6 +138,7 @@ class DashboardAPIView(APIView):
             ),
             completed_visits=Count("id", filter=Q(visit_to__lt=today)),
         )
+        agencies_engaged = count_sponsor_agencies(visits)
 
         return Response({
             "total_employees": total_employees,
@@ -154,7 +151,7 @@ class DashboardAPIView(APIView):
             "total_employees_travelled": agg["employees_travelled"],
             "total_days_abroad": agg["total_days"],
             "unique_countries_visited": agg["unique_countries"],
-            "total_agencies_engaged": agg["agencies_engaged"],
+            "total_agencies_engaged": agencies_engaged,
             "current_fiscal_year": derive_fiscal_year(today),
         })
 
@@ -175,11 +172,6 @@ class OrganizationAnalyticsAPIView(APIView):
             employees_travelled=Count("employee_id", distinct=True),
             total_days=Coalesce(Sum("duration_days"), 0),
             unique_countries=Count("country", distinct=True),
-            agencies_engaged=Count(
-                "agency_id",
-                filter=Q(agency_id__isnull=False),
-                distinct=True,
-            ),
             upcoming_visits=Count("id", filter=Q(visit_from__gt=today)),
             ongoing_visits=Count(
                 "id",
@@ -187,6 +179,7 @@ class OrganizationAnalyticsAPIView(APIView):
             ),
             completed_visits=Count("id", filter=Q(visit_to__lt=today)),
         )
+        agencies_engaged = count_sponsor_agencies(filtered_visits)
 
         total_visits = agg["total_visits"]
         employees_travelled = agg["employees_travelled"]
@@ -329,7 +322,7 @@ class OrganizationAnalyticsAPIView(APIView):
             .values(
                 "country",
                 "employee_id",
-                "employee__employee_id",
+                "employee__identity__employee_id",
                 "employee__full_name",
             )
             .annotate(visit_count=Count("id"))
@@ -340,7 +333,7 @@ class OrganizationAnalyticsAPIView(APIView):
             country_employees_map.setdefault(emp_row["country"], []).append(
                 {
                     "id": emp_row["employee_id"],
-                    "employee_id": emp_row["employee__employee_id"],
+                    "employee_id": emp_row["employee__identity__employee_id"],
                     "full_name": emp_row["employee__full_name"],
                     "visit_count": emp_row["visit_count"],
                 }
@@ -467,16 +460,11 @@ class OrganizationAnalyticsAPIView(APIView):
                 else 0
             )
 
-        # Agency-wise visit statistics aligned with ForeignVisitSerializer.get_agency_name
-        # (FK Agency -> manual sponsor_agency_name -> sending_office_or_agency for ANOTHER_AGENCY).
+        # Agency-wise visit statistics derived from manual sponsor fields.
         agency_buckets = {}
         for vrow in (
             filtered_visits.order_by()
             .values(
-                "agency_id",
-                "agency__name",
-                "agency__agency_type",
-                "agency__country",
                 "sponsor_agency_name",
                 "sending_arrangement",
                 "sending_office_or_agency",
@@ -484,37 +472,22 @@ class OrganizationAnalyticsAPIView(APIView):
                 "duration_days",
             )
         ):
-            if vrow["agency_id"]:
-                resolved_name = (vrow["agency__name"] or "").strip() or "Not specified"
-                key = ("fk", vrow["agency_id"])
-                agency_type = vrow["agency__agency_type"] or ""
-                agency_country = vrow["agency__country"] or ""
-            elif (vrow["sponsor_agency_name"] or "").strip():
-                resolved_name = vrow["sponsor_agency_name"].strip()
-                key = ("manual", resolved_name.lower())
-                agency_type = "MANUAL"
-                agency_country = ""
-            elif (
-                (vrow["sending_arrangement"] or "").upper() == "ANOTHER_AGENCY"
-                and (vrow["sending_office_or_agency"] or "").strip()
-            ):
-                resolved_name = vrow["sending_office_or_agency"].strip()
-                key = ("manual", resolved_name.lower())
-                agency_type = "OTHER_AGENCY"
-                agency_country = ""
+            resolved = resolve_sponsor_agency_name(
+                vrow["sponsor_agency_name"],
+                vrow["sending_arrangement"],
+                vrow["sending_office_or_agency"],
+            )
+            if resolved:
+                resolved_name = resolved
+                key = ("named", resolved.casefold())
             else:
                 resolved_name = "Not specified"
                 key = ("none", "")
-                agency_type = ""
-                agency_country = ""
 
             bucket = agency_buckets.get(key)
             if bucket is None:
                 bucket = {
-                    "agency_id": vrow["agency_id"],
                     "agency_name": resolved_name,
-                    "agency_type": agency_type,
-                    "agency_country": agency_country,
                     "visit_count": 0,
                     "employees": set(),
                     "total_days": 0,
@@ -531,10 +504,7 @@ class OrganizationAnalyticsAPIView(APIView):
 
         agency_distribution = [
             {
-                "agency_id": b["agency_id"],
                 "agency_name": b["agency_name"],
-                "agency_type": b["agency_type"],
-                "agency_country": b["agency_country"],
                 "visit_count": b["visit_count"],
                 "employee_count": len(b["employees"]),
                 "total_days": b["total_days"],
@@ -688,7 +658,7 @@ class OrganizationAnalyticsAPIView(APIView):
         all_emp_rows = list(
             filtered_visits.values(
                 "employee_id",
-                "employee__employee_id",
+                "employee__identity__employee_id",
                 "employee__full_name",
                 "employee__designation",
                 "employee__working_office",
@@ -712,7 +682,7 @@ class OrganizationAnalyticsAPIView(APIView):
             employee_summary.append(
                 {
                     "id": row["employee_id"],
-                    "employee_id": row["employee__employee_id"],
+                    "employee_id": row["employee__identity__employee_id"],
                     "full_name": row["employee__full_name"],
                     "designation": row["employee__designation"],
                     "directorate_id": row["employee__directorate_id"],
@@ -798,7 +768,7 @@ class OrganizationAnalyticsAPIView(APIView):
                     "total_employees_travelled": agg["employees_travelled"],
                     "total_days_abroad": agg["total_days"],
                     "unique_countries_visited": agg["unique_countries"],
-                    "total_agencies_engaged": agg["agencies_engaged"],
+                    "total_agencies_engaged": agencies_engaged,
                     "upcoming_visits": agg["upcoming_visits"],
                     "ongoing_visits": agg["ongoing_visits"],
                     "completed_visits": agg["completed_visits"],
@@ -923,9 +893,7 @@ class DashboardMetadataAPIView(APIView):
                 "directorates": list(
                     directorates.values("id", "name", "code").order_by("name")
                 ),
-                "agencies": list(
-                    Agency.objects.values("id", "name", "agency_type", "country").order_by("name")
-                ),
+                "sponsor_agency_names": get_sponsor_agency_options(metadata_visits),
                 "countries": canonical_countries,
                 "visited_countries": visited_countries,
                 "fiscal_years": sorted(
@@ -1031,10 +999,6 @@ class DashboardMetadataAPIView(APIView):
                 "current_fiscal_year_info": get_fiscal_year_bounds(
                     derive_fiscal_year(timezone.localdate())
                 ),
-                "agency_types": [
-                    {"value": val, "label": label}
-                    for val, label in Agency.AgencyType.choices
-                ],
             }
         )
 

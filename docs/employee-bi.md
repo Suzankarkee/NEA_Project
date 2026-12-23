@@ -1,6 +1,6 @@
 # Employee BI Module — Documentation
 
-The Employee BI module (`frontend/employee-bi.html` + `frontend/js/employee-bi.js`) provides per-employee foreign-visit business intelligence: KPI summary cards, charts/tables by fiscal year, month, duration, country, working office, TA/DA category and provider, sending offices, agency stats, and a complete visit history table.
+The Employee BI module (`frontend/employee-bi.html` + `frontend/js/employee-bi.js`) provides per-employee foreign-visit business intelligence: KPI summary cards, charts/tables by fiscal year, month, duration, country, working office, TA/DA category and provider, sending offices, sponsor agency stats, and a complete visit history table.
 
 ---
 
@@ -56,7 +56,7 @@ Delta chips (`kpi-delta`) are rendered for Total Visits, Total Days, and Unique 
 | TA provider | `biTaProviderBreakdown` | `Charts.renderHorizontalBars` | `data.ta_provider_distribution` |
 | DA provider | `biDaProviderBreakdown` | `Charts.renderHorizontalBars` | `data.da_provider_distribution` |
 | Sending offices | `biSendingOfficesContainer` | `renderSendingOfficesTable()` | `data.sending_offices` |
-| Agency stats | `biAgencyStatsContainer` | `renderAgencyTable()` | `data.agency_stats` |
+| Sponsor agency stats | `biAgencyStatsContainer` | `renderAgencyTable()` | `data.agency_stats` |
 | Visit status | `biStatusChart` | `Charts.renderVerticalBarChart` | derived from completed/ongoing/upcoming |
 | Visit history table | `biHistoryTableBody` | inline rows | `data.visit_history` |
 

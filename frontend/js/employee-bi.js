@@ -114,8 +114,7 @@
     top.forEach(function (r, idx) {
       var pct = r.share_pct !== undefined ? Number(r.share_pct) : 0;
       html +=
-        "<tr><td><strong>" + Store.escapeHtml(r.agency_name || "Not specified") + "</strong>" +
-        '<span class="table-sub">' + Store.escapeHtml((r.agency_type || "OTHER") + (r.agency_country ? " • " + r.agency_country : "")) + "</span></td>" +
+        "<tr><td><strong>" + Store.escapeHtml(r.agency_name || "Not specified") + "</strong></td>" +
         "<td>" + (r.visit_count || 0) + "</td>" +
         "<td>" + (r.total_days || 0) + " d</td>" +
         "<td>" + (r.avg_duration_days !== undefined ? r.avg_duration_days : 0) + " d</td>" +

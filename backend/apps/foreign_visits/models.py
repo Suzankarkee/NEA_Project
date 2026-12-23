@@ -1,5 +1,3 @@
-import re
-
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -27,124 +25,6 @@ from .utils import (
 )
 
 
-class Agency(models.Model):
-    class AgencyType(models.TextChoices):
-        DONOR = "DONOR", "Donor Agency"
-        GOVERNMENT = "GOVERNMENT", "Government / Ministry"
-        INTERNATIONAL_ORG = "INTERNATIONAL_ORG", "International Organization"
-        PRIVATE_VENDOR = "PRIVATE_VENDOR", "Private Company / Vendor"
-        UNIVERSITY = "UNIVERSITY", "University / Research Institute"
-        CONSULTANT = "CONSULTANT", "Consulting Firm"
-        NGO = "NGO", "NGO / INGO"
-        OTHER = "OTHER", "Other"
-
-    name = models.CharField(
-        max_length=255,
-        verbose_name="Agency Name",
-    )
-    agency_type = models.CharField(
-        max_length=30,
-        choices=AgencyType.choices,
-        default=AgencyType.OTHER,
-        verbose_name="Agency Type",
-    )
-    country = models.CharField(
-        max_length=100,
-        blank=True,
-        default="",
-        verbose_name="Country",
-    )
-    email = models.EmailField(
-        max_length=255,
-        blank=True,
-        default="",
-        verbose_name="Email",
-    )
-    phone = models.CharField(
-        max_length=50,
-        blank=True,
-        default="",
-        verbose_name="Phone",
-    )
-    website = models.URLField(
-        max_length=255,
-        blank=True,
-        default="",
-        verbose_name="Website",
-    )
-    address = models.TextField(
-        blank=True,
-        default="",
-        verbose_name="Address",
-    )
-    description = models.TextField(
-        blank=True,
-        default="",
-        verbose_name="Description",
-    )
-    is_active = models.BooleanField(
-        default=True,
-        verbose_name="Active",
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ("name",)
-        verbose_name_plural = "Agencies"
-        constraints = [
-            models.UniqueConstraint(
-                Lower("name"),
-                name="agency_name_ci_unique",
-            ),
-        ]
-        indexes = [
-            models.Index(fields=["agency_type"], name="agency_type_idx"),
-            models.Index(fields=["country"], name="agency_country_idx"),
-        ]
-
-    def clean(self):
-        super().clean()
-        self.name = normalize_whitespace(self.name)
-        if not self.name:
-            raise ValidationError({"name": "Agency name is required."})
-
-        self.country = canonicalize_country(self.country)
-        if self.country and is_placeholder_country(self.country):
-            raise ValidationError(
-                {"country": "Enter the actual agency country, not a placeholder."}
-            )
-
-        # Phone must include a country code when provided (e.g. +977 9841000000).
-        phone = normalize_whitespace(self.phone or "")
-        self.phone = phone
-        if phone and not re.match(r"^\+\d{1,3}(?:-\d{1,4})?\s+\d{9,11}$", phone):
-            raise ValidationError(
-                {
-                    "phone": "Phone must include a country code and 9-11 digits, "
-                    "e.g. +977 9841000000."
-                }
-            )
-
-        duplicates = Agency.objects.filter(name__iexact=self.name)
-        if self.pk:
-            duplicates = duplicates.exclude(pk=self.pk)
-        if duplicates.exists():
-            raise ValidationError(
-                {"name": f"An agency named '{self.name}' already exists."}
-            )
-
-    def save(self, *args, **kwargs):
-        if not kwargs.get("raw"):
-            self.full_clean()
-        super().save(*args, **kwargs)
-
-    def __str__(self):
-        if self.country:
-            return f"{self.name} ({self.country})"
-        return self.name
-
-
 class ForeignVisit(models.Model):
     class AllowanceCurrency(models.TextChoices):
         USD = "USD", "USD ($)"
@@ -166,16 +46,6 @@ class ForeignVisit(models.Model):
         on_delete=models.PROTECT,
         related_name="foreign_visits",
         verbose_name="Employee",
-    )
-
-    # Centralized agency relationship (optional for legacy records without agency).
-    agency = models.ForeignKey(
-        Agency,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="foreign_visits",
-        verbose_name="Agency",
     )
 
     # The frontend stores the sending directorate on each visit (directorateId),
@@ -211,8 +81,7 @@ class ForeignVisit(models.Model):
         verbose_name="Sending Arrangement",
     )
 
-    # Free-text agency/sponsor name used when the agency is not listed in the
-    # central Agency master. Kept separate from the optional FK link.
+    # Free-text agency/sponsor name recorded manually for the visit.
     sponsor_agency_name = models.CharField(
         max_length=255,
         blank=True,
@@ -258,6 +127,41 @@ class ForeignVisit(models.Model):
         blank=True,
         default="",
         verbose_name="Approval Reference / Document Number",
+    )
+
+    nomination_letter = models.FileField(
+        upload_to="foreign_visits/nomination_letters/",
+        null=True,
+        blank=True,
+        verbose_name="Nomination Letter",
+    )
+
+    departure_approval_letter = models.FileField(
+        upload_to="foreign_visits/departure_approval_letters/",
+        null=True,
+        blank=True,
+        verbose_name="Departure Approval Letter",
+    )
+
+    # Database copies of the uploaded letters. The files are still stored on
+    # disk via the FileFields above; these copies act as a fallback if the
+    # media file is missing, and keep documents inside database backups.
+    nomination_letter_data = models.BinaryField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name="Nomination Letter (Database Copy)",
+    )
+    departure_approval_letter_data = models.BinaryField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name="Departure Approval Letter (Database Copy)",
+    )
+
+    LETTER_FIELDS = (
+        "nomination_letter",
+        "departure_approval_letter",
     )
 
     country = models.CharField(
@@ -481,9 +385,13 @@ class ForeignVisit(models.Model):
         ):
             errors["sending_arrangement"] = (
                 "Invalid sending arrangement. Choose Own Office, Another Office, "
-                "or Another Agency."
+                "or Agency."
             )
-        if self.sending_arrangement and not self.sending_office_or_agency:
+        if (
+            self.sending_arrangement
+            and self.sending_arrangement != "ANOTHER_AGENCY"
+            and not self.sending_office_or_agency
+        ):
             errors["sending_office_or_agency"] = (
                 "Record the sending office name for the "
                 "selected sending arrangement."
@@ -591,7 +499,47 @@ class ForeignVisit(models.Model):
             return "Completed"
         return "Ongoing"
 
+    def _letter_uploads_pending(self):
+        pending = {}
+        for field_name in self.LETTER_FIELDS:
+            field_file = getattr(self, field_name)
+            pending[field_name] = bool(
+                field_file
+                and getattr(field_file, "name", "")
+                and not getattr(field_file, "_committed", True)
+            )
+        return pending
+
+    def _sync_letter_database_copies(self, pending):
+        updates = {}
+        for field_name in self.LETTER_FIELDS:
+            data_field = f"{field_name}_data"
+            field_file = getattr(self, field_name)
+            current_data = getattr(self, data_field)
+
+            if not field_file or not getattr(field_file, "name", ""):
+                if current_data is not None:
+                    setattr(self, data_field, None)
+                    updates[data_field] = None
+                continue
+
+            if not pending.get(field_name) and current_data is not None:
+                continue
+
+            try:
+                with field_file.storage.open(field_file.name, "rb") as stored:
+                    content = stored.read()
+            except OSError:
+                continue
+
+            setattr(self, data_field, content)
+            updates[data_field] = content
+
+        if updates:
+            type(self).objects.filter(pk=self.pk).update(**updates)
+
     def save(self, *args, **kwargs):
+        pending_uploads = {}
         if not kwargs.get("raw"):
             # Keep the directorate snapshot in sync when the caller omits it.
             if not self.sending_office and self.directorate_id:
@@ -648,6 +596,8 @@ class ForeignVisit(models.Model):
                     "policy_reference",
                     "approving_authority",
                     "approval_reference",
+                    "nomination_letter",
+                    "departure_approval_letter",
                     "fiscal_year",
                     "ta_provider",
                     "da_provider",
@@ -655,7 +605,13 @@ class ForeignVisit(models.Model):
                     "da_provided",
                 }
 
+        if not kwargs.get("raw"):
+            pending_uploads = self._letter_uploads_pending()
+
         super().save(*args, **kwargs)
+
+        if not kwargs.get("raw"):
+            self._sync_letter_database_copies(pending_uploads)
 
     def __str__(self):
         return (

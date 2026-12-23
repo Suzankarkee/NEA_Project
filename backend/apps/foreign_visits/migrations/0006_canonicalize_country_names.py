@@ -267,7 +267,6 @@ def _canonicalize(value):
 
 def normalize_country_names(apps, schema_editor):
     ForeignVisit = apps.get_model("foreign_visits", "ForeignVisit")
-    Agency = apps.get_model("foreign_visits", "Agency")
 
     visits_to_update = []
     for visit in ForeignVisit.objects.only("id", "country").iterator():
@@ -277,6 +276,15 @@ def normalize_country_names(apps, schema_editor):
             visits_to_update.append(visit)
     if visits_to_update:
         ForeignVisit.objects.bulk_update(visits_to_update, ["country"])
+
+    # The Agency master was removed in a later migration; keep this historical
+    # data migration safe if it is re-run against the current app registry.
+    try:
+        Agency = apps.get_model("foreign_visits", "Agency")
+    except LookupError:
+        Agency = None
+    if Agency is None:
+        return
 
     agencies_to_update = []
     for agency in Agency.objects.only("id", "country").iterator():

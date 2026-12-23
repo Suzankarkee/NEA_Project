@@ -262,7 +262,6 @@
             { href: "admin.html", label: "Directorate Accounts" },
             { href: "create-directorate.html", label: "Create Directorate" },
             { href: "employees.html", label: "Employees" },
-            { href: "agencies.html", label: "Agencies" },
             { href: "foreign-visits.html", label: "Foreign Visits" },
             { href: "employee-bi.html", label: "Employee BI" },
             { href: "insights.html", label: "Insights & Reports" },
@@ -271,7 +270,6 @@
         : [
             { href: "directorate.html", label: "Directorate Dashboard" },
             { href: "employees.html", label: "Office Employees" },
-            { href: "agencies.html", label: "Agencies" },
             { href: "foreign-visits.html", label: "Foreign Visits" },
             { href: "employee-bi.html", label: "Employee BI" },
             { href: "insights.html", label: "Office Insights & Reports" }

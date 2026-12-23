@@ -6,7 +6,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.employees.models import Directorate, Employee, UserProfile
-from apps.foreign_visits.models import Agency, ForeignVisit
+from apps.foreign_visits.models import ForeignVisit
 from apps.foreign_visits.utils import derive_fiscal_year
 
 from .models import ActivityLog
@@ -71,23 +71,15 @@ class DashboardBITests(APITestCase):
             department="Grid",
             working_office="Pokhara Office",
         )
-        self.agency_adb = Agency.objects.create(
-            name="Asian Development Bank",
-            agency_type="DONOR",
-            country="Philippines",
-        )
-        self.agency_jica = Agency.objects.create(
-            name="JICA",
-            agency_type="INTERNATIONAL_ORG",
-            country="Japan",
-        )
+        self.agency_adb = "Asian Development Bank"
+        self.agency_jica = "JICA"
         self.v1 = self.make_visit(
             self.employee_a1,
             self.directorate_a,
             country="India",
             visit_from=date(2025, 7, 10),
             visit_to=date(2025, 7, 14),
-            agency=self.agency_adb,
+            sponsor_agency_name=self.agency_adb,
             ta_provider="NEA",
             da_provider="NEA",
         )
@@ -97,7 +89,7 @@ class DashboardBITests(APITestCase):
             country="Japan",
             visit_from=date(2025, 7, 20),
             visit_to=date(2025, 7, 26),
-            agency=self.agency_jica,
+            sponsor_agency_name=self.agency_jica,
             ta_provider="OTHER_AGENCY",
             da_provider="NEA",
         )
@@ -107,7 +99,7 @@ class DashboardBITests(APITestCase):
             country="India",
             visit_from=date(2025, 9, 1),
             visit_to=date(2025, 9, 5),
-            agency=self.agency_adb,
+            sponsor_agency_name=self.agency_adb,
             ta_provider="NEA",
             da_provider="NEA",
         )
@@ -117,7 +109,7 @@ class DashboardBITests(APITestCase):
             country="United Kingdom",
             visit_from=date(2026, 1, 10),
             visit_to=date(2026, 1, 20),
-            agency=self.agency_jica,
+            sponsor_agency_name=self.agency_jica,
             ta_provider="OTHER_AGENCY",
             da_provider="OTHER_AGENCY",
         )
@@ -127,7 +119,7 @@ class DashboardBITests(APITestCase):
             country="Japan",
             visit_from=date(2025, 7, 20),
             visit_to=date(2025, 7, 28),
-            agency=self.agency_adb,
+            sponsor_agency_name=self.agency_adb,
             ta_provider="NEA",
             da_provider="NEA",
         )
@@ -137,7 +129,7 @@ class DashboardBITests(APITestCase):
             country="India",
             visit_from=date(2025, 7, 20),
             visit_to=date(2025, 7, 23),
-            agency=self.agency_adb,
+            sponsor_agency_name=self.agency_adb,
             ta_provider="",
             da_provider="",
             ta_provided=True,
@@ -153,7 +145,7 @@ class DashboardBITests(APITestCase):
         country,
         visit_from,
         visit_to,
-        agency,
+        sponsor_agency_name,
         ta_provider,
         da_provider,
         ta_provided=None,
@@ -163,7 +155,7 @@ class DashboardBITests(APITestCase):
             "employee": employee,
             "directorate": directorate,
             "sending_office": directorate.name,
-            "agency": agency,
+            "sponsor_agency_name": sponsor_agency_name,
             "country": country,
             "visit_from": visit_from,
             "visit_to": visit_to,
@@ -318,24 +310,20 @@ class DashboardBITests(APITestCase):
         self.assertEqual(
             (
                 agencies[0]["agency_name"],
-                agencies[0]["agency_type"],
-                agencies[0]["agency_country"],
                 agencies[0]["visit_count"],
                 agencies[0]["employee_count"],
                 agencies[0]["total_days"],
             ),
-            ("Asian Development Bank", "DONOR", "Philippines", 4, 3, 19),
+            ("Asian Development Bank", 4, 3, 19),
         )
         self.assertEqual(
             (
                 agencies[1]["agency_name"],
-                agencies[1]["agency_type"],
-                agencies[1]["agency_country"],
                 agencies[1]["visit_count"],
                 agencies[1]["employee_count"],
                 agencies[1]["total_days"],
             ),
-            ("JICA", "INTERNATIONAL_ORG", "Japan", 2, 2, 16),
+            ("JICA", 2, 2, 16),
         )
 
         self.assertEqual(
@@ -585,7 +573,7 @@ class DashboardBITests(APITestCase):
         # Filter by Asian Development Bank (agency_adb): v1, v3, v5, v6 = 4 visits
         response = self.client.get(
             "/api/dashboard/analytics/",
-            {"agency": str(self.agency_adb.id)},
+            {"agency": self.agency_adb},
         )
         self.assertEqual(response.status_code, 200)
         data = response.data
@@ -607,7 +595,7 @@ class DashboardBITests(APITestCase):
         # Filter by JICA (agency_jica): v2, v4 = 2 visits
         response = self.client.get(
             "/api/dashboard/analytics/",
-            {"agency": str(self.agency_jica.id)},
+            {"agency": self.agency_jica},
         )
         self.assertEqual(response.status_code, 200)
         data = response.data
@@ -618,10 +606,10 @@ class DashboardBITests(APITestCase):
             [("JICA", 2)],
         )
 
-        # Non-existent agency ID returns no visits.
+        # Non-existent agency name returns no visits.
         response = self.client.get(
             "/api/dashboard/analytics/",
-            {"agency": "99999"},
+            {"agency": "No Such Agency"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["summary"]["total_foreign_visits"], 0)
@@ -753,8 +741,8 @@ class DashboardBITests(APITestCase):
             {self.directorate_a.id, self.directorate_b.id},
         )
         self.assertEqual(
-            {row["id"] for row in data["agencies"]},
-            {self.agency_adb.id, self.agency_jica.id},
+            data["sponsor_agency_names"],
+            ["Asian Development Bank", "JICA"],
         )
         self.assertEqual(
             data["visited_countries"],
@@ -792,7 +780,6 @@ class DashboardBITests(APITestCase):
                 ("LT_7", 7, "Less than 7 days"),
             ],
         )
-        self.assertIn("DONOR", {t["value"] for t in data["agency_types"]})
         self.assertEqual(
             data["current_fiscal_year"],
             derive_fiscal_year(timezone.localdate()),

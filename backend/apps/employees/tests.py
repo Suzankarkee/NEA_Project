@@ -8,7 +8,7 @@ from rest_framework.test import APIClient, APITestCase
 from apps.dashboard.models import ActivityLog
 from apps.foreign_visits.models import ForeignVisit
 
-from .models import Directorate, Employee, UserProfile
+from .models import Directorate, Employee, EmployeeIdentity, UserProfile
 
 
 class EmployeeModelTests(TestCase):
@@ -25,6 +25,49 @@ class EmployeeModelTests(TestCase):
             designation="Engineer",
             working_office="Grid Office",
         )
+
+    def test_employee_eid_and_pan_pair_constraint_is_declared(self):
+        constraint_names = {
+            constraint.name for constraint in EmployeeIdentity._meta.constraints
+        }
+        self.assertIn("employee_eid_pan_ci_unique", constraint_names)
+        self.assertEqual(
+            EmployeeIdentity._meta.get_field("employee_id").primary_key,
+            True,
+        )
+        self.assertEqual(
+            [field.name for field in EmployeeIdentity._meta.concrete_fields],
+            ["employee_id", "pan_number"],
+        )
+
+    def test_employee_identity_is_visible_in_admin(self):
+        superuser = get_user_model().objects.create_superuser(
+            username="employee_admin",
+            password="AdminPass!987",
+        )
+        self.client.force_login(superuser)
+        changelist = self.client.get(
+            "/admin/employees/employee/",
+            follow=True,
+        )
+        self.assertEqual(changelist.status_code, 200)
+        self.assertContains(changelist, "NEA-1001")
+        self.assertNotContains(changelist, "123456789")
+        change_form = self.client.get(
+            f"/admin/employees/employee/{self.employee.pk}/change/",
+            follow=True,
+        )
+        self.assertEqual(change_form.status_code, 200)
+        self.assertContains(change_form, "NEA-1001")
+        self.assertNotContains(change_form, "PAN Number")
+
+        identity_admin = self.client.get(
+            "/admin/employees/employeeidentity/",
+            follow=True,
+        )
+        self.assertEqual(identity_admin.status_code, 200)
+        self.assertContains(identity_admin, "NEA-1001")
+        self.assertContains(identity_admin, "123456789")
 
     def test_employee_requires_directorate(self):
         with self.assertRaises(Exception):

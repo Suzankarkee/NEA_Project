@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Foreign Visit Record</title>
-  <link rel="stylesheet" href="css/styles.css?v=30" />
+  <link rel="stylesheet" href="css/styles.css?v=32" />
 </head>
 <body data-page="foreign-visits">
   <div class="wrapper">
@@ -70,20 +70,24 @@
                       <option value="">-- Select Sending Arrangement --</option>
                       <option value="OWN_OFFICE">Own Office (sent by own working office)</option>
                       <option value="ANOTHER_OFFICE">Another Office (within NEA)</option>
-                      <option value="ANOTHER_AGENCY">Another Agency (external)</option>
+                      <option value="ANOTHER_AGENCY">Agency</option>
                     </select>
+                  </div>
+
+                  <div class="form-group" id="visitAgencyTaDaGroup" hidden>
+                    <label for="visitAgencyTaDa">TA / DA Given By</label>
+                    <select id="visitAgencyTaDa">
+                      <option value="">-- Select TA / DA Provider --</option>
+                      <option value="NEA">NEA</option>
+                      <option value="OTHER_AGENCY">Agency</option>
+                    </select>
+                    <span class="field-hint">Select whether TA/DA is given by NEA or the Agency.</span>
                   </div>
 
                   <div class="form-group" id="visitSenderGroup" hidden>
                     <label for="visitSendingOfficeOrAgency">Sending Office <span class="required-star" aria-hidden="true">*</span></label>
                     <input id="visitSendingOfficeOrAgency" type="text" list="visitSendingOfficeAgencyList" placeholder="Enter office name" autocomplete="off" />
                     <span class="field-hint" id="visitSenderHint">Name of the office that sent the employee.</span>
-                  </div>
-
-                  <div class="form-group" id="visitAgencyGroup" hidden>
-                    <label for="visitAgency">Agency / Sponsor <span class="required-star" aria-hidden="true">*</span></label>
-                    <input id="visitAgency" type="text" list="visitAgencyList" placeholder="Select or type agency name" autocomplete="off" />
-                    <span class="field-hint">Choose from the agency master or type the name if it isn't listed.</span>
                   </div>
 
                   <div class="form-group">
@@ -160,7 +164,36 @@
                 </div>
               </div>
 
-              <!-- Section 3: Allowance Details -->
+              <!-- Section 3: Approval Details & Documents -->
+              <div class="form-section">
+                <div class="form-section-title">Approval Details &amp; Documents</div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="visitApprovingAuthority">Approved By</label>
+                    <select id="visitApprovingAuthority">
+                      <option value="">-- Select Approver --</option>
+                      <option value="MD">MD</option>
+                      <option value="DMD">DMD</option>
+                      <option value="Director">Director</option>
+                    </select>
+                    <span class="field-hint">Select the authority who approved this visit.</span>
+                  </div>
+                </div>
+                <div class="form-grid file-upload-grid">
+                  <div class="form-group">
+                    <label for="visitNominationLetter">Nomination Letter – मनोनयन पत्र</label>
+                    <input id="visitNominationLetter" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" />
+                    <span class="field-hint file-current-hint" id="visitNominationLetterCurrent" hidden></span>
+                  </div>
+                  <div class="form-group">
+                    <label for="visitDepartureApprovalLetter">Departure Approval Letter – बर्हिगमन पत्र</label>
+                    <input id="visitDepartureApprovalLetter" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" />
+                    <span class="field-hint file-current-hint" id="visitDepartureApprovalLetterCurrent" hidden></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Section 4: Allowance Details -->
               <div class="form-section ta-da-section">
                 <div class="form-section-title">TA / DA Providers &amp; Allowance Details</div>
 
@@ -194,6 +227,12 @@
                       </div>
                     </div>
                   </div>
+                </div>
+
+                <div class="form-group" id="visitAgencyGroup" hidden style="margin-top: 12px;">
+                  <label for="visitAgency">Agency Name <span class="optional-tag">Optional</span></label>
+                  <input id="visitAgency" type="text" list="visitAgencyList" placeholder="Enter agency name (optional)" autocomplete="off" />
+                  <span class="field-hint">Optional: specify the agency name if TA or DA is provided by an agency.</span>
                 </div>
 
                 <div class="ta-da-category-banner">
@@ -373,7 +412,7 @@
                         <option value="ALL">All Sending Arrangements</option>
                         <option value="OWN_OFFICE">Own Office</option>
                         <option value="ANOTHER_OFFICE">Another Office</option>
-                        <option value="ANOTHER_AGENCY">Another Agency</option>
+                        <option value="ANOTHER_AGENCY">Agency</option>
                         <option value="UNSPECIFIED">Not recorded / Legacy</option>
                       </select>
                     </div>
@@ -486,6 +525,7 @@
                     <th>Purpose &amp; Details</th>
                     <th>TA / DA</th>
                     <th>Dates &amp; Duration</th>
+                    <th>Documents</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -550,18 +590,22 @@
                 <option value="">-- Select Sending Arrangement --</option>
                 <option value="OWN_OFFICE">Own Office (sent by own working office)</option>
                 <option value="ANOTHER_OFFICE">Another Office (within NEA)</option>
-                <option value="ANOTHER_AGENCY">Another Agency (external)</option>
+                <option value="ANOTHER_AGENCY">Agency</option>
               </select>
+            </div>
+            <div class="form-group" id="editVisitAgencyTaDaGroup" hidden>
+              <label for="editVisitAgencyTaDa">TA / DA Given By</label>
+              <select id="editVisitAgencyTaDa">
+                <option value="">-- Select TA / DA Provider --</option>
+                <option value="NEA">NEA</option>
+                <option value="OTHER_AGENCY">Agency</option>
+              </select>
+              <span class="field-hint">Select whether TA/DA is given by NEA or the Agency.</span>
             </div>
             <div class="form-group" id="editVisitSenderGroup" hidden>
               <label for="editVisitSendingOfficeOrAgency">Sending Office <span class="required-star" aria-hidden="true">*</span></label>
               <input id="editVisitSendingOfficeOrAgency" type="text" list="visitSendingOfficeAgencyList" placeholder="Enter office name" autocomplete="off" />
               <span class="field-hint" id="editVisitSenderHint">Name of the office that sent the employee.</span>
-            </div>
-            <div class="form-group" id="editVisitAgencyGroup" hidden>
-              <label for="editVisitAgency">Agency / Sponsor <span class="required-star" aria-hidden="true">*</span></label>
-              <input id="editVisitAgency" type="text" list="visitAgencyList" placeholder="Select or type agency name" autocomplete="off" />
-              <span class="field-hint">Choose from the agency master or type the name if it isn't listed.</span>
             </div>
             <div class="form-group">
               <label for="editVisitCountry">Destination Country <span class="required-star" aria-hidden="true">*</span></label>
@@ -633,6 +677,34 @@
           </div>
         </div>
 
+        <div class="form-section">
+          <div class="form-section-title">Approval Details &amp; Documents</div>
+          <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="form-group">
+              <label for="editVisitApprovingAuthority">Approved By</label>
+              <select id="editVisitApprovingAuthority">
+                <option value="">-- Select Approver --</option>
+                <option value="MD">MD</option>
+                <option value="DMD">DMD</option>
+                <option value="Director">Director</option>
+              </select>
+              <span class="field-hint">Select the authority who approved this visit.</span>
+            </div>
+          </div>
+          <div class="form-grid file-upload-grid" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="form-group">
+              <label for="editVisitNominationLetter">Nomination Letter – मनोनयन पत्र</label>
+              <input id="editVisitNominationLetter" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" />
+              <span class="field-hint file-current-hint" id="editVisitNominationLetterCurrent" hidden></span>
+            </div>
+            <div class="form-group">
+              <label for="editVisitDepartureApprovalLetter">Departure Approval Letter – बर्हिगमन पत्र</label>
+              <input id="editVisitDepartureApprovalLetter" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" />
+              <span class="field-hint file-current-hint" id="editVisitDepartureApprovalLetterCurrent" hidden></span>
+            </div>
+          </div>
+        </div>
+
         <div class="form-section ta-da-section">
           <div class="form-section-title">TA / DA Providers &amp; Allowance Details</div>
 
@@ -666,6 +738,12 @@
                 </div>
               </div>
             </div>
+          </div>
+
+          <div class="form-group" id="editVisitAgencyGroup" hidden style="margin-top: 12px;">
+            <label for="editVisitAgency">Agency Name <span class="optional-tag">Optional</span></label>
+            <input id="editVisitAgency" type="text" list="visitAgencyList" placeholder="Enter agency name (optional)" autocomplete="off" />
+            <span class="field-hint">Optional: specify the agency name if TA or DA is provided by an agency.</span>
           </div>
 
           <div class="ta-da-category-banner">
@@ -754,8 +832,8 @@
   <script src="js/nepali-date-picker.js?v=2"></script>
   <script src="js/store.js"></script>
   <script src="js/main.js?v=3"></script>
-  <script src="js/api.js?v=6"></script>
-  <script src="js/auth.js?v=7"></script>
-  <script src="js/foreign-visits.js?v=23"></script>
+  <script src="js/api.js?v=7"></script>
+  <script src="js/auth.js?v=8"></script>
+  <script src="js/foreign-visits.js?v=27"></script>
 </body>
 </html>

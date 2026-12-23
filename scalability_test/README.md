@@ -3,7 +3,7 @@
 A separate folder for testing the performance of the NEA-FVMS site with
 [Locust](https://locust.io/). The old `backend/locustfile.py` is left untouched.
 
-The tests are **read-only** (no employees, visits or agencies are created,
+The tests are **read-only** (no employees or visits are created,
 updated or deleted). Logging in does write one `ActivityLog` row per simulated
 authenticated user (`LOGIN`), which is normal application behaviour.
 
@@ -35,7 +35,6 @@ authenticated user (`LOGIN`), which is normal application behaviour.
     - `/api/dashboard/summary/`, `metadata/`, `analytics/`, `activities/`
     - `/api/employees/` and paginated employees
     - `/api/foreign-visits/`, paginated visits, `options/`
-    - `/api/agencies/`
     - `/api/employees/directorates/` (only for admin users)
 
 If credentials are **not** set, only `PublicUser` runs. Every runner script
@@ -161,7 +160,7 @@ Then open `http://localhost:8089`.
 
 Task tags you can filter with `--tags` / `--exclude-tags`:
 `public`, `pages`, `assets`, `api`, `auth`, `dashboard`, `analytics`,
-`employees`, `visits`, `metadata`, `agencies`, `logs`, `admin`, `heavy`.
+`employees`, `visits`, `metadata`, `logs`, `admin`, `heavy`.
 
 ## 4. Reports and what to look for
 

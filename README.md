@@ -86,10 +86,11 @@ The **NEA Foreign Visit Management System (NEA-FVMS)** centralizes employee fore
 
 ### Data & Audit Layer
 
-All requests read from and write to a central **PostgreSQL** database organized around five core models:
+All requests read from and write to a central **PostgreSQL** database organized around six core models:
 
 - `Directorate` (`apps.employees`): Organizational units with unique name, code, and active status.
-- `Employee` (`apps.employees`): Employee master records linked to a `Directorate`.
+- `EmployeeIdentity` (`apps.employees`): Normalized employee identity table containing only `employee_id` and `pan_number`.
+- `Employee` (`apps.employees`): Employee detail records linked 1:1 to `EmployeeIdentity` and to a `Directorate`.
 - `UserProfile` (`apps.employees`): Extends Django's `User` with `role` (`ADMIN` or `DIRECTORATE`) and an enforced `directorate` constraint for Directorate users.
 - `ForeignVisit` (`apps.foreign_visits`): Travel records linked to `Employee` and `Directorate`, storing approved/actual dates, duration, and TA/DA details.
 - `ActivityLog` (`apps.dashboard`): Audit trail of administrative and data actions.

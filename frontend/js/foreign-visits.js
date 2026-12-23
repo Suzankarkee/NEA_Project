@@ -45,7 +45,7 @@
   var SENDING_ARRANGEMENT_LABELS = {
     OWN_OFFICE: "Own Office",
     ANOTHER_OFFICE: "Another Office",
-    ANOTHER_AGENCY: "Another Agency",
+    ANOTHER_AGENCY: "Agency",
     "": "Not recorded / Legacy"
   };
 
@@ -126,6 +126,107 @@
 
   function normalizeText(value) {
     return String(value || "").replace(/\s+/g, " ").trim();
+  }
+
+  function resolveMediaUrl(url) {
+    var raw = String(url || "").trim();
+    if (!raw) return "";
+    if (/^(https?:)?\/\//i.test(raw) || /^(blob|data):/i.test(raw)) return raw;
+    var base = Api && Api.baseUrl ? String(Api.baseUrl) : "";
+    if (/^https?:\/\//i.test(base)) {
+      var origin = base.replace(/\/api\/?$/, "");
+      return origin + (raw.charAt(0) === "/" ? raw : "/" + raw);
+    }
+    return raw;
+  }
+
+  function documentUrl(visit, field) {
+    if (!visit) return "";
+    return visit[field + "_download_url"] || visit[field] || "";
+  }
+
+  function fileLinkHtml(url, hrefUrl) {
+    if (!url && !hrefUrl) return "Not uploaded";
+    var href = resolveMediaUrl(hrefUrl || url);
+    var rawName = String(url || hrefUrl).split("?")[0].split("/").pop() || "Uploaded file";
+    try {
+      rawName = decodeURIComponent(rawName);
+    } catch (e) {
+      // Keep the undecoded filename when it is not valid percent-encoding.
+    }
+    return (
+      '<a href="' +
+      Store.escapeHtml(href) +
+      '" target="_blank" rel="noopener" style="color:#0f3d73;font-weight:bold;">' +
+      Store.escapeHtml(rawName) +
+      "</a>"
+    );
+  }
+
+  function documentLinksHtml(visit) {
+    var links = [];
+    var nominationUrl = documentUrl(visit, "nomination_letter");
+    if (nominationUrl) {
+      links.push(
+        '<a class="doc-link" href="' +
+          Store.escapeHtml(resolveMediaUrl(nominationUrl)) +
+          '" target="_blank" rel="noopener" title="' +
+          Store.escapeHtml(decodeFilename(nominationUrl)) +
+          '">Nomination Letter</a>'
+      );
+    }
+    var departureUrl = documentUrl(visit, "departure_approval_letter");
+    if (departureUrl) {
+      links.push(
+        '<a class="doc-link" href="' +
+          Store.escapeHtml(resolveMediaUrl(departureUrl)) +
+          '" target="_blank" rel="noopener" title="' +
+          Store.escapeHtml(decodeFilename(departureUrl)) +
+          '">Departure Approval Letter</a>'
+      );
+    }
+    if (!links.length) return "-";
+    return '<div class="doc-links">' + links.join("") + "</div>";
+  }
+
+  function decodeFilename(url) {
+    var rawName = String(url || "").split("?")[0].split("/").pop() || "Uploaded file";
+    try {
+      return decodeURIComponent(rawName);
+    } catch (e) {
+      return rawName;
+    }
+  }
+
+  function setCurrentFileHint(hintId, url, hrefUrl) {
+    var hint = document.getElementById(hintId);
+    if (!hint) return;
+    if (!url && !hrefUrl) {
+      hint.hidden = true;
+      hint.innerHTML = "";
+      return;
+    }
+    hint.hidden = false;
+    hint.innerHTML = "Current file: " + fileLinkHtml(url, hrefUrl);
+  }
+
+  function setSelectValueOrAddOption(selectEl, value) {
+    if (!selectEl) return;
+    var target = value === null || value === undefined ? "" : String(value);
+    var exists = false;
+    for (var i = 0; i < selectEl.options.length; i++) {
+      if (selectEl.options[i].value === target) {
+        exists = true;
+        break;
+      }
+    }
+    if (target && !exists) {
+      var opt = document.createElement("option");
+      opt.value = target;
+      opt.textContent = target;
+      selectEl.appendChild(opt);
+    }
+    selectEl.value = target;
   }
 
   function isPlaceholderCountry(value) {
@@ -638,7 +739,7 @@
         : [
             { value: "OWN_OFFICE", label: "Own Office" },
             { value: "ANOTHER_OFFICE", label: "Another Office" },
-            { value: "ANOTHER_AGENCY", label: "Another Agency" }
+            { value: "ANOTHER_AGENCY", label: "Agency" }
           ];
       fillSelect(
         addArrangementSelect,
@@ -657,16 +758,10 @@
     function populateAgencySelects() {
       var datalist = document.getElementById("visitAgencyList");
       if (!datalist) return;
-      var typeLabels = {};
-      (options.agency_types || []).forEach(function (t) {
-        typeLabels[t.value] = t.label;
-      });
       datalist.innerHTML = "";
-      (options.agencies || []).forEach(function (a) {
+      (options.sponsor_agency_names || []).forEach(function (name) {
         var opt = document.createElement("option");
-        opt.value = a.name;
-        var typeLabel = typeLabels[a.agency_type] || a.agency_type || "";
-        opt.label = [typeLabel, a.country].filter(Boolean).join(" • ");
+        opt.value = name;
         datalist.appendChild(opt);
       });
     }
@@ -896,10 +991,10 @@
       if (agencyFilter) {
         var curAgency = agencyFilter.value;
         agencyFilter.innerHTML = '<option value="ALL">All Agencies</option>';
-        (options.agencies || []).forEach(function (a) {
+        (options.sponsor_agency_names || []).forEach(function (name) {
           var opt = document.createElement("option");
-          opt.value = String(a.id);
-          opt.textContent = a.name;
+          opt.value = name;
+          opt.textContent = name;
           agencyFilter.appendChild(opt);
         });
         for (var ai = 0; ai < agencyFilter.options.length; ai++) {
@@ -1267,7 +1362,7 @@
 
       if (visits.length === 0) {
         tableBody.innerHTML =
-          '<tr><td colspan="11"><div class="empty-state"><strong>No foreign visit records found</strong>Try clearing filters or record a new foreign visit above.</div></td></tr>';
+          '<tr><td colspan="12"><div class="empty-state"><strong>No foreign visit records found</strong>Try clearing filters or record a new foreign visit above.</div></td></tr>';
         renderPagination();
         return;
       }
@@ -1306,11 +1401,8 @@
             v.sponsor_agency_name ||
             (v.sending_arrangement === "ANOTHER_AGENCY" ? v.sending_office_or_agency : "") ||
             "";
-          var agencySub = [v.agency_type, v.agency_country].filter(Boolean).join(" • ");
           var agencyCell = agencyName
-            ? (v.agency
-                ? '<a href="agencies.html?id=' + v.agency + '" style="color:#0f3d73;font-weight:bold;">' + Store.escapeHtml(agencyName) + "</a>"
-                : "<strong>" + Store.escapeHtml(agencyName) + "</strong>")
+            ? "<strong>" + Store.escapeHtml(agencyName) + "</strong>"
             : "-";
           var purposeSubParts = [];
           if (policyText !== "-") purposeSubParts.push(policyText);
@@ -1326,9 +1418,7 @@
             "<td>" + Store.escapeHtml(v.sending_office || "-") +
             (sendingSub ? '<span class="table-sub">' + Store.escapeHtml(sendingSub) + "</span>" : "") +
             "</td>" +
-            "<td>" + agencyCell +
-            (agencySub ? '<span class="table-sub">' + Store.escapeHtml(agencySub) + "</span>" : "") +
-            "</td>" +
+            "<td>" + agencyCell + "</td>" +
             "<td><strong>" + Store.escapeHtml(v.country || "-") + "</strong></td>" +
             "<td style='white-space:nowrap;'><strong>" + Store.escapeHtml(v.fiscal_year ? "FY " + v.fiscal_year : "-") + "</strong></td>" +
             "<td>" + Store.escapeHtml(purpose) +
@@ -1343,6 +1433,7 @@
               : "") +
             '<span class="table-sub">Duration: ' + Store.escapeHtml(durationText) + "</span>" +
             "</td>" +
+            "<td>" + documentLinksHtml(v) + "</td>" +
             "<td>" + statusBadge(status) + "</td>" +
             '<td><div class="actions-cell">' +
             '<button type="button" class="btn btn-light btn-sm" data-view-visit="' + v.id + '">View</button>' +
@@ -1375,7 +1466,7 @@
         showLoadError(error);
         if (tableBody) {
           tableBody.innerHTML =
-            '<tr><td colspan="11"><div class="empty-state"><strong>Unable to load foreign visits</strong>Please refresh the page or try again.</div></td></tr>';
+            '<tr><td colspan="12"><div class="empty-state"><strong>Unable to load foreign visits</strong>Please refresh the page or try again.</div></td></tr>';
         }
         if (countBadge) countBadge.textContent = "0 record(s)";
         if (paginationBox) {
@@ -1643,6 +1734,8 @@
       policyReference: "visitPolicyReference",
       approvingAuthority: "visitApprovingAuthority",
       approvalReference: "visitApprovalReference",
+      nominationLetter: "visitNominationLetter",
+      departureApprovalLetter: "visitDepartureApprovalLetter",
       approvedFrom: "visitFrom",
       approvedTo: "visitTo",
       actualFrom: "visitActualFrom",
@@ -1682,6 +1775,8 @@
       policyReference: "editVisitPolicyReference",
       approvingAuthority: "editVisitApprovingAuthority",
       approvalReference: "editVisitApprovalReference",
+      nominationLetter: "editVisitNominationLetter",
+      departureApprovalLetter: "editVisitDepartureApprovalLetter",
       approvedFrom: "editVisitFrom",
       approvedTo: "editVisitTo",
       actualFrom: "editVisitActualFrom",
@@ -1790,6 +1885,12 @@
       return el ? String(el.value || "").trim() : "";
     }
 
+    function readSelectedFile(id) {
+      var el = id ? document.getElementById(id) : null;
+      if (!el || !el.files || !el.files.length) return null;
+      return el.files[0] || null;
+    }
+
     function resolveCountry(ids) {
       var raw = valueOf(ids.country);
       if (!raw) return "";
@@ -1856,18 +1957,6 @@
     function getFormEmployee(empId) {
       for (var i = 0; i < employees.length; i++) {
         if (Number(employees[i].id) === Number(empId)) return employees[i];
-      }
-      return null;
-    }
-
-    function findAgencyByName(name) {
-      var target = normalizeText(name).toLowerCase();
-      if (!target) return null;
-      var list = options.agencies || [];
-      for (var i = 0; i < list.length; i++) {
-        if (normalizeText(list[i].name).toLowerCase() === target) {
-          return list[i];
-        }
       }
       return null;
     }
@@ -1963,13 +2052,11 @@
 
     function syncAgencyFields(ids, options) {
       var opts = options || {};
-      var arrangement = valueOf(ids.sendingArrangement).toUpperCase();
       var taProvider = readTaDaProvider(ids, "ta");
       var daProvider = readTaDaProvider(ids, "da");
 
-      // Agency / Sponsor field shows when external agency is involved.
+      // Optional Agency Name field shows when TA or DA is provided by an agency.
       var showAgency =
-        arrangement === "ANOTHER_AGENCY" ||
         taProvider === "OTHER_AGENCY" ||
         daProvider === "OTHER_AGENCY";
 
@@ -1977,7 +2064,7 @@
       var agencyInput = document.getElementById(ids.agency);
 
       if (agencyGroup) agencyGroup.hidden = !showAgency;
-      if (agencyInput) agencyInput.required = showAgency;
+      if (agencyInput) agencyInput.required = false;
 
       syncSenderField(ids, opts);
     }
@@ -2012,12 +2099,10 @@
       var taProvider = readTaDaProvider(ids, "ta");
       var daProvider = readTaDaProvider(ids, "da");
       var showAgency =
-        arrangement === "ANOTHER_AGENCY" ||
         taProvider === "OTHER_AGENCY" ||
         daProvider === "OTHER_AGENCY";
 
       var agencyText = showAgency ? normalizeText(valueOf(ids.agency)) : "";
-      var matchedAgency = agencyText ? findAgencyByName(agencyText) : null;
       var sendingOfficeOrAgencyValue = "";
       if (arrangement === "ANOTHER_AGENCY") {
         sendingOfficeOrAgencyValue = agencyText;
@@ -2049,9 +2134,7 @@
       return {
         empId: empId,
         dirId: dirId,
-        agency: matchedAgency ? Number(matchedAgency.id) : null,
-        sponsor_agency_name: matchedAgency ? "" : agencyText,
-        agency_required: showAgency,
+        sponsor_agency_name: agencyText,
         sending_arrangement: arrangement,
         sending_office_or_agency: sendingOfficeOrAgencyValue,
         fiscal_year: valueOf(ids.fiscalYear),
@@ -2080,7 +2163,9 @@
         dp_rate: valueOf(ids.dp),
         perDayRaw: perDayRaw,
         per_day_allowance: perDayRaw === "" ? null : Number(perDayRaw),
-        allowance_currency: valueOf(ids.currency) || "USD"
+        allowance_currency: valueOf(ids.currency) || "USD",
+        nomination_letter: readSelectedFile(ids.nominationLetter),
+        departure_approval_letter: readSelectedFile(ids.departureApprovalLetter)
       };
     }
 
@@ -2290,18 +2375,10 @@
           ok: false,
           field: fieldIds.sendingArrangement,
           error:
-            "Invalid sending arrangement. Choose Own Office, Another Office, or Another Agency."
+            "Invalid sending arrangement. Choose Own Office, Another Office, or Agency."
         };
       }
-      if (vals.agency_required && !vals.agency && !vals.sponsor_agency_name) {
-        return {
-          ok: false,
-          field: fieldIds.agency,
-          error:
-            "Select or type the Agency / Sponsor name (required for Another Agency or Agency TA/DA)."
-        };
-      }
-      if (!vals.sending_office_or_agency) {
+      if (vals.sending_arrangement !== "ANOTHER_AGENCY" && !vals.sending_office_or_agency) {
         return {
           ok: false,
           field: fieldIds.sender,
@@ -2463,8 +2540,10 @@
         sending_office: ids.sending,
         sending_arrangement: ids.sendingArrangement,
         sending_office_or_agency: ids.sender,
-        agency: ids.agency,
         sponsor_agency_name: ids.agency,
+        approving_authority: ids.approvingAuthority,
+        nomination_letter: ids.nominationLetter,
+        departure_approval_letter: ids.departureApprovalLetter,
         country: ids.country,
         purpose: ids.purpose,
         remarks: ids.purpose,
@@ -2485,7 +2564,6 @@
         employee: check.employee.id,
         directorate: check.directorate.id,
         sending_office: check.directorate.name,
-        agency: vals.agency !== null ? vals.agency : null,
         sponsor_agency_name: vals.sponsor_agency_name || "",
         sending_arrangement: vals.sending_arrangement,
         sending_office_or_agency: vals.sending_office_or_agency,
@@ -2506,8 +2584,35 @@
         da_provider: vals.da_provider,
         dp_rate: vals.dp_rate,
         per_day_allowance: vals.per_day_allowance !== null ? vals.per_day_allowance : null,
-        allowance_currency: vals.allowance_currency
+        allowance_currency: vals.allowance_currency,
+        nomination_letter: vals.nomination_letter || null,
+        departure_approval_letter: vals.departure_approval_letter || null
       };
+    }
+
+    function buildVisitFormData(payload) {
+      var formData = new FormData();
+      Object.keys(payload).forEach(function (key) {
+        var value = payload[key];
+        if (typeof File !== "undefined" && value instanceof File) {
+          if (value.size > 0) formData.append(key, value);
+          return;
+        }
+        if (
+          key === "actual_departure_date" ||
+          key === "actual_arrival_date" ||
+          key === "per_day_allowance"
+        ) {
+          formData.append(
+            key,
+            value === null || value === undefined ? "" : String(value)
+          );
+          return;
+        }
+        if (value === null || value === undefined) return;
+        formData.append(key, String(value));
+      });
+      return formData;
     }
 
     function matchSendingOffice(empSelect, sendingSelect) {
@@ -2608,9 +2713,14 @@
         if (submitBtn) submitBtn.disabled = true;
 
         try {
-          await Api.post("/foreign-visits/", buildVisitPayload(vals, check));
+          await Api.post(
+            "/foreign-visits/",
+            buildVisitFormData(buildVisitPayload(vals, check))
+          );
 
           addForm.reset();
+          setCurrentFileHint("visitNominationLetterCurrent", "");
+          setCurrentFileHint("visitDepartureApprovalLetterCurrent", "");
           if (addEmpHidden) addEmpHidden.value = "";
           if (addEmpEidInput) addEmpEidInput.value = "";
           if (addSenderInput) {
@@ -2678,7 +2788,10 @@
         if (submitBtn) submitBtn.disabled = true;
 
         try {
-          await Api.put("/foreign-visits/" + visitId + "/", buildVisitPayload(vals, check));
+          await Api.put(
+            "/foreign-visits/" + visitId + "/",
+            buildVisitFormData(buildVisitPayload(vals, check))
+          );
           editMsg.hidden = true;
           window.NEAUI.closeModal("editVisitModal");
           window.NEAUI.showToast("Foreign visit updated.", "success");
@@ -2709,11 +2822,7 @@
         v.actual_departure_date || v.actual_arrival_date
           ? (v.actual_departure_date || "?") + " to " + (v.actual_arrival_date || "?")
           : "Not recorded";
-      var agencyInfo = v.agency_name
-        ? v.agency_name +
-        (v.agency_type ? " (" + v.agency_type + ")" : "") +
-        (v.agency_country ? " — " + v.agency_country : "")
-        : "Not specified";
+      var agencyInfo = v.agency_name || v.sponsor_agency_name || "Not specified";
       var category = v.ta_da_category || categoryKeyFor(v.ta_provider, v.da_provider) || "UNCLASSIFIED";
       var categoryLabelText =
         v.ta_da_category_label || categoryLabel(category);
@@ -2749,11 +2858,20 @@
         "<dt>Applicable Policy / Regulation</dt><dd>" +
         Store.escapeHtml(v.policy_reference || "Not recorded") +
         "</dd>" +
-        "<dt>Approving Authority</dt><dd>" +
+        "<dt>Approved By</dt><dd>" +
         Store.escapeHtml(v.approving_authority || "Not recorded") +
         "</dd>" +
         "<dt>Approval Reference / Document No.</dt><dd>" +
         Store.escapeHtml(v.approval_reference || "Not recorded") +
+        "</dd>" +
+        "<dt>Nomination Letter</dt><dd>" +
+        fileLinkHtml(v.nomination_letter, documentUrl(v, "nomination_letter")) +
+        "</dd>" +
+        "<dt>Departure Approval Letter</dt><dd>" +
+        fileLinkHtml(
+          v.departure_approval_letter,
+          documentUrl(v, "departure_approval_letter")
+        ) +
         "</dd>" +
         "<dt>Agency / Sponsor</dt><dd>" + Store.escapeHtml(agencyInfo) + "</dd>" +
         "<dt>Destination Country</dt><dd>" + Store.escapeHtml(v.country) + "</dd>" +
@@ -2825,8 +2943,22 @@
       }
       if (editCategoryInput) editCategoryInput.value = ev.visit_category || "";
       if (editPolicyInput) editPolicyInput.value = ev.policy_reference || "";
-      if (editApprovingInput) editApprovingInput.value = ev.approving_authority || "";
+      setSelectValueOrAddOption(editApprovingInput, ev.approving_authority || "");
       if (editApprovalRefInput) editApprovalRefInput.value = ev.approval_reference || "";
+      var editNominationInput = document.getElementById("editVisitNominationLetter");
+      if (editNominationInput) editNominationInput.value = "";
+      var editDepartureInput = document.getElementById("editVisitDepartureApprovalLetter");
+      if (editDepartureInput) editDepartureInput.value = "";
+      setCurrentFileHint(
+        "editVisitNominationLetterCurrent",
+        ev.nomination_letter,
+        documentUrl(ev, "nomination_letter")
+      );
+      setCurrentFileHint(
+        "editVisitDepartureApprovalLetterCurrent",
+        ev.departure_approval_letter,
+        documentUrl(ev, "departure_approval_letter")
+      );
 
       var fyEl = document.getElementById("editVisitFiscalYear");
       if (fyEl) {

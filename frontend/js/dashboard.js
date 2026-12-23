@@ -24,6 +24,45 @@
     return '<span class="badge badge-completed">Completed</span>';
   }
 
+  function resolveMediaUrl(url) {
+    var raw = String(url || "").trim();
+    if (!raw) return "";
+    if (/^(https?:)?\/\//i.test(raw) || /^(blob|data):/i.test(raw)) return raw;
+    var base = Api && Api.baseUrl ? String(Api.baseUrl) : "";
+    if (/^https?:\/\//i.test(base)) {
+      var origin = base.replace(/\/api\/?$/, "");
+      return origin + (raw.charAt(0) === "/" ? raw : "/" + raw);
+    }
+    return raw;
+  }
+
+  function documentUrl(visit, field) {
+    if (!visit) return "";
+    return visit[field + "_download_url"] || visit[field] || "";
+  }
+
+  function documentLinksHtml(visit) {
+    var links = [];
+    var nominationUrl = documentUrl(visit, "nomination_letter");
+    if (nominationUrl) {
+      links.push(
+        '<a class="doc-link" href="' +
+          Store.escapeHtml(resolveMediaUrl(nominationUrl)) +
+          '" target="_blank" rel="noopener">Nomination Letter</a>'
+      );
+    }
+    var departureUrl = documentUrl(visit, "departure_approval_letter");
+    if (departureUrl) {
+      links.push(
+        '<a class="doc-link" href="' +
+          Store.escapeHtml(resolveMediaUrl(departureUrl)) +
+          '" target="_blank" rel="noopener">Departure Approval Letter</a>'
+      );
+    }
+    if (!links.length) return "-";
+    return '<div class="doc-links">' + links.join("") + "</div>";
+  }
+
   function providerLabel(v, code, label) {
     if (String(code || "").toUpperCase() === "OTHER_AGENCY" && v) {
       var agency = String(
@@ -165,7 +204,7 @@
       var slice = sorted.slice(0, 8);
       if (slice.length === 0) {
         recentBody.innerHTML =
-          '<tr><td colspan="9"><div class="empty-state"><strong>No foreign visits found</strong>Try adjusting your search or filter, or add a new visit record.</div></td></tr>';
+          '<tr><td colspan="10"><div class="empty-state"><strong>No foreign visits found</strong>Try adjusting your search or filter, or add a new visit record.</div></td></tr>';
         return;
       }
 
@@ -187,6 +226,7 @@
             "</span></td>" +
             "<td>" + Store.escapeHtml(v.country) + "</td>" +
             "<td>" + Store.escapeHtml(v.visit_from + " to " + v.visit_to) + "</td>" +
+            "<td>" + documentLinksHtml(v) + "</td>" +
             "<td>" + statusBadge(status) + "</td>" +
             "</tr>"
           );

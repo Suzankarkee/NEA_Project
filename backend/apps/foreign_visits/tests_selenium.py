@@ -4,11 +4,9 @@ Selenium E2E tests for the NEA Foreign Visit Portal.
 These tests use Django's LiveServerTestCase so they run against a real
 browser hitting the live Django development server. They cover:
 
-1. Django Admin — agencies list shows the Website field, can create an
-   agency with a website URL.
-2. Frontend — add a foreign visit with past dates (e.g. Dec 15 when
+1. Frontend — add a foreign visit with past dates (e.g. Dec 15 when
    today is Dec 26), and validation rejects future actual dates.
-3. Frontend — Insights & Reporting page renders its graphs.
+2. Frontend — Insights & Reporting page renders its graphs.
 
 Prerequisites (install locally):
     pip install -r requirements-test.txt
@@ -33,7 +31,6 @@ from selenium.webdriver.support import expected_conditions as EC
 from webdriver_manager.chrome import ChromeDriverManager
 
 from apps.employees.models import Directorate, Employee
-from apps.foreign_visits.models import Agency
 
 
 User = get_user_model()
@@ -52,6 +49,7 @@ class BaseSeleniumTest(StaticLiveServerTestCase):
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
         options.add_argument("--disable-gpu")
+        options.add_argument("--remote-debugging-port=9222")
         options.add_argument("--window-size=1920,1080")
 
         service = ChromeService(ChromeDriverManager().install())
@@ -67,9 +65,9 @@ class BaseSeleniumTest(StaticLiveServerTestCase):
     def setUp(self):
         # Create an admin superuser for the tests.
         self.admin_user = User.objects.create_superuser(
-            username="selenium_admin",
+            username="nea_selenium",
             email="admin@example.com",
-            password="SeleniumPass123!",
+            password="nea12345",
         )
         self.directorate = Directorate.objects.create(
             name="Test Directorate", code="TEST", is_active=True
@@ -108,38 +106,6 @@ class BaseSeleniumTest(StaticLiveServerTestCase):
         return WebDriverWait(self.selenium, timeout).until(
             EC.element_to_be_clickable((by, value))
         )
-
-
-class AgencyAdminSeleniumTest(BaseSeleniumTest):
-    """Tests the Django Admin agency screens, including the Website field."""
-
-    def test_admin_agency_list_shows_website_column(self):
-        """The Website column should appear in the admin agencies list."""
-        self.selenium.get(self.live_server_url + "/admin/foreign_visits/agency/")
-        header_row = self.wait_for(By.CSS_SELECTOR, "table thead tr")
-        header_text = header_row.text
-        self.assertIn("Website", header_text)
-
-    def test_admin_create_agency_with_website(self):
-        """Can create an agency through the admin with a website URL."""
-        self.selenium.get(self.live_server_url + "/admin/foreign_visits/agency/add/")
-
-        name_input = self.wait_for(By.ID, "id_name")
-        name_input.send_keys("Test Donor Agency")
-
-        website_input = self.selenium.find_element(By.ID, "id_website")
-        website_input.send_keys("https://www.example-donor.org")
-
-        save_btn = self.wait_for_clickable(
-            By.CSS_SELECTOR, 'input[name="_save"]'
-        )
-        save_btn.click()
-
-        # Should be redirected back to the changelist and show the new agency.
-        self.wait_for(By.CSS_SELECTOR, ".object-tools")
-        page_source = self.selenium.page_source
-        self.assertIn("Test Donor Agency", page_source)
-        self.assertIn("https://www.example-donor.org", page_source)
 
 
 class FrontendVisitSeleniumTest(BaseSeleniumTest):

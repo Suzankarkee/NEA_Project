@@ -1,11 +1,14 @@
 import csv
 import importlib
+import tempfile
 from datetime import date, timedelta
 from io import StringIO
+from pathlib import Path
 
 from django.apps import apps as global_apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -13,7 +16,7 @@ from rest_framework.test import APITestCase
 from apps.employees.models import Directorate, Employee, UserProfile
 
 from . import utils
-from .models import Agency, ForeignVisit
+from .models import ForeignVisit
 from .views import EXPORT_COLUMNS
 
 User = get_user_model()
@@ -183,9 +186,6 @@ class CountryMigrationTests(TestCase):
         migration = importlib.import_module(
             "apps.foreign_visits.migrations.0006_canonicalize_country_names"
         )
-        agency = Agency.objects.bulk_create(
-            [Agency(name="Legacy Partner", country="UK")]
-        )[0]
         visit = ForeignVisit.objects.bulk_create(
             [
                 ForeignVisit(
@@ -203,19 +203,14 @@ class CountryMigrationTests(TestCase):
         )[0]
 
         self.assertEqual(ForeignVisit.objects.count(), 1)
-        self.assertEqual(Agency.objects.count(), 1)
 
         migration.normalize_country_names(global_apps, None)
         migration.normalize_country_names(global_apps, None)
 
         visit.refresh_from_db()
-        agency.refresh_from_db()
         self.assertEqual(visit.country, "Japan")
-        self.assertEqual(agency.country, "United Kingdom")
         self.assertEqual(ForeignVisit.objects.count(), 1)
-        self.assertEqual(Agency.objects.count(), 1)
         self.assertTrue(ForeignVisit.objects.filter(pk=visit.pk).exists())
-        self.assertTrue(Agency.objects.filter(pk=agency.pk).exists())
 
 
 class ForeignVisitModelRulesTests(TestCase):
@@ -341,20 +336,15 @@ class ForeignVisitModelRulesTests(TestCase):
         )
         self.assertEqual(visit.sending_office_or_agency, "Grid Office")
 
-    def test_agency_canonical_country_placeholder_and_duplicate_name(self):
-        agency = Agency.objects.create(
-            name="  Partner   Agency ",
-            country="usa",
+        # ANOTHER_AGENCY does not require an agency name.
+        agency_visit = self.make_visit(
+            sending_arrangement="ANOTHER_AGENCY",
+            sending_office_or_agency="",
+            visit_from=date(2024, 9, 1),
+            visit_to=date(2024, 9, 3),
         )
-        self.assertEqual(agency.name, "Partner Agency")
-        self.assertEqual(agency.country, "United States")
-
-        with self.assertRaises(ValidationError):
-            Agency.objects.create(name="Other Partner", country="Other Countries")
-
-        with self.assertRaises(ValidationError):
-            Agency.objects.create(name="  partner agency ", country="Japan")
-
+        self.assertEqual(agency_visit.sending_arrangement, "ANOTHER_AGENCY")
+        self.assertEqual(agency_visit.sending_office_or_agency, "")
 
 class ForeignVisitAPITests(APITestCase):
     def setUp(self):
@@ -387,16 +377,8 @@ class ForeignVisitAPITests(APITestCase):
             designation="Manager",
             working_office="Pokhara Office",
         )
-        self.agency = Agency.objects.create(
-            name="Asian Development Bank",
-            agency_type="DONOR",
-            country="Philippines",
-        )
-        self.other_agency = Agency.objects.create(
-            name="Japan International Cooperation Agency",
-            agency_type="INTERNATIONAL_ORG",
-            country="Japan",
-        )
+        self.agency_name = "Asian Development Bank"
+        self.other_agency_name = "Japan International Cooperation Agency"
         self.list_url = "/api/foreign-visits/"
         self.options_url = "/api/foreign-visits/options/"
         self.export_url = "/api/foreign-visits/export/"
@@ -406,7 +388,7 @@ class ForeignVisitAPITests(APITestCase):
             "employee": self.employee.id,
             "directorate": self.directorate.id,
             "sending_office": self.directorate.name,
-            "agency": self.agency.id,
+            "sponsor_agency_name": self.agency_name,
             "country": "India",
             "purpose": "Official training",
             "remarks": "Official training",
@@ -423,7 +405,7 @@ class ForeignVisitAPITests(APITestCase):
             "employee": self.employee,
             "directorate": self.directorate,
             "sending_office": self.directorate.name,
-            "agency": self.agency,
+            "sponsor_agency_name": self.agency_name,
             "country": "India",
             "visit_from": date(2025, 7, 10),
             "visit_to": date(2025, 7, 14),
@@ -586,6 +568,23 @@ class ForeignVisitAPITests(APITestCase):
         self.assertEqual(missing_arrangement.status_code, 400)
         self.assertIn("sending_arrangement", missing_arrangement.data)
 
+        optional_agency_name = self.client.post(
+            self.list_url,
+            self.payload(
+                sending_arrangement="ANOTHER_AGENCY",
+                sponsor_agency_name="",
+                ta_provider="OTHER_AGENCY",
+                da_provider="NEA",
+                visit_from="2025-07-01",
+                visit_to="2025-07-05",
+            ),
+            format="json",
+        )
+        self.assertEqual(optional_agency_name.status_code, 201, optional_agency_name.data)
+        self.assertEqual(optional_agency_name.data["sending_arrangement"], "ANOTHER_AGENCY")
+        self.assertEqual(optional_agency_name.data["sending_office_or_agency"], "")
+        self.assertEqual(optional_agency_name.data["sponsor_agency_name"], "")
+
     def test_country_storage_and_placeholder_validation(self):
         india = self.client.post(self.list_url, self.payload(country="India"), format="json")
         self.assertEqual(india.status_code, 201)
@@ -623,6 +622,116 @@ class ForeignVisitAPITests(APITestCase):
         self.assertEqual(placeholder.status_code, 400)
         self.assertIn("country", placeholder.data)
         self.assertEqual(ForeignVisit.objects.count(), 4)
+
+    def test_create_and_update_approval_documents_via_multipart(self):
+        with tempfile.TemporaryDirectory() as media_root:
+            with self.settings(MEDIA_ROOT=media_root):
+                nomination = SimpleUploadedFile(
+                    "nomination.pdf",
+                    b"%PDF-1.4 nomination",
+                    content_type="application/pdf",
+                )
+                created = self.client.post(
+                    self.list_url,
+                    self.payload(
+                        approving_authority="MD",
+                        nomination_letter=nomination,
+                    ),
+                    format="multipart",
+                )
+                self.assertEqual(created.status_code, 201, created.data)
+                self.assertEqual(created.data["approving_authority"], "MD")
+                self.assertTrue(
+                    created.data["nomination_letter"].endswith(
+                        "/foreign_visits/nomination_letters/nomination.pdf"
+                    )
+                )
+                self.assertIsNone(created.data["departure_approval_letter"])
+
+                self.assertEqual(
+                    created.data["nomination_letter_download_url"],
+                    f"/api/foreign-visits/{created.data['id']}/documents/nomination_letter/",
+                )
+                self.assertIsNone(created.data["departure_approval_letter_download_url"])
+
+                visit = ForeignVisit.objects.get(pk=created.data["id"])
+                self.assertTrue(
+                    (visit.nomination_letter.name).startswith(
+                        "foreign_visits/nomination_letters/"
+                    )
+                )
+                self.assertEqual(
+                    visit.nomination_letter_data,
+                    b"%PDF-1.4 nomination",
+                )
+
+                # Disk copy is served first, then the database copy is used if
+                # the media file is missing.
+                document_url = f"{self.list_url}{visit.id}/documents/nomination_letter/"
+                from_disk = self.client.get(document_url)
+                self.assertEqual(from_disk.status_code, 200)
+                self.assertEqual(
+                    b"".join(from_disk.streaming_content),
+                    b"%PDF-1.4 nomination",
+                )
+                from_disk.close()
+                Path(visit.nomination_letter.path).unlink()
+                from_db = self.client.get(document_url)
+                self.assertEqual(from_db.status_code, 200)
+                self.assertEqual(
+                    b"".join(from_db.streaming_content),
+                    b"%PDF-1.4 nomination",
+                )
+                from_db.close()
+
+                departure = SimpleUploadedFile(
+                    "departure.pdf",
+                    b"%PDF-1.4 departure",
+                    content_type="application/pdf",
+                )
+                updated = self.client.put(
+                    f"{self.list_url}{visit.id}/",
+                    self.payload(
+                        approving_authority="Director",
+                        departure_approval_letter=departure,
+                    ),
+                    format="multipart",
+                )
+                self.assertEqual(updated.status_code, 200, updated.data)
+                self.assertEqual(updated.data["approving_authority"], "Director")
+                self.assertEqual(
+                    updated.data["nomination_letter"],
+                    created.data["nomination_letter"],
+                )
+                self.assertTrue(
+                    updated.data["departure_approval_letter"].endswith(
+                        "/foreign_visits/departure_approval_letters/departure.pdf"
+                    )
+                )
+                self.assertEqual(
+                    updated.data["nomination_letter_download_url"],
+                    created.data["nomination_letter_download_url"],
+                )
+                self.assertEqual(
+                    updated.data["departure_approval_letter_download_url"],
+                    f"/api/foreign-visits/{visit.id}/documents/departure_approval_letter/",
+                )
+                visit.refresh_from_db()
+                self.assertEqual(
+                    visit.departure_approval_letter_data,
+                    b"%PDF-1.4 departure",
+                )
+                departure_url = (
+                    f"{self.list_url}{visit.id}/documents/departure_approval_letter/"
+                )
+                Path(visit.departure_approval_letter.path).unlink()
+                from_db = self.client.get(departure_url)
+                self.assertEqual(from_db.status_code, 200)
+                self.assertEqual(
+                    b"".join(from_db.streaming_content),
+                    b"%PDF-1.4 departure",
+                )
+                from_db.close()
 
     def test_update_can_switch_between_provider_and_legacy_payloads(self):
         created = self.client.post(self.list_url, self.payload(), format="json")
@@ -679,40 +788,6 @@ class ForeignVisitAPITests(APITestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["ta_da_category"], "UNCLASSIFIED")
 
-    def test_agency_api_validation_and_duplicate_prevention(self):
-        response = self.client.post(
-            "/api/agencies/",
-            {
-                "name": "Partner Agency",
-                "agency_type": "DONOR",
-                "country": "usa",
-            },
-            format="json",
-        )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(response.data["country"], "United States")
-        self.assertEqual(response.data["agency_type_label"], "Donor Agency")
-
-        placeholder = self.client.post(
-            "/api/agencies/",
-            {"name": "Placeholder Agency", "country": "Other Countries"},
-            format="json",
-        )
-        self.assertEqual(placeholder.status_code, 400)
-        self.assertIn("country", placeholder.data)
-
-        duplicate = self.client.post(
-            "/api/agencies/",
-            {
-                "name": "  partner   agency ",
-                "agency_type": "OTHER",
-                "country": "Japan",
-            },
-            format="json",
-        )
-        self.assertEqual(duplicate.status_code, 400)
-        self.assertIn("name", duplicate.data)
-
     # --- filtered/sorted fixture dataset ---------------------------------
 
     def create_filter_dataset(self):
@@ -720,7 +795,7 @@ class ForeignVisitAPITests(APITestCase):
             country="India",
             visit_from=date(2025, 7, 10),
             visit_to=date(2025, 7, 14),
-            agency=self.agency,
+            sponsor_agency_name=self.agency_name,
             purpose="Grid training",
             remarks="Grid training",
         )
@@ -728,7 +803,7 @@ class ForeignVisitAPITests(APITestCase):
             country="Japan",
             visit_from=date(2025, 7, 20),
             visit_to=date(2025, 7, 26),
-            agency=self.other_agency,
+            sponsor_agency_name=self.other_agency_name,
             purpose="Policy meeting",
             remarks="Policy meeting",
             ta_provider="OTHER_AGENCY",
@@ -738,7 +813,7 @@ class ForeignVisitAPITests(APITestCase):
             country="United Kingdom",
             visit_from=date(2026, 1, 10),
             visit_to=date(2026, 1, 20),
-            agency=self.other_agency,
+            sponsor_agency_name=self.other_agency_name,
             purpose="UK grid study",
             remarks="UK grid study",
             ta_provider="OTHER_AGENCY",
@@ -748,7 +823,7 @@ class ForeignVisitAPITests(APITestCase):
             country="India",
             visit_from=date(2026, 3, 1),
             visit_to=date(2026, 3, 4),
-            agency=self.agency,
+            sponsor_agency_name=self.agency_name,
             purpose="Vendor inspection",
             remarks="Vendor inspection",
             ta_provider="",
@@ -763,7 +838,7 @@ class ForeignVisitAPITests(APITestCase):
             country="Qatar",
             visit_from=date(2026, 2, 1),
             visit_to=date(2026, 2, 9),
-            agency=self.agency,
+            sponsor_agency_name=self.agency_name,
             purpose="Qatar meeting",
             remarks="Qatar meeting",
         )
@@ -826,7 +901,7 @@ class ForeignVisitAPITests(APITestCase):
 
         response = self.client.get(
             self.list_url,
-            {"agency": self.agency.id, "fiscal_year": "2082/83"},
+            {"agency": self.agency_name, "fiscal_year": "2082/83"},
         )
         self.assertEqual(
             [row["id"] for row in response.data],
@@ -1010,6 +1085,13 @@ class ForeignVisitAPITests(APITestCase):
         self.assertEqual(data["fiscal_years"], ["2082/83", "2081/82"])
         self.assertIn(self.directorate.name, data["sending_offices"])
         self.assertIn("Kathmandu Grid Office", data["working_offices"])
+        self.assertEqual(
+            data["sponsor_agency_names"],
+            [
+                "Asian Development Bank",
+                "Japan International Cooperation Agency",
+            ],
+        )
         self.assertEqual(data["current_fiscal_year"], utils.derive_fiscal_year(timezone.localdate()))
 
         directorate_user = make_profile_user(
@@ -1170,343 +1252,3 @@ class ForeignVisitAPITests(APITestCase):
         self.client.force_authenticate(user=inactive_user)
         denied = self.client.get(self.list_url)
         self.assertIn(denied.status_code, (401, 403))
-
-
-class AgencyAPITests(APITestCase):
-    def setUp(self):
-        self.admin = User.objects.create_superuser(
-            username="agency_admin",
-            password="AdminPass!987",
-        )
-        self.directorate_a = Directorate.objects.create(
-            name="Transmission Directorate",
-            code="AG-TR",
-        )
-        self.directorate_b = Directorate.objects.create(
-            name="Distribution Directorate",
-            code="AG-DI",
-        )
-        self.dir_user_a = make_profile_user(
-            "agency_dir_a",
-            "DIRECTORATE",
-            self.directorate_a,
-        )
-        self.dir_user_b = make_profile_user(
-            "agency_dir_b",
-            "DIRECTORATE",
-            self.directorate_b,
-        )
-        self.employee_a = Employee.objects.create(
-            employee_id="NEA-AG-1",
-            directorate=self.directorate_a,
-            pan_number="700000001",
-            full_name="Agency Employee A",
-            designation="Engineer",
-            working_office="Office A",
-        )
-        self.employee_b = Employee.objects.create(
-            employee_id="NEA-AG-2",
-            directorate=self.directorate_b,
-            pan_number="700000002",
-            full_name="Agency Employee B",
-            designation="Engineer",
-            working_office="Office B",
-        )
-        self.shared_agency = Agency.objects.create(
-            name="Shared Partner",
-            agency_type="DONOR",
-            country="United States",
-        )
-        self.unused_agency = Agency.objects.create(
-            name="Unused Partner",
-            agency_type="NGO",
-            country="Japan",
-        )
-        self.visit_a1 = ForeignVisit.objects.create(
-            employee=self.employee_a,
-            directorate=self.directorate_a,
-            sending_office=self.directorate_a.name,
-            agency=self.shared_agency,
-            country="India",
-            visit_from=date(2025, 7, 10),
-            visit_to=date(2025, 7, 14),
-            ta_provider="NEA",
-            da_provider="NEA",
-            purpose="Training",
-            remarks="Training",
-        )
-        self.visit_a2 = ForeignVisit.objects.create(
-            employee=self.employee_a,
-            directorate=self.directorate_a,
-            sending_office=self.directorate_a.name,
-            agency=self.shared_agency,
-            country="Japan",
-            visit_from=date(2025, 7, 20),
-            visit_to=date(2025, 7, 26),
-            ta_provider="NEA",
-            da_provider="NEA",
-            purpose="Meeting",
-            remarks="Meeting",
-        )
-        self.visit_b1 = ForeignVisit.objects.create(
-            employee=self.employee_b,
-            directorate=self.directorate_b,
-            sending_office=self.directorate_b.name,
-            agency=self.shared_agency,
-            country="United Kingdom",
-            visit_from=date(2025, 9, 1),
-            visit_to=date(2025, 9, 11),
-            ta_provider="OTHER_AGENCY",
-            da_provider="NEA",
-            purpose="Workshop",
-            remarks="Workshop",
-        )
-        self.client.force_authenticate(user=self.admin)
-
-    def test_admin_agency_crud_counts_and_validation(self):
-        listing = self.client.get("/api/agencies/")
-        self.assertEqual(listing.status_code, 200)
-        shared_row = next(
-            row for row in listing.data if row["id"] == self.shared_agency.id
-        )
-        self.assertEqual(shared_row["visit_count"], 3)
-        self.assertEqual(shared_row["employee_count"], 2)
-        self.assertEqual(shared_row["agency_type_label"], "Donor Agency")
-
-        detail = self.client.get(f"/api/agencies/{self.shared_agency.id}/")
-        self.assertEqual(detail.status_code, 200)
-        self.assertEqual(detail.data["visit_count"], 3)
-
-        created = self.client.post(
-            "/api/agencies/",
-            {
-                "name": "New Partner",
-                "agency_type": "GOVERNMENT",
-                "country": "uk",
-            },
-            format="json",
-        )
-        self.assertEqual(created.status_code, 201, created.data)
-        self.assertEqual(created.data["country"], "United Kingdom")
-        new_id = created.data["id"]
-
-        duplicate = self.client.post(
-            "/api/agencies/",
-            {"name": "shared partner", "agency_type": "OTHER"},
-            format="json",
-        )
-        self.assertEqual(duplicate.status_code, 400)
-        self.assertIn("name", duplicate.data)
-
-        placeholder = self.client.post(
-            "/api/agencies/",
-            {"name": "Placeholder Partner", "country": "Other Countries"},
-            format="json",
-        )
-        self.assertEqual(placeholder.status_code, 400)
-        self.assertIn("country", placeholder.data)
-
-        updated = self.client.patch(
-            f"/api/agencies/{new_id}/",
-            {"phone": "+977 9841000000", "country": "JAPAN"},
-            format="json",
-        )
-        self.assertEqual(updated.status_code, 200, updated.data)
-        self.assertEqual(updated.data["country"], "Japan")
-        self.assertEqual(updated.data["phone"], "+977 9841000000")
-
-        bad_phone = self.client.patch(
-            f"/api/agencies/{new_id}/",
-            {"phone": "9841000000"},
-            format="json",
-        )
-        self.assertEqual(bad_phone.status_code, 400)
-        self.assertIn("phone", bad_phone.data)
-
-        duplicate_rename = self.client.patch(
-            f"/api/agencies/{new_id}/",
-            {"name": "UNUSED PARTNER"},
-            format="json",
-        )
-        self.assertEqual(duplicate_rename.status_code, 400)
-        self.assertIn("name", duplicate_rename.data)
-
-        delete_unused = self.client.delete(f"/api/agencies/{self.unused_agency.id}/")
-        self.assertEqual(delete_unused.status_code, 204)
-
-        delete_protected = self.client.delete(
-            f"/api/agencies/{self.shared_agency.id}/"
-        )
-        self.assertEqual(delete_protected.status_code, 409)
-        self.assertIn("error", delete_protected.data)
-
-        missing = self.client.get("/api/agencies/999999/")
-        self.assertEqual(missing.status_code, 404)
-
-    def test_agency_filters_ordering_and_pagination(self):
-        filtered = self.client.get(
-            "/api/agencies/",
-            {"search": "partner", "agency_type": "DONOR", "country": "united states"},
-        )
-        self.assertEqual(filtered.status_code, 200)
-        self.assertEqual(
-            [row["id"] for row in filtered.data],
-            [self.shared_agency.id],
-        )
-
-        ordered = self.client.get(
-            "/api/agencies/",
-            {"ordering": "-visit_count"},
-        )
-        self.assertEqual(ordered.data[0]["id"], self.shared_agency.id)
-
-        paginated = self.client.get(
-            "/api/agencies/",
-            {"paginate": "1", "page_size": 1, "page": 2},
-        )
-        self.assertEqual(paginated.status_code, 200)
-        self.assertEqual(paginated.data["count"], 2)
-        self.assertEqual(paginated.data["total_pages"], 2)
-        self.assertEqual(paginated.data["page"], 2)
-        self.assertEqual(len(paginated.data["results"]), 1)
-
-    def test_directorate_master_read_only_and_counts_scoped(self):
-        self.client.force_authenticate(user=self.dir_user_a)
-
-        listing = self.client.get("/api/agencies/")
-        self.assertEqual(listing.status_code, 200)
-        shared_row = next(
-            row for row in listing.data if row["id"] == self.shared_agency.id
-        )
-        self.assertEqual(shared_row["visit_count"], 2)
-        self.assertEqual(shared_row["employee_count"], 1)
-        unused_row = next(
-            row for row in listing.data if row["id"] == self.unused_agency.id
-        )
-        self.assertEqual(unused_row["visit_count"], 0)
-
-        detail = self.client.get(f"/api/agencies/{self.shared_agency.id}/")
-        self.assertEqual(detail.status_code, 200)
-        self.assertEqual(detail.data["visit_count"], 2)
-        self.assertEqual(detail.data["employee_count"], 1)
-
-        create = self.client.post(
-            "/api/agencies/",
-            {"name": "Blocked Agency", "agency_type": "OTHER"},
-            format="json",
-        )
-        self.assertEqual(create.status_code, 403)
-
-        update = self.client.patch(
-            f"/api/agencies/{self.shared_agency.id}/",
-            {"description": "Unauthorized edit"},
-            format="json",
-        )
-        self.assertEqual(update.status_code, 403)
-
-        delete = self.client.delete(f"/api/agencies/{self.shared_agency.id}/")
-        self.assertEqual(delete.status_code, 403)
-
-    def test_agency_analytics_admin_content_and_filters(self):
-        response = self.client.get(
-            f"/api/agencies/{self.shared_agency.id}/analytics/",
-            {"ordering": "-visit_from"},
-        )
-        self.assertEqual(response.status_code, 200)
-        data = response.data
-        self.assertEqual(data["summary"]["total_visits"], 3)
-        self.assertEqual(data["summary"]["total_days"], 20)
-        self.assertEqual(data["summary"]["unique_employees"], 2)
-        self.assertEqual(data["summary"]["unique_countries"], 3)
-        self.assertEqual(len(data["employees"]), 2)
-        self.assertEqual(len(data["visits"]), 3)
-        self.assertEqual(
-            {row["category"]: row["count"] for row in data["ta_da_distribution"]},
-            {"CAT_1": 2, "CAT_2": 1, "CAT_3": 0},
-        )
-        self.assertEqual(
-            sum(row["count"] for row in data["ta_da_distribution"]),
-            3,
-        )
-        self.assertEqual(
-            {row["fiscal_year"]: row["visit_count"] for row in data["fiscal_year_stats"]},
-            {"2081/82": 1, "2082/83": 2},
-        )
-        self.assertEqual(
-            {row["country"]: row["visit_count"] for row in data["country_stats"]},
-            {"India": 1, "Japan": 1, "United Kingdom": 1},
-        )
-
-        filtered = self.client.get(
-            f"/api/agencies/{self.shared_agency.id}/analytics/",
-            {"country_exact": "India"},
-        )
-        self.assertEqual(filtered.status_code, 200)
-        self.assertEqual(filtered.data["summary"]["total_visits"], 1)
-        self.assertEqual(filtered.data["summary"]["total_days"], 4)
-        self.assertEqual(len(filtered.data["visits"]), 1)
-        self.assertEqual(filtered.data["visits"][0]["country"], "India")
-        self.assertEqual(
-            {row["category"]: row["count"] for row in filtered.data["ta_da_distribution"]},
-            {"CAT_1": 1, "CAT_2": 0, "CAT_3": 0},
-        )
-
-        missing = self.client.get("/api/agencies/999999/analytics/")
-        self.assertEqual(missing.status_code, 404)
-
-    def test_agency_analytics_rbac_scoping(self):
-        self.client.force_authenticate(user=self.dir_user_a)
-        response = self.client.get(
-            f"/api/agencies/{self.shared_agency.id}/analytics/",
-            {"ordering": "-visit_from"},
-        )
-        self.assertEqual(response.status_code, 200)
-        data = response.data
-
-        # Embedded agency counts must not expose other directorates' history.
-        self.assertEqual(data["agency"]["visit_count"], 2)
-        self.assertEqual(data["agency"]["employee_count"], 1)
-        self.assertEqual(data["summary"]["total_visits"], 2)
-        self.assertEqual(data["summary"]["total_days"], 10)
-        self.assertEqual(data["summary"]["unique_employees"], 1)
-        self.assertEqual(data["summary"]["unique_countries"], 2)
-        self.assertEqual(
-            {row["employee_id"] for row in data["employees"]},
-            {"NEA-AG-1"},
-        )
-        self.assertEqual(
-            {row["id"] for row in data["visits"]},
-            {self.visit_a1.id, self.visit_a2.id},
-        )
-        self.assertEqual(
-            {row["country"] for row in data["visits"]},
-            {"India", "Japan"},
-        )
-        self.assertEqual(
-            {row["category"]: row["count"] for row in data["ta_da_distribution"]},
-            {"CAT_1": 2, "CAT_2": 0, "CAT_3": 0},
-        )
-
-        # An agency with no visits in the directorate stays visible with zeros.
-        unused = self.client.get(
-            f"/api/agencies/{self.unused_agency.id}/analytics/"
-        )
-        self.assertEqual(unused.status_code, 200)
-        self.assertEqual(unused.data["summary"]["total_visits"], 0)
-        self.assertEqual(unused.data["agency"]["visit_count"], 0)
-
-        self.client.force_authenticate(user=self.dir_user_b)
-        other = self.client.get(
-            f"/api/agencies/{self.shared_agency.id}/analytics/"
-        )
-        self.assertEqual(other.status_code, 200)
-        self.assertEqual(other.data["agency"]["visit_count"], 1)
-        self.assertEqual(other.data["summary"]["total_visits"], 1)
-        self.assertEqual(
-            [row["id"] for row in other.data["visits"]],
-            [self.visit_b1.id],
-        )
-        self.assertEqual(
-            {row["category"]: row["count"] for row in other.data["ta_da_distribution"]},
-            {"CAT_1": 0, "CAT_2": 1, "CAT_3": 0},
-        )
