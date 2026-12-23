@@ -447,7 +447,7 @@
 
         if (agencies.length === 0) {
           tbody.innerHTML =
-            '<tr><td colspan="9"><div class="empty-state"><strong>No agencies found</strong>' +
+            '<tr><td colspan="10"><div class="empty-state"><strong>No agencies found</strong>' +
             (isAdmin ? "Add a centralized agency above or adjust your search." : "No agencies match your search criteria.") +
             "</div></td></tr>";
           return;
@@ -490,6 +490,7 @@
               "<td>" + Store.escapeHtml(a.country || "-") + "</td>" +
               "<td style='white-space:nowrap;'>" + Store.escapeHtml(a.createdAt ? Store.formatDateTime(a.createdAt) : "-") + "</td>" +
               "<td>" + contactCell + "</td>" +
+              "<td>" + (a.website ? '<a href="' + Store.escapeHtml(a.website) + '" target="_blank" rel="noopener noreferrer" class="contact-link" title="Visit website">' + Store.escapeHtml(a.website) + "</a>" : '<span class="muted-dash">&mdash;</span>') + "</td>" +
               '<td class="num-cell"><span class="count-badge' + (a.visitCount ? "" : " is-zero") + '">' + a.visitCount + "</span></td>" +
               '<td class="num-cell"><span class="count-badge' + (a.employeeCount ? "" : " is-zero") + '">' + a.employeeCount + "</span></td>" +
               '<td><span class="badge ' + (a.isActive ? "badge-active" : "badge-inactive") + '">' + (a.isActive ? "Active" : "Inactive") + "</span></td>" +

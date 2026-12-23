@@ -1,0 +1,13 @@
+{
+  "name": "nea-foreign-visit-frontend",
+  "version": "1.0.0",
+  "description": "Frontend for NEA Foreign Visit Portal",
+  "private": true,
+  "devDependencies": {
+    "cypress": "^13.14.0"
+  },
+  "scripts": {
+    "cypress:open": "cypress open",
+    "cypress:run": "cypress run"
+  }
+}

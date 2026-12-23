@@ -2396,6 +2396,24 @@
           error: "Actual Arrival Date cannot precede Actual Departure Date."
         };
       }
+
+      // Approved dates can be past or future (e.g. entering Dec 15 when today is Dec 26).
+      // Actual dates are historical — they should not be in the future.
+      var todayIso = new Date().toISOString().slice(0, 10);
+      if (vals.actual_departure_date && vals.actual_departure_date > todayIso) {
+        return {
+          ok: false,
+          field: fieldIds.actualFrom,
+          error: "Actual Departure Date cannot be in the future. Use Approved Departure Date for planned trips."
+        };
+      }
+      if (vals.actual_arrival_date && vals.actual_arrival_date > todayIso) {
+        return {
+          ok: false,
+          field: fieldIds.actualTo,
+          error: "Actual Arrival Date cannot be in the future. Use Approved Arrival Date for planned trips."
+        };
+      }
       if (vals.perDayRaw !== "" && (isNaN(vals.per_day_allowance) || vals.per_day_allowance < 0)) {
         return {
           ok: false,

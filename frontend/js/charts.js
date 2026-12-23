@@ -10,6 +10,33 @@
       "</div>";
   }
 
+  // ---------- Shared hover tooltip for charts ----------
+  var tooltipEl = null;
+  function ensureTooltip() {
+    if (!tooltipEl) {
+      tooltipEl = document.createElement("div");
+      tooltipEl.className = "nea-chart-tooltip";
+      tooltipEl.style.cssText =
+        "position:fixed;pointer-events:none;background:#0f172a;color:#ffffff;" +
+        "padding:7px 11px;border-radius:6px;font-size:12px;line-height:1.3;" +
+        "z-index:1000;opacity:0;transition:opacity 0.15s ease;white-space:nowrap;" +
+        "box-shadow:0 4px 6px rgba(0,0,0,0.15);border:1px solid #334155;";
+      document.body.appendChild(tooltipEl);
+    }
+    return tooltipEl;
+  }
+  function moveTooltip(el, clientX, clientY) {
+    el.style.left = (clientX + 14) + "px";
+    el.style.top = (clientY + 14) + "px";
+  }
+  function showTooltip(el, html) {
+    el.innerHTML = html;
+    el.style.opacity = "1";
+  }
+  function hideTooltip(el) {
+    el.style.opacity = "0";
+  }
+
   // Vertical bar chart (e.g. Monthly Trends or Yearly Comparison)
   function renderVerticalBarChart(container, items, options) {
     if (!container) return;
@@ -60,13 +87,42 @@
       var bh = (item.value / maxVal) * plotH;
       var bx = padLeft + j * step + (step - barW) / 2;
       var by = padTop + plotH - bh;
-      svg.push('<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + (isHistogram ? "0" : "4") + '" fill="' + color + '" />');
+      var tipLabel = window.NEAStore.escapeHtml(item.label);
+      var tipValue = window.NEAStore.escapeHtml(formatValue(item.value));
+      svg.push('<rect data-index="' + j + '" data-tip-label="' + tipLabel + '" data-tip-value="' + tipValue + '" x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + (isHistogram ? "0" : "4") + '" fill="' + color + '" style="cursor:pointer;" />');
       svg.push('<text x="' + (bx + barW / 2).toFixed(1) + '" y="' + (by - 5).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#0f3d73">' + window.NEAStore.escapeHtml(formatValue(item.value)) + "</text>");
       svg.push('<text x="' + (bx + barW / 2).toFixed(1) + '" y="' + (height - 14) + '" text-anchor="middle" font-size="10.5" fill="#475569">' + window.NEAStore.escapeHtml(item.label) + "</text>");
     }
 
     svg.push("</svg>");
     container.innerHTML = svg.join("");
+
+    // Hover tooltips on bars
+    var tip = ensureTooltip();
+    var svgEl = container.querySelector("svg");
+    var currentRect = null;
+    if (svgEl) {
+      svgEl.addEventListener("mouseover", function (e) {
+        var rect = e.target.closest ? e.target.closest("[data-index]") : null;
+        if (!rect) return;
+        currentRect = rect;
+        var idx = rect.getAttribute("data-index");
+        var item = items[idx];
+        if (!item) return;
+        var html = window.NEAStore.escapeHtml(item.label) + ": <strong>" + window.NEAStore.escapeHtml(formatValue(item.value)) + "</strong>";
+        showTooltip(tip, html);
+      });
+      svgEl.addEventListener("mousemove", function (e) {
+        if (!currentRect) return;
+        moveTooltip(tip, e.clientX, e.clientY);
+      });
+      svgEl.addEventListener("mouseout", function (e) {
+        if (!currentRect) return;
+        if (e.relatedTarget && svgEl.contains(e.relatedTarget)) return;
+        hideTooltip(tip);
+        currentRect = null;
+      });
+    }
   }
 
   // Histogram: contiguous vertical bins (e.g. duration distribution).
@@ -97,9 +153,11 @@
         var val = Number(item.value || 0);
         var pct = val > 0 ? Math.max(4, Math.round((val / maxVal) * 100)) : 0;
         var marginStyle = idx === items.length - 1 ? ' style="margin-bottom:0;"' : "";
+        var tipLabel = window.NEAStore.escapeHtml(item.label);
+        var tipValue = window.NEAStore.escapeHtml(formatValue(item.value));
         return (
-          '<div class="bar-row"' + marginStyle + ">" +
-          '<div class="bar-text"><span>' + window.NEAStore.escapeHtml(item.label) + "</span><strong>" + window.NEAStore.escapeHtml(formatValue(item.value)) + "</strong></div>" +
+          '<div class="bar-row"' + marginStyle + " data-tip-label='" + tipLabel + "' data-tip-value='" + tipValue + "'>" +
+          '<div class="bar-text"><span>' + tipLabel + "</span><strong>" + tipValue + "</strong></div>" +
           '<div class="bar-bg"><div class="bar-fill" style="width:' + pct + "%;background:" + color + ';"></div></div>' +
           "</div>"
         );
@@ -107,6 +165,27 @@
       .join("");
 
     container.innerHTML = html;
+
+    // Hover tooltips on horizontal bars
+    var tip = ensureTooltip();
+    var currentRow = null;
+    container.addEventListener("mouseover", function (e) {
+      var row = e.target.closest ? e.target.closest("[data-tip-label]") : null;
+      if (!row) return;
+      currentRow = row;
+      var html = row.getAttribute("data-tip-label") + ": <strong>" + row.getAttribute("data-tip-value") + "</strong>";
+      showTooltip(tip, html);
+    });
+    container.addEventListener("mousemove", function (e) {
+      if (!currentRow) return;
+      moveTooltip(tip, e.clientX, e.clientY);
+    });
+    container.addEventListener("mouseout", function (e) {
+      if (!currentRow) return;
+      if (e.relatedTarget && container.contains(e.relatedTarget)) return;
+      hideTooltip(tip);
+      currentRow = null;
+    });
   }
 
   // Grouped comparison bars for confirmed TA/DA provider categories.
@@ -300,7 +379,9 @@
     for (var i = 0; i < items.length; i++) {
       var x = items.length === 1 ? padLeft + plotW / 2 : padLeft + i * stepX;
       var y = padTop + plotH - (values[i] / maxVal) * plotH;
-      svg.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4" fill="' + pointColor + '" stroke="#ffffff" stroke-width="1.5"></circle>');
+      var tipLabel = window.NEAStore.escapeHtml(items[i].label);
+      var tipValue = window.NEAStore.escapeHtml(formatPoint(items[i].value));
+      svg.push('<circle data-index="' + i + '" data-tip-label="' + tipLabel + '" data-tip-value="' + tipValue + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4" fill="' + pointColor + '" stroke="#ffffff" stroke-width="1.5" style="cursor:pointer;"></circle>');
       if (opts.showPointLabels !== false) {
         svg.push('<text x="' + x.toFixed(1) + '" y="' + (y - 8).toFixed(1) +
           '" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f3d73">' +
@@ -318,6 +399,33 @@
 
     svg.push("</svg>");
     container.innerHTML = svg.join("");
+
+    // Hover tooltips on line points
+    var tip = ensureTooltip();
+    var svgEl = container.querySelector("svg");
+    var currentPoint = null;
+    if (svgEl) {
+      svgEl.addEventListener("mouseover", function (e) {
+        var circ = e.target.closest ? e.target.closest("[data-index]") : null;
+        if (!circ) return;
+        currentPoint = circ;
+        var idx = circ.getAttribute("data-index");
+        var item = items[idx];
+        if (!item) return;
+        var html = window.NEAStore.escapeHtml(item.label) + ": <strong>" + window.NEAStore.escapeHtml(formatPoint(item.value)) + "</strong>";
+        showTooltip(tip, html);
+      });
+      svgEl.addEventListener("mousemove", function (e) {
+        if (!currentPoint) return;
+        moveTooltip(tip, e.clientX, e.clientY);
+      });
+      svgEl.addEventListener("mouseout", function (e) {
+        if (!currentPoint) return;
+        if (e.relatedTarget && svgEl.contains(e.relatedTarget)) return;
+        hideTooltip(tip);
+        currentPoint = null;
+      });
+    }
   }
 
   window.NEACharts = {

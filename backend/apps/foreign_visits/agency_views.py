@@ -98,6 +98,7 @@ class AgencyListAPIView(APIView):
                 | Q(country__icontains=search)
                 | Q(agency_type__icontains=search)
                 | Q(phone__icontains=search)
+                | Q(website__icontains=search)
                 | Q(description__icontains=search)
             )
 
@@ -124,6 +125,8 @@ class AgencyListAPIView(APIView):
             "-name": "-name",
             "country": "country",
             "-country": "-country",
+            "website": "website",
+            "-website": "-website",
             "agency_type": "agency_type",
             "-agency_type": "-agency_type",
             "visit_count": "total_visits",
