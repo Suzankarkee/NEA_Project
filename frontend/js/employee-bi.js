@@ -189,6 +189,9 @@
 
     var searchInput = document.getElementById("empBiSearch");
     var fySelect = document.getElementById("empBiFiscalYear");
+    var countryInput = document.getElementById("empBiCountryFilter");
+    var countryHidden = document.getElementById("empBiCountryFilterValue");
+    var countryComboEl = document.getElementById("empBiCountryFilterCombo");
     var searchBtn = document.getElementById("btnEmpBiSearch");
     var clearBtn = document.getElementById("btnEmpBiClear");
     var resultsBox = document.getElementById("empBiSearchResults");
@@ -201,6 +204,22 @@
     var currentPage = 1;
     var pageSize = 10;
     var debounceTimer = null;
+
+    var countryCombo = window.NEAUI && window.NEAUI.initSearchableFilterCombo
+      ? window.NEAUI.initSearchableFilterCombo({
+          input: countryInput,
+          hidden: countryHidden,
+          list: countryComboEl,
+          allLabel: "All Countries",
+          onChange: function () {
+            currentPage = 1;
+            runSearch();
+            if (selectedId) {
+              loadEmployeeAnalytics(selectedId);
+            }
+          }
+        })
+      : null;
 
     function renderPagination(meta) {
       if (!meta || meta.total_pages <= 1) {
@@ -238,14 +257,22 @@
 
     async function runSearch() {
       var q = searchInput.value.trim();
+      var countryVal = countryHidden ? countryHidden.value : "ALL";
+      var fyVal = fySelect ? fySelect.value : "ALL";
       try {
+        var searchParams = {
+          search: q,
+          page: currentPage,
+          page_size: pageSize
+        };
+        if (countryVal && countryVal !== "ALL") {
+          searchParams.country = countryVal;
+        }
+        if (fyVal && fyVal !== "ALL") {
+          searchParams.fiscal_year = fyVal;
+        }
         var payload = await Api.get(
-          "/employees/" +
-            Api.buildQuery({
-              search: q,
-              page: currentPage,
-              page_size: pageSize
-            })
+          "/employees/" + Api.buildQuery(searchParams)
         );
         var parsed = Api.extractResults(payload);
         var items = parsed.items;
@@ -314,6 +341,24 @@
             fySelect.appendChild(opt);
           });
         }
+        if (countryCombo) {
+          var visited = (opts && opts.visited_countries ? opts.visited_countries : []).slice();
+          var sourceCountries = visited.length > 0 ? visited : (opts && opts.countries ? opts.countries : []).slice();
+          var seen = {};
+          var countryItems = [];
+          sourceCountries.forEach(function (c) {
+            var clean = String(c || "").trim();
+            if (!clean) return;
+            var key = clean.toLowerCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            countryItems.push({ value: clean, label: clean });
+          });
+          countryItems.sort(function (a, b) {
+            return a.label.localeCompare(b.label);
+          });
+          countryCombo.setItems(countryItems);
+        }
       } catch (err) {
         console.warn("Unable to load fiscal year options:", err);
       }
@@ -329,6 +374,9 @@
         var queryParams = {};
         if (fySelect && fySelect.value && fySelect.value !== "ALL") {
           queryParams.fiscal_year = fySelect.value;
+        }
+        if (countryHidden && countryHidden.value && countryHidden.value !== "ALL") {
+          queryParams.country = countryHidden.value;
         }
         var data = await Api.get("/employees/" + empId + "/analytics/" + Api.buildQuery(queryParams));
         renderAnalytics(data);
@@ -552,6 +600,7 @@
     clearBtn.addEventListener("click", function () {
       searchInput.value = "";
       if (fySelect) fySelect.value = "ALL";
+      if (countryCombo) countryCombo.clear();
       currentPage = 1;
       runSearch();
       if (selectedId) loadEmployeeAnalytics(selectedId);
@@ -559,6 +608,8 @@
 
     if (fySelect) {
       fySelect.addEventListener("change", function () {
+        currentPage = 1;
+        runSearch();
         if (selectedId) {
           loadEmployeeAnalytics(selectedId);
         }

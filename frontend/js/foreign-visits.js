@@ -555,7 +555,21 @@
     var searchEl = document.getElementById("visitSearch");
     var employeeFilter = document.getElementById("visitEmployeeFilter");
     var agencyFilter = document.getElementById("visitAgencyFilter");
-    var countryFilter = document.getElementById("visitCountryFilter");
+    var countryInput = document.getElementById("visitCountryFilter");
+    var countryFilter = document.getElementById("visitCountryFilterValue");
+    var countryComboEl = document.getElementById("visitCountryFilterCombo");
+    var visitCountryCombo = window.NEAUI && window.NEAUI.initSearchableFilterCombo
+      ? window.NEAUI.initSearchableFilterCombo({
+          input: countryInput,
+          hidden: countryFilter,
+          list: countryComboEl,
+          allLabel: "All Countries",
+          onChange: function () {
+            tablePage = 1;
+            renderVisits();
+          }
+        })
+      : null;
     var officeFilter = document.getElementById("visitOfficeFilter");
     var workingOfficeFilter = document.getElementById("visitWorkingOfficeFilter");
     var directorateFilter = document.getElementById("visitDirectorateFilter");
@@ -878,7 +892,7 @@
     function populateFilterOptions() {
       // Country filter: every country is selectable; visited countries appear first.
       var visited = (options.visited_countries || []).slice();
-      var allCountries = (options.countries || []).slice();
+      var sourceCountries = visited.length > 0 ? visited : (options.countries || []).slice();
       var seenCountries = {};
       var countryItems = [];
       function addCountryItem(name) {
@@ -889,25 +903,12 @@
         seenCountries[key] = true;
         countryItems.push({ value: clean, label: clean });
       }
-      visited.forEach(addCountryItem);
-      allCountries.forEach(addCountryItem);
-      var curCountry = countryFilter ? countryFilter.value : "ALL";
-      if (countryFilter) {
-        countryFilter.innerHTML = '<option value="ALL">All Countries</option>';
-        countryItems.forEach(function (item) {
-          var opt = document.createElement("option");
-          opt.value = item.value;
-          opt.textContent = item.label;
-          countryFilter.appendChild(opt);
-        });
-        var found = false;
-        for (var i = 0; i < countryFilter.options.length; i++) {
-          if (countryFilter.options[i].value === curCountry) {
-            found = true;
-            break;
-          }
-        }
-        countryFilter.value = found ? curCountry : "ALL";
+      sourceCountries.forEach(addCountryItem);
+      countryItems.sort(function (a, b) {
+        return a.label.localeCompare(b.label);
+      });
+      if (visitCountryCombo) {
+        visitCountryCombo.setItems(countryItems);
       }
 
       // Sending office filter (hidden for directorate users; backend also scopes).
@@ -1632,11 +1633,15 @@
         if (filterToPicker) filterToPicker.refreshPreview();
         return;
       }
+      if (key === "country") {
+        if (visitCountryCombo) visitCountryCombo.clear();
+        else if (countryFilter) countryFilter.value = "ALL";
+        return;
+      }
       var selectMap = {
         fiscal_year: fiscalYearFilter,
         status: statusFilter,
         employee: employeeFilter,
-        country: countryFilter,
         sending_office_directorate: officeFilter,
         directorate: directorateFilter,
         working_office: workingOfficeFilter,
@@ -1662,11 +1667,11 @@
 
     function clearAllVisitFilters() {
       if (searchEl) searchEl.value = "";
+      if (visitCountryCombo) visitCountryCombo.clear();
       [
         employeeFilter,
         agencyFilter,
         workingOfficeFilter,
-        countryFilter,
         officeFilter,
         directorateFilter,
         fiscalYearFilter,

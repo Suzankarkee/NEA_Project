@@ -128,6 +128,22 @@ def apply_employee_filters(qs, params):
     if directorate and directorate.upper() != "ALL" and directorate.isdigit():
         qs = qs.filter(directorate_id=int(directorate))
 
+    country = (params.get("country") or "").strip()
+    if country and country.upper() != "ALL":
+        qs = qs.filter(foreign_visits__country__iexact=country).distinct()
+
+    fiscal_year = (params.get("fiscal_year") or "").strip()
+    if fiscal_year and fiscal_year.upper() != "ALL":
+        from apps.foreign_visits.nepali_date import get_fiscal_year_ad_bounds
+
+        bounds = get_fiscal_year_ad_bounds(fiscal_year)
+        if bounds:
+            start_ad, end_ad = bounds
+            qs = qs.filter(
+                foreign_visits__visit_from__gte=start_ad,
+                foreign_visits__visit_from__lte=end_ad,
+            ).distinct()
+
     is_active = params.get("is_active")
     if is_active is not None and is_active.strip() != "":
         lowered = is_active.strip().lower()
