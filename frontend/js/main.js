@@ -430,6 +430,201 @@
     role: /^(admin|directorate)$/
   };
 
+  function initSearchableFilterCombo(config) {
+    var input = config && config.input;
+    var hidden = config && config.hidden;
+    var listEl = config && config.list;
+    var allLabel = (config && config.allLabel) || "All Countries";
+    var onChange = config && typeof config.onChange === "function" ? config.onChange : null;
+
+    if (!input || !hidden || !listEl) {
+      return {
+        setItems: function () {},
+        setValue: function () {},
+        getValue: function () { return "ALL"; },
+        clear: function () {}
+      };
+    }
+
+    var items = [];
+    var activeIndex = -1;
+
+    function esc(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getSelectedLabel() {
+      var val = hidden.value || "ALL";
+      if (val === "ALL") return "";
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].value === val) return items[i].label;
+      }
+      return val;
+    }
+
+    function closeList() {
+      listEl.classList.remove("open");
+      activeIndex = -1;
+    }
+
+    function renderList(filterText) {
+      var q = String(filterText || "").trim().toLowerCase();
+      var selectedLabel = getSelectedLabel().toLowerCase();
+      // When the input matches the currently selected country, show the full list on focus.
+      var effectiveQuery = q && q !== selectedLabel ? q : "";
+      var filtered = effectiveQuery
+        ? items.filter(function (item) {
+            return item.label.toLowerCase().indexOf(effectiveQuery) !== -1;
+          })
+        : items;
+
+      var html = [];
+      if (!effectiveQuery) {
+        html.push(
+          '<div class="combo-item' +
+            (hidden.value === "ALL" ? " active" : "") +
+            '" role="option" data-combo-val="ALL">' +
+            "<strong>" + esc(allLabel) + "</strong>" +
+            "</div>"
+        );
+      }
+
+      if (filtered.length === 0) {
+        html.push('<div class="combo-empty">No matching country found</div>');
+      } else {
+        for (var i = 0; i < filtered.length; i++) {
+          var item = filtered[i];
+          var isSel = hidden.value === item.value;
+          html.push(
+            '<div class="combo-item' +
+              (isSel ? " active" : "") +
+              '" role="option" data-combo-val="' +
+              esc(item.value) +
+              '">' +
+              esc(item.label) +
+              "</div>"
+          );
+        }
+      }
+
+      listEl.innerHTML = html.join("");
+      listEl.classList.add("open");
+      activeIndex = -1;
+    }
+
+    function selectValue(val, triggerChange) {
+      var nextVal = val && val !== "ALL" ? String(val) : "ALL";
+      var prevVal = hidden.value || "ALL";
+      hidden.value = nextVal;
+      input.value = nextVal === "ALL" ? "" : getSelectedLabel();
+      closeList();
+      if (triggerChange && nextVal !== prevVal && onChange) {
+        onChange(nextVal);
+      }
+    }
+
+    input.addEventListener("focus", function () {
+      renderList(input.value);
+    });
+
+    input.addEventListener("click", function () {
+      renderList(input.value);
+    });
+
+    input.addEventListener("input", function () {
+      var raw = input.value.trim();
+      if (!raw) {
+        var prev = hidden.value || "ALL";
+        hidden.value = "ALL";
+        if (prev !== "ALL" && onChange) onChange("ALL");
+      }
+      renderList(raw);
+    });
+
+    input.addEventListener("keydown", function (e) {
+      var options = listEl.querySelectorAll(".combo-item[data-combo-val]");
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!listEl.classList.contains("open")) renderList(input.value);
+        options = listEl.querySelectorAll(".combo-item[data-combo-val]");
+        if (options.length > 0) {
+          activeIndex = (activeIndex + 1) % options.length;
+          for (var i = 0; i < options.length; i++) {
+            options[i].classList.toggle("active", i === activeIndex);
+          }
+          options[activeIndex].scrollIntoView({ block: "nearest" });
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (options.length > 0) {
+          activeIndex = (activeIndex - 1 + options.length) % options.length;
+          for (var j = 0; j < options.length; j++) {
+            options[j].classList.toggle("active", j === activeIndex);
+          }
+          options[activeIndex].scrollIntoView({ block: "nearest" });
+        }
+      } else if (e.key === "Enter") {
+        if (listEl.classList.contains("open") && options.length > 0) {
+          e.preventDefault();
+          var target = activeIndex >= 0 ? options[activeIndex] : options[0];
+          if (target) {
+            selectValue(target.getAttribute("data-combo-val"), true);
+          }
+        }
+      } else if (e.key === "Escape") {
+        input.value = getSelectedLabel();
+        closeList();
+      }
+    });
+
+    listEl.addEventListener("mousedown", function (e) {
+      var item = e.target.closest ? e.target.closest(".combo-item[data-combo-val]") : null;
+      if (!item) return;
+      e.preventDefault();
+      selectValue(item.getAttribute("data-combo-val"), true);
+    });
+
+    document.addEventListener("click", function (e) {
+      if (!listEl.contains(e.target) && e.target !== input) {
+        if (listEl.classList.contains("open")) {
+          input.value = getSelectedLabel();
+          closeList();
+        }
+      }
+    });
+
+    return {
+      setItems: function (newItems) {
+        items = (newItems || []).slice();
+        var cur = hidden.value || "ALL";
+        if (cur !== "ALL") {
+          var exists = items.some(function (it) { return it.value === cur; });
+          if (!exists) {
+            hidden.value = "ALL";
+            input.value = "";
+          } else {
+            input.value = getSelectedLabel();
+          }
+        }
+      },
+      setValue: function (val) {
+        selectValue(val, false);
+      },
+      getValue: function () {
+        return hidden.value || "ALL";
+      },
+      clear: function () {
+        hidden.value = "ALL";
+        input.value = "";
+        closeList();
+      }
+    };
+  }
+
   window.NEAUI = {
     showToast: showToast,
     openModal: openModal,
@@ -437,6 +632,7 @@
     confirmDialog: confirmDialog,
     initPasswordToggles: initPasswordToggles,
     initLabelFocusNavigation: initLabelFocusNavigation,
+    initSearchableFilterCombo: initSearchableFilterCombo,
     focusField: focusField,
     setFieldError: setFieldError,
     clearFieldError: clearFieldError,

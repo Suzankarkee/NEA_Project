@@ -198,7 +198,20 @@
     var dirSelect = document.getElementById("repDirectorateFilter");
     var sendingOfficeSelect = document.getElementById("repSendingOfficeFilter");
     var workingOfficeSelect = document.getElementById("repWorkingOfficeFilter");
-    var countrySelect = document.getElementById("repCountryFilter");
+    var countryInput = document.getElementById("repCountryFilter");
+    var countrySelect = document.getElementById("repCountryFilterValue");
+    var countryComboEl = document.getElementById("repCountryFilterCombo");
+    var countryCombo = window.NEAUI && window.NEAUI.initSearchableFilterCombo
+      ? window.NEAUI.initSearchableFilterCombo({
+          input: countryInput,
+          hidden: countrySelect,
+          list: countryComboEl,
+          allLabel: "All Countries",
+          onChange: function () {
+            applyFiltersAndRender();
+          }
+        })
+      : null;
     var fiscalYearSelect = document.getElementById("repFiscalYearFilter");
     var durationSelect = document.getElementById("repDurationFilter");
     var taDaSelect = document.getElementById("repTaDaFilter");
@@ -597,10 +610,10 @@
       setSelectOptions(workingOfficeSelect, "All Working Offices", options.working_offices || [], true);
 
       var visited = (options.visited_countries || []).slice();
-      var allCountries = (options.countries || []).slice();
+      var sourceCountries = visited.length > 0 ? visited : (options.countries || []).slice();
       var seenCountries = {};
       var countryItems = [];
-      visited.concat(allCountries).forEach(function (c) {
+      sourceCountries.forEach(function (c) {
         var clean = String(c || "").trim();
         if (!clean) return;
         var key = clean.toLowerCase();
@@ -608,7 +621,12 @@
         seenCountries[key] = true;
         countryItems.push({ value: clean, label: clean });
       });
-      setSelectOptions(countrySelect, "All Countries", countryItems, true);
+      countryItems.sort(function (a, b) {
+        return a.label.localeCompare(b.label);
+      });
+      if (countryCombo) {
+        countryCombo.setItems(countryItems);
+      }
 
       var years = (options.fiscal_years || []).slice();
       if (options.current_fiscal_year && years.indexOf(options.current_fiscal_year) === -1) {
@@ -833,9 +851,13 @@
         if (toPicker) toPicker.refreshPreview();
         return;
       }
+      if (key === "country") {
+        if (countryCombo) countryCombo.clear();
+        else if (countrySelect) countrySelect.value = "ALL";
+        return;
+      }
       var selectMap = {
         fiscal_year: fiscalYearSelect,
-        country: countrySelect,
         duration: durationSelect,
         directorate: dirSelect,
         sending_office: sendingOfficeSelect,
@@ -864,12 +886,12 @@
       if (toPicker) toPicker.refreshPreview();
       if (tableSearchInput) tableSearchInput.value = "";
       clearReportEmployeeFilter();
+      if (countryCombo) countryCombo.clear();
       [
         agencySelect,
         dirSelect,
         sendingOfficeSelect,
         workingOfficeSelect,
-        countrySelect,
         fiscalYearSelect,
         durationSelect,
         taDaSelect,
@@ -5444,6 +5466,51 @@
 
     if (fiscalYearSelect) {
       fiscalYearSelect.addEventListener("change", updateFiscalYearHint);
+    }
+
+    // 3-Menu View Switcher (Executive Insights / Tabular Data / Graph)
+    var insightsTabNav = document.getElementById("insightsTabNav");
+    var insightsTabBtns = insightsTabNav
+      ? insightsTabNav.querySelectorAll("[data-insights-tab]")
+      : [];
+    var insightsTabPanels = document.querySelectorAll("[data-insights-panel]");
+
+    function setInsightsTab(tabKey) {
+      var target = tabKey || "executive";
+      for (var i = 0; i < insightsTabBtns.length; i++) {
+        var btn = insightsTabBtns[i];
+        var isMatch = btn.getAttribute("data-insights-tab") === target;
+        btn.classList.toggle("active", isMatch);
+        btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+      }
+      for (var j = 0; j < insightsTabPanels.length; j++) {
+        var panel = insightsTabPanels[j];
+        var panelMatch = panel.getAttribute("data-insights-panel") === target;
+        panel.classList.toggle("active", panelMatch);
+      }
+      try {
+        window.sessionStorage.setItem("nea_insights_tab", target);
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    if (insightsTabNav) {
+      insightsTabNav.addEventListener("click", function (event) {
+        var btn = event.target.closest
+          ? event.target.closest("[data-insights-tab]")
+          : null;
+        if (!btn) return;
+        setInsightsTab(btn.getAttribute("data-insights-tab"));
+      });
+      try {
+        var savedTab = window.sessionStorage.getItem("nea_insights_tab");
+        if (savedTab === "executive" || savedTab === "tabular" || savedTab === "graph") {
+          setInsightsTab(savedTab);
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
     }
 
     initReportEmployeeCombo();

@@ -2586,6 +2586,9 @@ body[data-page="insights"] .stats-grid-extended {
   .pagination-bar {
     display: none !important;
   }
+  .tab-panel {
+    display: block !important;
+  }
 }
 
 /* Phone country-code + number row used in agency add/edit forms. */
@@ -3149,4 +3152,82 @@ a.btn:focus-visible,
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   white-space: nowrap;
   margin-left: 8px;
+}
+
+/* Bilingual EN / नेपाली sliding toggle switch */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.lang-switch:hover {
+  border-color: #0f3d73;
+  background: #f8fafc;
+}
+
+.lang-switch:focus-visible {
+  outline: 2px solid #0f3d73;
+  outline-offset: 2px;
+}
+
+.lang-switch-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #64748b;
+  transition: color 0.2s ease;
+  white-space: nowrap;
+}
+
+.lang-switch:not(.is-nepali) .lang-switch-en {
+  color: #0f3d73;
+}
+
+.lang-switch.is-nepali .lang-switch-ne {
+  color: #b91c1c;
+}
+
+.lang-switch-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #0f3d73;
+  transition: background-color 0.22s ease;
+  flex-shrink: 0;
+}
+
+.lang-switch.is-nepali .lang-switch-track {
+  background: #b91c1c;
+}
+
+.lang-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.lang-switch.is-nepali .lang-switch-thumb {
+  transform: translateX(16px);
+}
+
+.lang-toggle-login {
+  margin-left: auto;
+  flex-shrink: 0;
 }

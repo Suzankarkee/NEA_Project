@@ -73,9 +73,17 @@
                 </div>
                 <div class="slicer-field">
                   <label for="repCountryFilter">Destination Country</label>
-                  <select id="repCountryFilter" aria-label="Filter by Country">
-                    <option value="ALL">All Countries</option>
-                  </select>
+                  <div class="combo-wrap">
+                    <input
+                      type="text"
+                      id="repCountryFilter"
+                      placeholder="All Countries (type to search...)"
+                      aria-label="Filter by Country"
+                      autocomplete="off"
+                    />
+                    <input type="hidden" id="repCountryFilterValue" value="ALL" />
+                    <div class="combo-list" id="repCountryFilterCombo" role="listbox"></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -164,8 +172,17 @@
           </div>
         </section>
 
-        <!-- Executive Insights -->
-        <section class="card insight-summary-card">
+        <!-- Insights & Reporting 3-Menu Navigation -->
+        <div class="tab-nav no-print" id="insightsTabNav" role="tablist" aria-label="Insights and Reporting Views">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="insightsTabExecutive" data-insights-tab="executive">Executive Insights</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="insightsTabTabular" data-insights-tab="tabular">Tabular Data</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="insightsTabGraph" data-insights-tab="graph">Graph</button>
+        </div>
+
+        <!-- Menu 1: Executive Insights -->
+        <div class="tab-panel active" id="insightsTabExecutive" data-insights-panel="executive" role="tabpanel">
+          <!-- Executive Insights -->
+          <section class="card insight-summary-card">
           <div class="card-header">
             <div>
               <h3>Executive Insights</h3>
@@ -223,7 +240,10 @@
             <span class="stat-sub">Returned visits</span>
           </div>
         </section>
+        </div>
 
+        <!-- Menu 3: Graph -->
+        <div class="tab-panel" id="insightsTabGraph" data-insights-panel="graph" role="tabpanel">
         <!-- BI Trend & Seasonality -->
         <section class="two-col-grid">
           <div class="card">
@@ -289,30 +309,6 @@
           </div>
         </section>
 
-        <!-- BI Scorecards: Destinations & Fiscal Year Performance -->
-        <section class="two-col-grid">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Country-wise Visit Summary</h3>
-                <span class="field-hint">Destinations ranked by visits, travellers, total days, and average trip length.</span>
-              </div>
-              <span class="pill" id="repCountryTablePill">Top 10</span>
-            </div>
-            <div id="repCountryTable"></div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3>Fiscal-Year Summary</h3>
-                <span class="field-hint">Year-over-year visits, employees, days, and growth. Current in-progress FY is marked Partial.</span>
-              </div>
-              <span class="pill" id="repFyScorecardPill">All years</span>
-            </div>
-            <div id="repFyScorecard"></div>
-          </div>
-        </section>
-
         <!-- Sponsorship & Visit Type -->
         <section class="two-col-grid">
           <div class="card">
@@ -364,16 +360,45 @@
             <h3>Sending Office-wise Visits</h3>
             <div id="repSendingOfficeChart"></div>
           </div>
+        </section>
+        </div>
+
+        <!-- Menu 2: Tabular Data -->
+        <div class="tab-panel" id="insightsTabTabular" data-insights-panel="tabular" role="tabpanel">
+        <!-- BI Scorecards: Destinations & Fiscal Year Performance -->
+        <section class="two-col-grid">
           <div class="card">
             <div class="card-header">
               <div>
-                <h3>Top Sponsor Agencies</h3>
-                <span class="field-hint">Agencies ranked by visits and total days.</span>
+                <h3>Country-wise Visit Summary</h3>
+                <span class="field-hint">Destinations ranked by visits, travellers, total days, and average trip length.</span>
               </div>
-              <span class="pill" id="repAgencyTablePill">Top 8</span>
+              <span class="pill" id="repCountryTablePill">Top 10</span>
             </div>
-            <div id="repAgencyTable"></div>
+            <div id="repCountryTable"></div>
           </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Fiscal-Year Summary</h3>
+                <span class="field-hint">Year-over-year visits, employees, days, and growth. Current in-progress FY is marked Partial.</span>
+              </div>
+              <span class="pill" id="repFyScorecardPill">All years</span>
+            </div>
+            <div id="repFyScorecard"></div>
+          </div>
+        </section>
+
+        <!-- Top Sponsor Agencies -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h3>Top Sponsor Agencies</h3>
+              <span class="field-hint">Agencies ranked by visits and total days.</span>
+            </div>
+            <span class="pill" id="repAgencyTablePill">Top 8</span>
+          </div>
+          <div id="repAgencyTable"></div>
         </section>
 
         <!-- Employee-wise Visit Summary -->
@@ -450,6 +475,7 @@
           </div>
           <div id="repTablePagination" class="pagination-bar no-print" hidden></div>
         </section>
+        </div>
       </div>
     </main>
   </div>
@@ -458,6 +484,7 @@
   <script src="js/nepali-date-picker.js?v=2"></script>
   <script src="js/store.js"></script>
   <script src="js/main.js?v=3"></script>
+  <script src="js/i18n.js?v=1"></script>
   <script src="js/api.js?v=6"></script>
   <script src="js/auth.js?v=7"></script>
   <script src="vendor/html2canvas.min.js"></script>
