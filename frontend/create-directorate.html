@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Create Directorate Account</title>
-  <link rel="stylesheet" href="css/styles.css?v=30" />
+  <link rel="stylesheet" href="css/styles.css?v=37" />
 </head>
 <body data-page="create-directorate">
   <div class="wrapper">
@@ -32,18 +32,18 @@
             <p class="required-note"><span class="required-star" aria-hidden="true">*</span> Indicates required fields</p>
             <div class="form-group">
               <label for="dirName">Directorate / Office Name <span class="required-star" aria-hidden="true">*</span></label>
-              <input id="dirName" type="text" placeholder="e.g. Planning, Monitoring &amp; IT Directorate" required />
+              <input id="dirName" type="text" placeholder="Enter directorate name" required />
             </div>
 
             <div class="form-group">
               <label for="dirCode">Office Code (Optional)</label>
-              <input id="dirCode" type="text" placeholder="e.g. PMITD" maxlength="12" />
+              <input id="dirCode" type="text" placeholder="Enter directorate code" maxlength="12" />
             </div>
 
             <div class="form-group">
-              <label for="dirUsername">Username <span class="required-star" aria-hidden="true">*</span></label>
-              <input id="dirUsername" type="text" placeholder="e.g. planning_dir" autocomplete="off" required />
-              <div class="field-help">Must be unique (3-30 characters: letters, numbers, _, ., -).</div>
+              <label for="dirUsername">Official Email <span class="required-star" aria-hidden="true">*</span></label>
+              <input id="dirUsername" type="email" placeholder="Enter official email" autocomplete="off" required />
+              <div class="field-help">Must be a unique @nea.org.np email (also used to sign in).</div>
             </div>
 
             <div class="form-group">
@@ -68,7 +68,7 @@
 
   <script src="js/nepali-date.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js?v=3"></script>
+  <script src="js/main.js?v=36"></script>
   <script src="js/i18n.js?v=1"></script>
   <script src="js/api.js?v=6"></script>
   <script src="js/auth.js?v=8"></script>

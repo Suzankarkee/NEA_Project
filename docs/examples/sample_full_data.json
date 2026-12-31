@@ -1,0 +1,135 @@
+{
+  "dry_run": false,
+  "directorates": [
+    {
+      "name": "Distribution and Consumer Services",
+      "code": "DCS",
+      "email": "dcs@nea.org.np",
+      "sort_order": 1,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Kathmandu Regional Office",
+          "code": "KRO",
+          "unit_type": "PROVINCE",
+          "email": "kro@nea.org.np",
+          "branches": [
+            {
+              "name": "Baneshwor Distribution Center",
+              "code": "BDC",
+              "email": "baneshwor@nea.org.np",
+              "sub_branches": [
+                {
+                  "name": "Koteshwor Sub-Branch",
+                  "code": "KSB",
+                  "email": "koteshwor@nea.org.np"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Transmission Directorate",
+      "code": "TRD",
+      "email": "trd@nea.org.np",
+      "sort_order": 2,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Grid Operation Department",
+          "code": "GOD",
+          "unit_type": "DEPARTMENT",
+          "email": "grid@nea.org.np",
+          "branches": [
+            {
+              "name": "Load Dispatch Center",
+              "code": "LDC",
+              "email": "ldc@nea.org.np"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "employees": [
+    {
+      "employee_id": "NEA1001",
+      "pan_number": "123456789",
+      "full_name": "Sita Sharma",
+      "designation": "Electrical Engineer",
+      "directorate": "DCS",
+      "department": "Kathmandu Regional Office",
+      "branch": "Baneshwor Distribution Center",
+      "sub_branch": "Koteshwor Sub-Branch",
+      "email": "sita.sharma@nea.org.np",
+      "phone": "9841000001",
+      "is_active": true
+    },
+    {
+      "employee_id": "NEA1002",
+      "pan_number": "987654321",
+      "full_name": "Hari Bahadur Karki",
+      "designation": "Senior Engineer",
+      "directorate": "TRD",
+      "department": "Grid Operation Department",
+      "branch": "Load Dispatch Center",
+      "email": "hari.karki@nea.org.np",
+      "phone": "9841000002",
+      "is_active": true
+    }
+  ],
+  "users": [
+    {
+      "username": "sita.koteshwor",
+      "password": "StrongPassword123!",
+      "role": "SUB_BRANCH",
+      "sub_branch": "Koteshwor Sub-Branch",
+      "employee_id": "NEA1001",
+      "full_name": "Sita Sharma",
+      "designation": "Electrical Engineer",
+      "email": "sita.sharma@nea.org.np",
+      "is_active": true
+    },
+    {
+      "username": "trd.portal",
+      "password": "StrongPassword123!",
+      "role": "DIRECTORATE",
+      "directorate": "TRD",
+      "full_name": "Transmission Portal",
+      "email": "trd@nea.org.np",
+      "is_active": true
+    }
+  ],
+  "foreign_visits": [
+    {
+      "employee_id": "NEA1001",
+      "country": "Japan",
+      "visit_from": "2025-05-01",
+      "visit_to": "2025-05-10",
+      "purpose": "Smart Grid and Distribution Automation Training",
+      "ta_provider": "OTHER_AGENCY",
+      "da_provider": "NEA",
+      "sending_arrangement": "OWN_DEPARTMENT",
+      "visit_category": "Training",
+      "approving_authority": "Managing Director",
+      "approval_reference": "NEA-2082-041",
+      "remarks": "Approved training program in Tokyo"
+    },
+    {
+      "employee_id": "NEA1002",
+      "country": "India",
+      "visit_from": "2025-06-15",
+      "visit_to": "2025-06-20",
+      "purpose": "Cross-border Power Grid Synchronization Meeting",
+      "ta_provider": "NEA",
+      "da_provider": "NEA",
+      "sending_arrangement": "OWN_DEPARTMENT",
+      "visit_category": "Official Meeting",
+      "approving_authority": "Executive Director",
+      "approval_reference": "NEA-2082-078",
+      "remarks": "Bilateral technical coordination meeting"
+    }
+  ]
+}

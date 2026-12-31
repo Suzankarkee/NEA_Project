@@ -9,36 +9,19 @@
   var Api = window.NEAApi;
 
   function showLoadError(error) {
-    console.error("Unable to load dashboard data:", error);
-    if (window.NEAUI && window.NEAUI.showToast) {
-      window.NEAUI.showToast(
-        error.message || "Unable to load dashboard data. Please try again.",
-        "error"
-      );
-    }
+    window.NEAUI.showLoadError("dashboard data", error);
   }
 
   function statusBadge(status) {
-    if (status === "Upcoming") return '<span class="badge badge-upcoming">Upcoming</span>';
-    if (status === "Ongoing") return '<span class="badge badge-ongoing">Ongoing</span>';
-    return '<span class="badge badge-completed">Completed</span>';
+    return window.NEAUI.statusBadge(status);
   }
 
   function resolveMediaUrl(url) {
-    var raw = String(url || "").trim();
-    if (!raw) return "";
-    if (/^(https?:)?\/\//i.test(raw) || /^(blob|data):/i.test(raw)) return raw;
-    var base = Api && Api.baseUrl ? String(Api.baseUrl) : "";
-    if (/^https?:\/\//i.test(base)) {
-      var origin = base.replace(/\/api\/?$/, "");
-      return origin + (raw.charAt(0) === "/" ? raw : "/" + raw);
-    }
-    return raw;
+    return window.NEAUI.resolveMediaUrl(url, Api && Api.baseUrl);
   }
 
   function documentUrl(visit, field) {
-    if (!visit) return "";
-    return visit[field + "_download_url"] || visit[field] || "";
+    return window.NEAUI.documentUrl(visit, field);
   }
 
   function documentLinksHtml(visit) {
@@ -175,6 +158,10 @@
     var statusEl = document.getElementById("dashStatusFilter");
     var upcomingContainer = document.getElementById("upcomingVisitsList");
     var currentVisits = [];
+    var employeeById = {};
+    ((db && db.employees) || []).forEach(function (e) {
+      employeeById[Number(e.id)] = e;
+    });
 
     function updateRecentTable() {
       if (!recentBody) return;
@@ -187,7 +174,7 @@
           return String(b.visit_from || "").localeCompare(String(a.visit_from || ""));
         })
         .filter(function (v) {
-          var emp = Store.findEmployeeById(v.employeeId, db);
+          var emp = employeeById[Number(v.employeeId)] || null;
           var status = v.status || Store.getVisitStatus(v);
           if (st !== "ALL" && status !== st) return false;
           if (!q) return true;
@@ -210,7 +197,7 @@
 
       recentBody.innerHTML = slice
         .map(function (v) {
-          var emp = Store.findEmployeeById(v.employeeId, db);
+          var emp = employeeById[Number(v.employeeId)] || null;
           var status = v.status || Store.getVisitStatus(v);
           return (
             "<tr>" +
@@ -248,7 +235,7 @@
           '<div class="table-box"><table><thead><tr><th>Employee</th><th>Country</th><th>Dates</th><th>Status</th></tr></thead><tbody>' +
           upcoming
             .map(function (v) {
-              var emp = Store.findEmployeeById(v.employeeId, db);
+              var emp = employeeById[Number(v.employeeId)] || null;
               var st = v.status || Store.getVisitStatus(v);
               return (
                 "<tr>" +
@@ -265,7 +252,7 @@
       }
     }
 
-    if (searchEl) searchEl.addEventListener("input", updateRecentTable);
+    if (searchEl) searchEl.addEventListener("input", window.NEAUI.debounce(updateRecentTable, 180));
     if (statusEl) statusEl.addEventListener("change", updateRecentTable);
 
     return function render(visits) {
@@ -521,6 +508,21 @@
     }
 
     startNepalClock();
+
+    /* ============================================================
+       Scroll: close open combos only (lightweight, passive)
+       ============================================================ */
+    (function () {
+      function closeCombos() {
+        document.querySelectorAll(".combo-list.open").forEach(function (el) {
+          el.classList.remove("open");
+        });
+      }
+
+      if (window.addEventListener) {
+        window.addEventListener("scroll", closeCombos, { passive: true });
+      }
+    })();
   });
 
 })(window);

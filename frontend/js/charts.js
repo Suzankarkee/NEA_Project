@@ -166,26 +166,30 @@
 
     container.innerHTML = html;
 
-    // Hover tooltips on horizontal bars
-    var tip = ensureTooltip();
-    var currentRow = null;
-    container.addEventListener("mouseover", function (e) {
-      var row = e.target.closest ? e.target.closest("[data-tip-label]") : null;
-      if (!row) return;
-      currentRow = row;
-      var html = row.getAttribute("data-tip-label") + ": <strong>" + row.getAttribute("data-tip-value") + "</strong>";
-      showTooltip(tip, html);
-    });
-    container.addEventListener("mousemove", function (e) {
-      if (!currentRow) return;
-      moveTooltip(tip, e.clientX, e.clientY);
-    });
-    container.addEventListener("mouseout", function (e) {
-      if (!currentRow) return;
-      if (e.relatedTarget && container.contains(e.relatedTarget)) return;
-      hideTooltip(tip);
-      currentRow = null;
-    });
+    // Hover tooltips on horizontal bars (attach listeners once per container)
+    if (!container.dataset.tooltipReady) {
+      container.dataset.tooltipReady = "1";
+      var tip = ensureTooltip();
+      var currentRow = null;
+      container.addEventListener("mouseover", function (e) {
+        var row = e.target.closest ? e.target.closest("[data-tip-label]") : null;
+        if (!row) return;
+        currentRow = row;
+        var esc = window.NEAStore.escapeHtml;
+        var html = esc(row.getAttribute("data-tip-label") || "") + ": <strong>" + esc(row.getAttribute("data-tip-value") || "") + "</strong>";
+        showTooltip(tip, html);
+      });
+      container.addEventListener("mousemove", function (e) {
+        if (!currentRow) return;
+        moveTooltip(tip, e.clientX, e.clientY);
+      });
+      container.addEventListener("mouseout", function (e) {
+        if (!currentRow) return;
+        if (e.relatedTarget && container.contains(e.relatedTarget)) return;
+        hideTooltip(tip);
+        currentRow = null;
+      });
+    }
   }
 
   // Grouped comparison bars for confirmed TA/DA provider categories.

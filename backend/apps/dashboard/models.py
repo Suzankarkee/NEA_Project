@@ -16,6 +16,22 @@ class ActivityLog(models.Model):
         ("DELETE_DIRECTORATE", "Delete directorate"),
         ("ACTIVATE_DIRECTORATE", "Activate directorate"),
         ("DEACTIVATE_DIRECTORATE", "Deactivate directorate"),
+        ("CREATE_DEPARTMENT", "Create department"),
+        ("UPDATE_DEPARTMENT", "Update department"),
+        ("DELETE_DEPARTMENT", "Delete department"),
+        ("CREATE_BRANCH", "Create branch"),
+        ("UPDATE_BRANCH", "Update branch"),
+        ("DELETE_BRANCH", "Delete branch"),
+        ("CREATE_SUB_BRANCH", "Create sub branch"),
+        ("UPDATE_SUB_BRANCH", "Update sub branch"),
+        ("DELETE_SUB_BRANCH", "Delete sub branch"),
+        ("CREATE_USER", "Create user"),
+        ("UPDATE_USER", "Update user"),
+        ("DELETE_USER", "Delete user"),
+        ("UPDATE_PROFILE", "Update profile"),
+        ("CREATE_ASSIGNMENT", "Create employee assignment"),
+        ("IMPORT_ORG_STRUCTURE", "Import organization structure"),
+        ("BULK_IMPORT", "Bulk import data"),
         ("CREATE_VISIT", "Create visit"),
         ("UPDATE_VISIT", "Update visit"),
         ("DELETE_VISIT", "Delete visit"),
@@ -39,6 +55,8 @@ class ActivityLog(models.Model):
 
     class Meta:
         ordering = ("-timestamp",)
+        verbose_name = "System Activity Log"
+        verbose_name_plural = "System Activity Logs"
         indexes = [
             models.Index(fields=["timestamp"], name="activitylog_timestamp_idx"),
             models.Index(fields=["action"], name="activitylog_action_idx"),

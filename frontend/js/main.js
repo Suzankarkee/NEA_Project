@@ -258,9 +258,21 @@
     });
   }
 
+  function initAutoHideFilterPanels(root) {
+    // Keep filter panels in normal document flow; toggling display/visibility on
+    // scroll causes layout shifts and scroll-bounce lag when scrolling insights.
+    var scope = root || document;
+    var panels = scope.querySelectorAll(".auto-hide-filter.is-auto-hidden");
+    Array.prototype.forEach.call(panels, function (panel) {
+      panel.classList.remove("is-auto-hidden");
+      panel.removeAttribute("aria-hidden");
+    });
+  }
+
   window.addEventListener("DOMContentLoaded", function () {
     initPasswordToggles(document);
     initLabelFocusNavigation(document);
+    initAutoHideFilterPanels(document);
 
     // Clear validation styling as soon as the user edits or selects a value.
     document.addEventListener("input", function (event) {
@@ -450,11 +462,15 @@
     var activeIndex = -1;
 
     function esc(str) {
+      if (window.NEAStore && typeof window.NEAStore.escapeHtml === "function") {
+        return window.NEAStore.escapeHtml(str);
+      }
       return String(str == null ? "" : str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function getSelectedLabel() {
@@ -625,6 +641,103 @@
     };
   }
 
+  function debounce(fn, delayMs) {
+    var timer = null;
+    var wait = typeof delayMs === "number" ? delayMs : 180;
+    return function () {
+      var ctx = this;
+      var args = arguments;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () {
+        timer = null;
+        fn.apply(ctx, args);
+      }, wait);
+    };
+  }
+
+  function showLoadError(contextLabel, error) {
+    var label = contextLabel || "data";
+    console.error("Unable to load " + label + ":", error);
+    showToast(
+      (error && error.message) || ("Unable to load " + label + ". Please try again."),
+      "error"
+    );
+  }
+
+  function showFormMsg(el, type, text) {
+    if (!el) return;
+    el.className = "form-message " + type;
+    el.textContent = text;
+    el.hidden = false;
+  }
+
+  function statusBadge(status) {
+    if (status === "Upcoming") return '<span class="badge badge-upcoming">Upcoming</span>';
+    if (status === "Ongoing") return '<span class="badge badge-ongoing">Ongoing</span>';
+    return '<span class="badge badge-completed">Completed</span>';
+  }
+
+  function providerLabel(code) {
+    if (code === "NEA") return "NEA";
+    if (code === "OTHER_AGENCY") return "Agency";
+    if (code === "NONE") return "None (Self-sponsored)";
+    return "Not specified";
+  }
+
+  function formatProviderWithAgency(code, label, visit) {
+    if (String(code || "").toUpperCase() === "OTHER_AGENCY" && visit) {
+      var agency = String(
+        visit.agency_name || visit.sponsor_agency_name || visit.sending_office_or_agency || ""
+      )
+        .replace(/\s+/g, " ")
+        .trim();
+      if (agency) return agency;
+    }
+    return label || providerLabel(code);
+  }
+
+  function resolveMediaUrl(url, apiBaseUrl) {
+    var raw = String(url || "").trim();
+    if (!raw) return "";
+    if (/^(https?:)?\/\//i.test(raw) || /^(blob|data):/i.test(raw)) return raw;
+    var base = String(apiBaseUrl || (window.NEAApi && window.NEAApi.baseUrl) || "");
+    if (/^https?:\/\//i.test(base)) {
+      var origin = base.replace(/\/api\/?$/, "");
+      return origin + (raw.charAt(0) === "/" ? raw : "/" + raw);
+    }
+    return raw;
+  }
+
+  function documentUrl(visit, field) {
+    if (!visit) return "";
+    return visit[field + "_download_url"] || visit[field] || "";
+  }
+
+  async function downloadBlobResponse(endpoint, fallbackFilename) {
+    var base = (window.NEAApi && window.NEAApi.baseUrl) || "/api";
+    var response = await fetch(base + endpoint, {
+      method: "GET",
+      credentials: "include"
+    });
+    if (!response.ok) {
+      throw new Error("Export failed (" + response.status + ").");
+    }
+    var blob = await response.blob();
+    var disposition = response.headers.get("Content-Disposition") || "";
+    var match = /filename\*?=(?:UTF-8''|")?([^";\r\n]+)"?/i.exec(disposition);
+    var filename = match ? decodeURIComponent(match[1]) : fallbackFilename;
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
   window.NEAUI = {
     showToast: showToast,
     openModal: openModal,
@@ -633,6 +746,7 @@
     initPasswordToggles: initPasswordToggles,
     initLabelFocusNavigation: initLabelFocusNavigation,
     initSearchableFilterCombo: initSearchableFilterCombo,
+    initAutoHideFilterPanels: initAutoHideFilterPanels,
     focusField: focusField,
     setFieldError: setFieldError,
     clearFieldError: clearFieldError,
@@ -641,6 +755,15 @@
     validateRequiredFields: validateRequiredFields,
     focusFirstApiError: focusFirstApiError,
     fieldLabel: fieldLabel,
-    patterns: REGEX_PATTERNS
+    patterns: REGEX_PATTERNS,
+    debounce: debounce,
+    showLoadError: showLoadError,
+    showFormMsg: showFormMsg,
+    statusBadge: statusBadge,
+    providerLabel: providerLabel,
+    formatProviderWithAgency: formatProviderWithAgency,
+    resolveMediaUrl: resolveMediaUrl,
+    documentUrl: documentUrl,
+    downloadBlobResponse: downloadBlobResponse
   };
 })(window);

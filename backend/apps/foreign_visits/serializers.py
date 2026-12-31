@@ -1,4 +1,4 @@
-import re
+from pathlib import PurePosixPath
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
@@ -13,6 +13,7 @@ from .utils import (
     VISIT_TYPE_LABELS,
     canonicalize_country,
     is_placeholder_country,
+    normalize_sending_arrangement,
     normalize_ta_da_provider,
     normalize_whitespace,
     resolve_sponsor_agency_name,
@@ -20,6 +21,15 @@ from .utils import (
 
 
 class ForeignVisitSerializer(serializers.ModelSerializer):
+    ALLOWED_DOCUMENT_EXTENSIONS = {
+        ".pdf",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".doc",
+        ".docx",
+    }
     DURATION_DATE_FIELDS = (
         "visit_from",
         "visit_to",
@@ -44,11 +54,38 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
         source="employee.department",
         read_only=True,
     )
+    employee_phone = serializers.CharField(
+        source="employee.phone",
+        read_only=True,
+        default="",
+    )
     employee_pan = serializers.CharField(
         source="employee.pan_number",
         read_only=True,
     )
     working_office = serializers.SerializerMethodField()
+    assigned_department_name = serializers.CharField(
+        source="assigned_department.name", read_only=True, default=""
+    )
+    assigned_branch_name = serializers.CharField(
+        source="assigned_branch.name", read_only=True, default=""
+    )
+    assigned_sub_branch_name = serializers.CharField(
+        source="assigned_sub_branch.name", read_only=True, default=""
+    )
+    sending_directorate_name = serializers.CharField(
+        source="sending_directorate.name", read_only=True, default=""
+    )
+    sending_department_name = serializers.CharField(
+        source="sending_department.name", read_only=True, default=""
+    )
+    sending_branch_name = serializers.CharField(
+        source="sending_branch.name", read_only=True, default=""
+    )
+    sending_sub_branch_name = serializers.CharField(
+        source="sending_sub_branch.name", read_only=True, default=""
+    )
+    sending_unit_path = serializers.SerializerMethodField()
     agency_name = serializers.SerializerMethodField()
     ta_provider_label = serializers.SerializerMethodField()
     da_provider_label = serializers.SerializerMethodField()
@@ -81,15 +118,31 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             "employee_name",
             "employee_designation",
             "employee_department",
+            "employee_phone",
             "employee_pan",
             "agency_name",
             "sponsor_agency_name",
             "directorate",
+            "assigned_department",
+            "assigned_department_name",
+            "assigned_branch",
+            "assigned_branch_name",
+            "assigned_sub_branch",
+            "assigned_sub_branch_name",
             "sending_office",
             "working_office",
             "working_office_snapshot",
             "sending_arrangement",
             "sending_arrangement_label",
+            "sending_directorate",
+            "sending_directorate_name",
+            "sending_department",
+            "sending_department_name",
+            "sending_branch",
+            "sending_branch_name",
+            "sending_sub_branch",
+            "sending_sub_branch_name",
+            "sending_unit_path",
             "sending_office_or_agency",
             "visit_category",
             "policy_reference",
@@ -134,6 +187,7 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             "employee_name",
             "employee_designation",
             "employee_department",
+            "employee_phone",
             "employee_pan",
             "agency_name",
             "working_office",
@@ -174,6 +228,20 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
         return obj.working_office_snapshot or (
             obj.employee.working_office if obj.employee_id else ""
         )
+
+    def get_sending_unit_path(self, obj):
+        parts = []
+        if obj.sending_directorate_id:
+            parts.append(obj.sending_directorate.name)
+        if obj.sending_department_id:
+            parts.append(obj.sending_department.name)
+        if obj.sending_branch_id:
+            parts.append(obj.sending_branch.name)
+        if obj.sending_sub_branch_id:
+            parts.append(obj.sending_sub_branch.name)
+        if parts:
+            return " → ".join(parts)
+        return obj.sending_office_or_agency or obj.sponsor_agency_name or ""
 
     def get_agency_name(self, obj):
         return resolve_sponsor_agency_name(
@@ -251,6 +319,13 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
                 "per_day_allowance",
                 "nomination_letter",
                 "departure_approval_letter",
+                "assigned_department",
+                "assigned_branch",
+                "assigned_sub_branch",
+                "sending_directorate",
+                "sending_department",
+                "sending_branch",
+                "sending_sub_branch",
             ):
                 if field in mutable:
                     value = mutable.get(field)
@@ -269,17 +344,31 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
                     mutable.get("da_provider")
                 )
             if "sending_arrangement" in mutable:
-                arrangement_raw = normalize_whitespace(
-                    str(mutable.get("sending_arrangement") or "")
+                mutable["sending_arrangement"] = normalize_sending_arrangement(
+                    mutable.get("sending_arrangement")
                 )
-                arrangement_raw = re.sub(r"[\s\-]+", "_", arrangement_raw).upper()
-                mutable["sending_arrangement"] = arrangement_raw
             if "country" in mutable and mutable.get("country") is not None:
                 mutable["country"] = canonicalize_country(
                     str(mutable.get("country"))
                 )
             data = mutable
         return super().to_internal_value(data)
+
+    def _validate_document_file(self, value):
+        if not value:
+            return value
+        ext = PurePosixPath(getattr(value, "name", "") or "").suffix.lower()
+        if ext not in self.ALLOWED_DOCUMENT_EXTENSIONS:
+            raise serializers.ValidationError(
+                "Unsupported file type. Allowed formats: PDF, PNG, JPG, WEBP, DOC, DOCX."
+            )
+        return value
+
+    def validate_nomination_letter(self, value):
+        return self._validate_document_file(value)
+
+    def validate_departure_approval_letter(self, value):
+        return self._validate_document_file(value)
 
     def validate(self, attrs):
         instance = self.instance
@@ -335,6 +424,12 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
             errors["remarks"] = ["Please provide visit purpose or remarks."]
         elif not remarks and purpose:
             attrs["remarks"] = purpose
+
+        # Approved By is required for new records and full updates.
+        approving_authority = (current("approving_authority") or "").strip()
+        if instance is None or "approving_authority" in attrs:
+            if not approving_authority:
+                errors["approving_authority"] = ["Approved By is required."]
 
         # Validate TA/DA provider logic strictly against the confirmed categories.
         ta_provider_in = "ta_provider" in attrs
@@ -392,7 +487,9 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
         }
         sending_arrangement = current("sending_arrangement") or ""
         if "sending_arrangement" in attrs:
-            sending_arrangement = (attrs["sending_arrangement"] or "").strip().upper()
+            sending_arrangement = normalize_sending_arrangement(
+                attrs["sending_arrangement"] or ""
+            )
             attrs["sending_arrangement"] = sending_arrangement
         sending_office_or_agency = current("sending_office_or_agency") or ""
         if "sending_office_or_agency" in attrs:
@@ -408,17 +505,23 @@ class ForeignVisitSerializer(serializers.ModelSerializer):
 
         if sending_arrangement and sending_arrangement not in valid_arrangements:
             errors["sending_arrangement"] = [
-                "Invalid sending arrangement. Choose Own Office, Another Office, "
+                "Invalid sending arrangement. Choose Own Department, Another Office, "
                 "or Agency."
             ]
+        has_sending_unit = bool(
+            current("sending_directorate")
+            or current("sending_department")
+            or current("sending_branch")
+            or current("sending_sub_branch")
+        )
         if (
             sending_arrangement
-            and sending_arrangement != "ANOTHER_AGENCY"
+            and sending_arrangement != "AGENCY"
             and not sending_office_or_agency
+            and not has_sending_unit
         ):
             errors["sending_office_or_agency"] = [
-                "Record the sending office name for the "
-                "selected sending arrangement."
+                "Select a sending organizational unit or record the sending office name."
             ]
         if sending_office_or_agency and not sending_arrangement:
             errors["sending_arrangement"] = [

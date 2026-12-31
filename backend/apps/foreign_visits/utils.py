@@ -84,17 +84,35 @@ VISIT_TYPE_TA_DA_PAIRS = {
 # actual sender is stored separately from the employee's working office and
 # from the legacy sending_office/directorate snapshot.
 SENDING_ARRANGEMENT_LABELS = {
-    "OWN_OFFICE": "Own Office",
+    "OWN_DEPARTMENT": "Own Department",
+    "OWN_OFFICE": "Own Department",
     "ANOTHER_OFFICE": "Another Office",
+    "AGENCY": "Agency",
     "ANOTHER_AGENCY": "Agency",
     "": "Not recorded / Legacy",
 }
 
 SENDING_ARRANGEMENT_CHOICES = [
-    ("OWN_OFFICE", SENDING_ARRANGEMENT_LABELS["OWN_OFFICE"]),
-    ("ANOTHER_OFFICE", SENDING_ARRANGEMENT_LABELS["ANOTHER_OFFICE"]),
-    ("ANOTHER_AGENCY", SENDING_ARRANGEMENT_LABELS["ANOTHER_AGENCY"]),
+    ("OWN_DEPARTMENT", "Own Department"),
+    ("ANOTHER_OFFICE", "Another Office"),
+    ("AGENCY", "Agency"),
 ]
+
+SENDING_ARRANGEMENT_ALIASES = {
+    "OWN_OFFICE": "OWN_DEPARTMENT",
+    "OWN_DEPARTMENT": "OWN_DEPARTMENT",
+    "OWN_DEPT": "OWN_DEPARTMENT",
+    "ANOTHER_OFFICE": "ANOTHER_OFFICE",
+    "OTHER_OFFICE": "ANOTHER_OFFICE",
+    "ANOTHER_AGENCY": "AGENCY",
+    "OTHER_AGENCY": "AGENCY",
+    "AGENCY": "AGENCY",
+}
+
+
+def normalize_sending_arrangement(value: str) -> str:
+    cleaned = re.sub(r"[\s\-]+", "_", normalize_whitespace(str(value or ""))).upper()
+    return SENDING_ARRANGEMENT_ALIASES.get(cleaned, cleaned)
 
 POLICY_OPTION_SETTINGS = {
     "visit_categories": "FOREIGN_VISIT_CATEGORIES",
@@ -168,7 +186,7 @@ def resolve_sponsor_agency_name(
     sponsor = normalize_whitespace(sponsor_agency_name or "")
     if sponsor:
         return sponsor
-    if (sending_arrangement or "").strip().upper() == "ANOTHER_AGENCY":
+    if (sending_arrangement or "").strip().upper() in ("AGENCY", "ANOTHER_AGENCY"):
         return normalize_whitespace(sending_office_or_agency or "")
     return ""
 
@@ -302,7 +320,17 @@ def get_sending_arrangement_distribution(queryset) -> list[dict]:
             total_days=Coalesce(Sum("duration_days"), 0),
         )
     )
-    by_key = {(row["sending_arrangement"] or "").upper(): row for row in rows}
+    by_key = {}
+    for row in rows:
+        raw_key = (row["sending_arrangement"] or "").upper()
+        key = normalize_sending_arrangement(raw_key) if raw_key else ""
+        bucket = by_key.setdefault(
+            key, {"visit_count": 0, "employee_count": 0, "total_days": 0}
+        )
+        bucket["visit_count"] += row["visit_count"]
+        bucket["employee_count"] += row["employee_count"]
+        bucket["total_days"] += row["total_days"]
+
     result = []
     for key, label in SENDING_ARRANGEMENT_CHOICES:
         row = by_key.get(key, {})
@@ -1018,3 +1046,130 @@ def paginate_queryset(request, queryset):
         "previous": _page_url(page - 1) if page > 1 else None,
     }
     return items, envelope
+
+
+def build_visit_metadata(visits_qs, fiscal_years_reverse=True):
+    """Build shared options/metadata payload from a single visit query."""
+    from django.utils import timezone
+    from .nepali_date import ad_to_bs_str, derive_fiscal_year, get_fiscal_year_bounds
+
+    raw_countries = []
+    sending_office_or_agency_set = set()
+    sponsor_seen = {}
+    policy_extras = {
+        "visit_categories": set(),
+        "policy_references": set(),
+        "approving_authorities": set(),
+        "approval_references": set(),
+    }
+    fiscal_years_set = set()
+    sending_offices_set = set()
+    working_office_snapshots = set()
+
+    for (
+        country,
+        sending_office_or_agency,
+        sponsor_agency_name,
+        sending_arrangement,
+        visit_category,
+        policy_reference,
+        approving_authority,
+        approval_reference,
+        fiscal_year,
+        sending_office,
+        working_office_snapshot,
+    ) in visits_qs.order_by().values_list(
+        "country",
+        "sending_office_or_agency",
+        "sponsor_agency_name",
+        "sending_arrangement",
+        "visit_category",
+        "policy_reference",
+        "approving_authority",
+        "approval_reference",
+        "fiscal_year",
+        "sending_office",
+        "working_office_snapshot",
+    ):
+        if country:
+            raw_countries.append(country)
+        if sending_office_or_agency:
+            sending_office_or_agency_set.add(sending_office_or_agency)
+        resolved_sponsor = resolve_sponsor_agency_name(
+            sponsor_agency_name, sending_arrangement, sending_office_or_agency
+        )
+        if resolved_sponsor:
+            sponsor_seen.setdefault(resolved_sponsor.casefold(), resolved_sponsor)
+        if visit_category:
+            policy_extras["visit_categories"].add(visit_category)
+        if policy_reference:
+            policy_extras["policy_references"].add(policy_reference)
+        if approving_authority:
+            policy_extras["approving_authorities"].add(approving_authority)
+        if approval_reference:
+            policy_extras["approval_references"].add(approval_reference)
+        if fiscal_year:
+            fiscal_years_set.add(fiscal_year)
+        if sending_office:
+            sending_offices_set.add(sending_office)
+        if working_office_snapshot:
+            working_office_snapshots.add(working_office_snapshot)
+
+    visited_countries = sorted({canonicalize_country(c) for c in raw_countries if c})
+    sending_office_or_agency_options = sorted(sending_office_or_agency_set)
+    policy_options = get_policy_options(policy_extras)
+    sponsor_agency_names = sorted(sponsor_seen.values(), key=lambda v: v.casefold())
+    today = timezone.localdate()
+    current_fy = derive_fiscal_year(today)
+
+    return {
+        "duration_thresholds": get_duration_thresholds(),
+        "ta_da_categories": [
+            {
+                "key": cat_key,
+                "label": TA_DA_CATEGORY_LABELS[cat_key],
+                "visit_type": VISIT_TYPE_BY_CATEGORY[cat_key],
+                "ta_provider": VISIT_TYPE_TA_DA_PAIRS[VISIT_TYPE_BY_CATEGORY[cat_key]]["ta_provider"],
+                "da_provider": VISIT_TYPE_TA_DA_PAIRS[VISIT_TYPE_BY_CATEGORY[cat_key]]["da_provider"],
+            }
+            for cat_key in ("CAT_1", "CAT_2", "CAT_3", "CAT_4", "CAT_5", "CAT_6")
+        ],
+        "visit_types": [
+            {
+                "key": visit_type_key,
+                "value": visit_type_key,
+                "category": category_key,
+                "label": VISIT_TYPE_LABELS[visit_type_key],
+                "ta_provider": VISIT_TYPE_TA_DA_PAIRS[visit_type_key]["ta_provider"],
+                "da_provider": VISIT_TYPE_TA_DA_PAIRS[visit_type_key]["da_provider"],
+            }
+            for category_key, visit_type_key in VISIT_TYPE_BY_CATEGORY.items()
+            if visit_type_key != "UNCLASSIFIED"
+        ],
+        "sending_arrangements": [
+            {"key": value, "value": value, "label": label}
+            for value, label in SENDING_ARRANGEMENT_CHOICES
+        ],
+        "sending_office_or_agency": sending_office_or_agency_options,
+        "sending_office_or_agency_options": sending_office_or_agency_options,
+        "policy_options": policy_options,
+        "visit_categories": policy_options["visit_categories"],
+        "policy_references": policy_options["policy_references"],
+        "approving_authorities": policy_options["approving_authorities"],
+        "approval_references": policy_options["approval_references"],
+        "visited_countries": visited_countries,
+        "sponsor_agency_names": sponsor_agency_names,
+        "today_ad": today.isoformat(),
+        "today_bs": ad_to_bs_str(today),
+        "current_fiscal_year": current_fy,
+        "current_fiscal_year_info": get_fiscal_year_bounds(current_fy),
+        "providers": [
+            {"value": "NEA", "label": "NEA"},
+            {"value": "OTHER_AGENCY", "label": "Agency"},
+            {"value": "NONE", "label": "None (Self-sponsored)"},
+        ],
+        "fiscal_years": sorted(fiscal_years_set, reverse=fiscal_years_reverse),
+        "sending_offices": sorted(sending_offices_set),
+        "_raw_countries": raw_countries,
+        "_working_office_snapshots": working_office_snapshots,
+    }

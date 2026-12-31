@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - User Management</title>
+  <link rel="stylesheet" href="css/styles.css?v=37" />
+</head>
+<body data-page="users">
+  <div class="wrapper">
+    <aside class="sidebar" id="appSidebar"></aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>User Management</h1>
+        <div class="header-actions">
+          <span class="pill">Admin Only • Users, Personnel Info &amp; Permissions</span>
+          <button type="button" class="btn btn-sm" id="btnNewUser">+ Create User Account</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="card">
+          <div class="card-header">
+            <h3>Portal User Accounts</h3>
+          </div>
+          <div class="filters">
+            <input type="text" id="userSearch" placeholder="Search by username, full name, designation, email, or org unit..." />
+          </div>
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Personnel Info</th>
+                  <th>Role</th>
+                  <th>Assigned Organizational Unit</th>
+                  <th>Permissions</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Create / Edit User Modal -->
+  <div class="modal-backdrop" id="userModal">
+    <div class="modal" style="max-width:680px;">
+      <div class="modal-header">
+        <h3 id="userModalTitle">Create User Account</h3>
+        <button type="button" class="modal-close" data-close-modal="userModal">&times;</button>
+      </div>
+      <div id="userModalMsg" class="form-message" hidden></div>
+      <form id="userForm">
+        <input type="hidden" id="editUserId" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="usrUsername">Username <span class="required-star">*</span></label>
+            <input type="text" id="usrUsername" required />
+          </div>
+          <div class="form-group" id="usrPasswordGroup">
+            <label for="usrPassword">Password <span class="required-star">*</span></label>
+            <input type="password" id="usrPassword" minlength="8" />
+          </div>
+          <div class="form-group">
+            <label for="usrRole">Role <span class="required-star">*</span></label>
+            <select id="usrRole">
+              <option value="DIRECTORATE">Directorate</option>
+              <option value="DEPARTMENT">Department / Province</option>
+              <option value="BRANCH">Branch / Office</option>
+              <option value="SUB_BRANCH">Sub Branch</option>
+              <option value="ADMIN">Admin (Central)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="usrFullName">Full Name (Personnel Info)</label>
+            <input type="text" id="usrFullName" placeholder="Enter full name" />
+          </div>
+          <div class="form-group">
+            <label for="usrDesignation">Designation</label>
+            <input type="text" id="usrDesignation" placeholder="Enter designation" />
+          </div>
+          <div class="form-group">
+            <label for="usrEmail">Email</label>
+            <input type="email" id="usrEmail" placeholder="name@nea.org.np" />
+          </div>
+          <div class="form-group">
+            <label for="usrPhone">Phone</label>
+            <input type="text" id="usrPhone" placeholder="98XXXXXXXX" />
+          </div>
+        </div>
+
+        <div id="usrOrgSection" class="form-grid" style="margin-top:8px;">
+          <div class="form-group">
+            <label for="usrDirInput">Directorate</label>
+            <div class="combo-wrap">
+              <input type="text" id="usrDirInput" placeholder="Type or select Directorate..." autocomplete="off" />
+              <input type="hidden" id="usrDirId" />
+              <div class="combo-list" id="usrDirList"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="usrDeptInput">Department / Province</label>
+            <div class="combo-wrap">
+              <input type="text" id="usrDeptInput" placeholder="Type or select Department..." autocomplete="off" />
+              <input type="hidden" id="usrDeptId" />
+              <div class="combo-list" id="usrDeptList"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="usrBranchInput">Branch / Office</label>
+            <div class="combo-wrap">
+              <input type="text" id="usrBranchInput" placeholder="Type or select Branch..." autocomplete="off" />
+              <input type="hidden" id="usrBranchId" />
+              <div class="combo-list" id="usrBranchList"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="usrSubInput">Sub Branch</label>
+            <div class="combo-wrap">
+              <input type="text" id="usrSubInput" placeholder="Type or select Sub Branch..." autocomplete="off" />
+              <input type="hidden" id="usrSubId" />
+              <div class="combo-list" id="usrSubList"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin:10px 0 16px;">
+          <label><input type="checkbox" id="permEmp" checked /> Manage Employees</label>
+          <label><input type="checkbox" id="permVisit" checked /> Manage Visits</label>
+          <label><input type="checkbox" id="permExport" checked /> Export Reports</label>
+          <label><input type="checkbox" id="permOrg" /> Manage Org Units</label>
+        </div>
+
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="userModal">Cancel</button>
+          <button type="submit" class="btn">Save User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reset Password Modal -->
+  <div class="modal-backdrop" id="resetPwdModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h3>Reset User Password</h3>
+        <button type="button" class="modal-close" data-close-modal="resetPwdModal">&times;</button>
+      </div>
+      <form id="resetPwdForm">
+        <input type="hidden" id="resetUserId" />
+        <div class="form-group">
+          <label for="resetNewPwd">New Password</label>
+          <input type="password" id="resetNewPwd" minlength="8" required />
+        </div>
+        <div class="form-group">
+          <label for="resetConfirmPwd">Confirm Password</label>
+          <input type="password" id="resetConfirmPwd" minlength="8" required />
+        </div>
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="resetPwdModal">Cancel</button>
+          <button type="submit" class="btn">Reset Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/api.js?v=34"></script>
+  <script src="js/store.js?v=34"></script>
+  <script src="js/main.js?v=36"></script>
+  <script src="js/i18n.js?v=1"></script>
+  <script src="js/auth.js?v=34"></script>
+  <script src="js/org-combo.js?v=34"></script>
+  <script src="js/users.js?v=1"></script>
+</body>
+</html>

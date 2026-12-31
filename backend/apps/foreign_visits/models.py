@@ -2,16 +2,20 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import F, Q
-from django.db.models.functions import Lower
 from django.utils import timezone
 
-from apps.employees.models import Directorate, Employee
+from apps.employees.models import (
+    Branch,
+    Department,
+    Directorate,
+    Employee,
+    SubBranch,
+)
 
 from .nepali_date import normalize_fiscal_year
 from .utils import (
     ALLOWED_TA_DA_PAIRS,
     SENDING_ARRANGEMENT_CHOICES,
-    SENDING_ARRANGEMENT_LABELS,
     TA_DA_CATEGORY_LABELS,
     VISIT_TYPE_LABELS,
     canonicalize_country,
@@ -21,6 +25,7 @@ from .utils import (
     derive_visit_type,
     get_sending_arrangement_label,
     is_placeholder_country,
+    normalize_sending_arrangement,
     normalize_whitespace,
 )
 
@@ -48,13 +53,71 @@ class ForeignVisit(models.Model):
         verbose_name="Employee",
     )
 
-    # The frontend stores the sending directorate on each visit (directorateId),
-    # so the visit keeps its own directorate for scoping and history.
+    # The frontend stores the employee's assigned directorate on each visit,
+    # so the visit keeps its own directorate and org snapshot for scoping/history.
     directorate = models.ForeignKey(
         Directorate,
         on_delete=models.PROTECT,
         related_name="foreign_visits",
         verbose_name="Directorate",
+    )
+    assigned_department = models.ForeignKey(
+        Department,
+        on_delete=models.PROTECT,
+        related_name="assigned_foreign_visits",
+        null=True,
+        blank=True,
+        verbose_name="Assigned Department / Province / Division",
+    )
+    assigned_branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        related_name="assigned_foreign_visits",
+        null=True,
+        blank=True,
+        verbose_name="Assigned Branch / Office",
+    )
+    assigned_sub_branch = models.ForeignKey(
+        SubBranch,
+        on_delete=models.PROTECT,
+        related_name="assigned_foreign_visits",
+        null=True,
+        blank=True,
+        verbose_name="Assigned Sub Branch",
+    )
+
+    # Independent sending organizational unit (used when Own Department or Another Office).
+    sending_directorate = models.ForeignKey(
+        Directorate,
+        on_delete=models.PROTECT,
+        related_name="sent_foreign_visits",
+        null=True,
+        blank=True,
+        verbose_name="Sending Directorate",
+    )
+    sending_department = models.ForeignKey(
+        Department,
+        on_delete=models.PROTECT,
+        related_name="sent_foreign_visits",
+        null=True,
+        blank=True,
+        verbose_name="Sending Department / Province / Division",
+    )
+    sending_branch = models.ForeignKey(
+        Branch,
+        on_delete=models.PROTECT,
+        related_name="sent_foreign_visits",
+        null=True,
+        blank=True,
+        verbose_name="Sending Branch / Office",
+    )
+    sending_sub_branch = models.ForeignKey(
+        SubBranch,
+        on_delete=models.PROTECT,
+        related_name="sent_foreign_visits",
+        null=True,
+        blank=True,
+        verbose_name="Sending Sub Branch",
     )
 
     # Denormalized snapshot of the directorate name at the time of the visit.
@@ -188,6 +251,7 @@ class ForeignVisit(models.Model):
     )
 
     visit_to = models.DateField(
+        db_index=True,
         verbose_name="Approved Arrival Date",
     )
 
@@ -275,6 +339,8 @@ class ForeignVisit(models.Model):
 
     class Meta:
         ordering = ("-visit_from", "-id")
+        verbose_name = "Foreign Visit Record"
+        verbose_name_plural = "Foreign Visit Records"
         constraints = [
             models.CheckConstraint(
                 condition=Q(visit_to__gte=F("visit_from")),
@@ -371,7 +437,9 @@ class ForeignVisit(models.Model):
             )
 
         # Normalize and validate the sending arrangement + actual sender.
-        self.sending_arrangement = (self.sending_arrangement or "").strip().upper()
+        self.sending_arrangement = normalize_sending_arrangement(
+            self.sending_arrangement
+        )
         self.sending_office_or_agency = normalize_whitespace(
             self.sending_office_or_agency
         )
@@ -384,17 +452,50 @@ class ForeignVisit(models.Model):
             and self.sending_arrangement not in valid_arrangements
         ):
             errors["sending_arrangement"] = (
-                "Invalid sending arrangement. Choose Own Office, Another Office, "
+                "Invalid sending arrangement. Choose Own Department, Another Office, "
                 "or Agency."
             )
+
+        # Validate assigned unit hierarchy if provided
+        if self.assigned_sub_branch_id:
+            if not self.assigned_branch_id:
+                self.assigned_branch = self.assigned_sub_branch.branch
+            elif self.assigned_sub_branch.branch_id != self.assigned_branch_id:
+                errors["assigned_sub_branch"] = "Assigned Sub Branch does not match Assigned Branch."
+        if self.assigned_branch_id:
+            if not self.assigned_department_id:
+                self.assigned_department = self.assigned_branch.department
+            elif self.assigned_branch.department_id != self.assigned_department_id:
+                errors["assigned_branch"] = "Assigned Branch does not match Assigned Department."
+        if self.assigned_department_id and self.directorate_id:
+            if self.assigned_department.directorate_id != self.directorate_id:
+                errors["assigned_department"] = "Assigned Department does not match Directorate."
+
+        # Validate independent sending unit hierarchy if provided
+        if self.sending_sub_branch_id:
+            if not self.sending_branch_id:
+                self.sending_branch = self.sending_sub_branch.branch
+            elif self.sending_sub_branch.branch_id != self.sending_branch_id:
+                errors["sending_sub_branch"] = "Sending Sub Branch does not match Sending Branch."
+        if self.sending_branch_id:
+            if not self.sending_department_id:
+                self.sending_department = self.sending_branch.department
+            elif self.sending_branch.department_id != self.sending_department_id:
+                errors["sending_branch"] = "Sending Branch does not match Sending Department."
+        if self.sending_department_id:
+            if not self.sending_directorate_id:
+                self.sending_directorate = self.sending_department.directorate
+            elif self.sending_department.directorate_id != self.sending_directorate_id:
+                errors["sending_department"] = "Sending Department does not match Sending Directorate."
+
         if (
             self.sending_arrangement
-            and self.sending_arrangement != "ANOTHER_AGENCY"
+            and self.sending_arrangement != "AGENCY"
             and not self.sending_office_or_agency
+            and not self.sending_directorate_id
         ):
             errors["sending_office_or_agency"] = (
-                "Record the sending office name for the "
-                "selected sending arrangement."
+                "Select a sending organizational unit or record the sending office name."
             )
         if self.sending_office_or_agency and not self.sending_arrangement:
             errors["sending_arrangement"] = (
@@ -541,6 +642,32 @@ class ForeignVisit(models.Model):
     def save(self, *args, **kwargs):
         pending_uploads = {}
         if not kwargs.get("raw"):
+            # Snapshot the employee's organizational assignment if omitted.
+            if self.employee_id:
+                emp = (
+                    Employee.objects.filter(pk=self.employee_id)
+                    .select_related(
+                        "directorate",
+                        "assigned_department",
+                        "assigned_branch",
+                        "assigned_sub_branch",
+                    )
+                    .first()
+                )
+                if emp:
+                    if not self.directorate_id:
+                        self.directorate_id = emp.directorate_id
+                    if not self.assigned_department_id and emp.assigned_department_id:
+                        self.assigned_department_id = emp.assigned_department_id
+                    if not self.assigned_branch_id and emp.assigned_branch_id:
+                        self.assigned_branch_id = emp.assigned_branch_id
+                    if not self.assigned_sub_branch_id and emp.assigned_sub_branch_id:
+                        self.assigned_sub_branch_id = emp.assigned_sub_branch_id
+                    if not self.working_office_snapshot:
+                        self.working_office_snapshot = (
+                            emp.working_office or emp.get_assigned_office_label()
+                        )
+
             # Keep the directorate snapshot in sync when the caller omits it.
             if not self.sending_office and self.directorate_id:
                 sending_name = (
@@ -551,15 +678,28 @@ class ForeignVisit(models.Model):
                 if sending_name:
                     self.sending_office = sending_name
 
-            # Keep the working office snapshot populated from the employee profile.
-            if not self.working_office_snapshot and self.employee_id:
-                work_office = (
-                    Employee.objects.filter(pk=self.employee_id)
-                    .values_list("working_office", flat=True)
-                    .first()
-                )
-                if work_office:
-                    self.working_office_snapshot = work_office
+            # Normalize legacy arrangement aliases before field/choice validation.
+            normalized_arr = normalize_sending_arrangement(self.sending_arrangement)
+            self.sending_arrangement = normalized_arr
+            # Auto-populate sending_* from assigned_* for OWN_DEPARTMENT if omitted.
+            if normalized_arr == "OWN_DEPARTMENT" and not self.sending_directorate_id:
+                self.sending_directorate_id = self.directorate_id
+                self.sending_department_id = self.assigned_department_id
+                self.sending_branch_id = self.assigned_branch_id
+                self.sending_sub_branch_id = self.assigned_sub_branch_id
+
+            # Auto-populate sending_office_or_agency from the deepest sending unit FK if blank.
+            if not self.sending_office_or_agency and normalized_arr != "AGENCY":
+                if self.sending_sub_branch_id:
+                    self.sending_office_or_agency = self.sending_sub_branch.name
+                elif self.sending_branch_id:
+                    self.sending_office_or_agency = self.sending_branch.name
+                elif self.sending_department_id:
+                    self.sending_office_or_agency = self.sending_department.name
+                elif self.sending_directorate_id:
+                    self.sending_office_or_agency = self.sending_directorate.name
+                elif normalized_arr == "OWN_DEPARTMENT" and self.working_office_snapshot:
+                    self.sending_office_or_agency = self.working_office_snapshot
 
             # Auto-calculate duration when omitted.
             if self.duration_days is None:

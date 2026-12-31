@@ -343,7 +343,7 @@ class ForeignVisitModelRulesTests(TestCase):
             visit_from=date(2024, 9, 1),
             visit_to=date(2024, 9, 3),
         )
-        self.assertEqual(agency_visit.sending_arrangement, "ANOTHER_AGENCY")
+        self.assertEqual(agency_visit.sending_arrangement, "AGENCY")
         self.assertEqual(agency_visit.sending_office_or_agency, "")
 
 class ForeignVisitAPITests(APITestCase):
@@ -392,6 +392,7 @@ class ForeignVisitAPITests(APITestCase):
             "country": "India",
             "purpose": "Official training",
             "remarks": "Official training",
+            "approving_authority": "Managing Director",
             "visit_from": "2025-07-10",
             "visit_to": "2025-07-14",
             "ta_provider": "NEA",
@@ -462,7 +463,7 @@ class ForeignVisitAPITests(APITestCase):
         self.assertEqual(response.data["da_provider"], "NONE")
         self.assertEqual(response.data["ta_da_category"], "CAT_6")
         self.assertEqual(response.data["country"], "Curaçao")
-        self.assertEqual(response.data["sending_arrangement"], "OWN_OFFICE")
+        self.assertEqual(response.data["sending_arrangement"], "OWN_DEPARTMENT")
         self.assertFalse(response.data["ta_provided"])
         self.assertFalse(response.data["da_provided"])
 
@@ -554,6 +555,10 @@ class ForeignVisitAPITests(APITestCase):
             self.payload(
                 sending_arrangement="ANOTHER_OFFICE",
                 sending_office_or_agency="   ",
+                sending_directorate=None,
+                sending_department=None,
+                sending_branch=None,
+                sending_sub_branch=None,
             ),
             format="json",
         )
@@ -581,7 +586,7 @@ class ForeignVisitAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(optional_agency_name.status_code, 201, optional_agency_name.data)
-        self.assertEqual(optional_agency_name.data["sending_arrangement"], "ANOTHER_AGENCY")
+        self.assertEqual(optional_agency_name.data["sending_arrangement"], "AGENCY")
         self.assertEqual(optional_agency_name.data["sending_office_or_agency"], "")
         self.assertEqual(optional_agency_name.data["sponsor_agency_name"], "")
 

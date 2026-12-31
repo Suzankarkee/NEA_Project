@@ -17,13 +17,7 @@
   }
 
   function showLoadError(error) {
-    console.error("Unable to load activity logs:", error);
-    if (window.NEAUI && window.NEAUI.showToast) {
-      window.NEAUI.showToast(
-        error.message || "Unable to load activity logs. Please try again.",
-        "error"
-      );
-    }
+    window.NEAUI.showLoadError("activity logs", error);
   }
 
   window.addEventListener("DOMContentLoaded", async function () {
@@ -74,7 +68,7 @@
         .join("");
     }
 
-    if (searchEl) searchEl.addEventListener("input", renderLogs);
+    if (searchEl) searchEl.addEventListener("input", window.NEAUI.debounce(renderLogs, 180));
     if (categoryEl) categoryEl.addEventListener("change", renderLogs);
 
     try {

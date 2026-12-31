@@ -125,39 +125,6 @@
     container.innerHTML = html;
   }
 
-  function renderFyScorecard(rows, totalVisits) {
-    var container = document.getElementById("biFiscalYearChart");
-    if (!container) return;
-    rows = rows || [];
-    if (!rows.length) {
-      container.innerHTML = '<div class="empty-state"><strong>No fiscal-year records</strong>No visits match the current filters.</div>';
-      return;
-    }
-    var ordered = rows.slice().reverse();
-    var html =
-      '<div class="table-box"><table class="bi-table"><thead><tr>' +
-      "<th>Nepali FY</th><th>Visits</th><th>Growth</th><th>Days</th><th>Countries</th><th>Avg trip</th>" +
-      "</tr></thead><tbody>";
-    ordered.forEach(function (r) {
-      var pct = r.share_pct !== undefined ? Number(r.share_pct) : (totalVisits ? (r.visit_count / totalVisits) * 100 : 0);
-      var growthHtml = '<span class="bi-muted">—</span>';
-      if (r.growth_pct !== null && r.growth_pct !== undefined && !isNaN(Number(r.growth_pct))) {
-        var g = Number(r.growth_pct);
-        var cls = g > 0 ? "bi-positive" : g < 0 ? "bi-negative" : "bi-muted";
-        growthHtml = '<span class="' + cls + '">' + (g > 0 ? "+" : "") + g.toFixed(1) + "%</span>";
-      }
-      html +=
-        "<tr><td><strong>FY " + Store.escapeHtml(r.fiscal_year || "Unknown") + "</strong></td>" +
-        renderShareCell(r.visit_count, pct, "#059669") +
-        "<td>" + growthHtml + "</td>" +
-        "<td>" + (r.total_days || 0) + " d</td>" +
-        "<td>" + (r.unique_countries || 0) + "</td>" +
-        "<td>" + (r.avg_duration_days !== undefined ? r.avg_duration_days : 0) + " d</td></tr>";
-    });
-    html += "</tbody></table></div>";
-    container.innerHTML = html;
-  }
-
   function renderSendingOfficesTable(rows) {
     var container = document.getElementById("biSendingOfficesContainer");
     if (!container) return;
@@ -303,7 +270,7 @@
               '<div class="bi-search-meta">' +
               Store.escapeHtml(emp.designation) +
               (emp.department ? " • " + Store.escapeHtml(emp.department) : "") +
-              " • " + Store.escapeHtml(emp.working_office) +
+              " • " + Store.escapeHtml(emp.assigned_unit_path || emp.working_office || "-") +
               (emp.directorate_name ? " (" + Store.escapeHtml(emp.directorate_name) + ")" : "") +
               "</div></div>" +
               '<span class="pill">' + (emp.visit_count || 0) + " visit(s)</span>" +
@@ -405,8 +372,8 @@
         "</div>" +
         '<div class="profile-meta-grid">' +
         '<div class="profile-meta-item"><span>Designation</span>' + Store.escapeHtml(emp.designation || "-") + "</div>" +
-        '<div class="profile-meta-item"><span>Department</span>' + Store.escapeHtml(emp.department || "Not specified") + "</div>" +
-        '<div class="profile-meta-item"><span>Working Office</span>' + Store.escapeHtml(emp.working_office || "-") + "</div>" +
+        '<div class="profile-meta-item"><span>Department</span>' + Store.escapeHtml(emp.assigned_department_name || emp.department || "Not specified") + "</div>" +
+        '<div class="profile-meta-item"><span>Branch / Working Office</span>' + Store.escapeHtml(emp.assigned_sub_branch_name || emp.assigned_branch_name || emp.working_office || "-") + "</div>" +
         '<div class="profile-meta-item"><span>Directorate</span>' + Store.escapeHtml(emp.directorate_name || "-") + "</div>" +
         '<div class="profile-meta-item"><span>PAN Number</span>' + Store.escapeHtml(emp.pan_number || "-") + "</div>" +
         '<div class="profile-meta-item"><span>Contact</span>' + Store.escapeHtml([emp.email, emp.phone].filter(Boolean).join(" • ") || "-") + "</div>" +
@@ -500,15 +467,28 @@
       // Country-wise table
       renderCountryTable(data.country_stats || [], totalVisits);
 
-      // Working office-wise visits (horizontal bars)
-      var workingOfficeItems = mapDistribution(
-        data.working_office_distribution || [],
-        function (r) { return r.working_office || "Not specified"; },
-        function (r) { return r.visit_count; }
-      );
+      // Department-wise visits (horizontal bars)
+      var departmentRows = data.department_distribution || [];
+      var departmentItems;
+      if (departmentRows.length) {
+        departmentItems = mapDistribution(
+          departmentRows,
+          function (r) { return r.name || "Unassigned / Legacy"; },
+          function (r) { return r.visit_count; }
+        );
+      } else {
+        var deptCounts = {};
+        (data.visit_history || []).forEach(function (v) {
+          var deptName = v.assigned_department_name || "Unassigned / Legacy";
+          deptCounts[deptName] = (deptCounts[deptName] || 0) + 1;
+        });
+        departmentItems = Object.keys(deptCounts).map(function (name) {
+          return { label: name, value: deptCounts[name] };
+        }).sort(function (a, b) { return b.value - a.value; });
+      }
       Charts.renderHorizontalBars(
-        document.getElementById("biWorkingOfficeChart"),
-        workingOfficeItems,
+        document.getElementById("biDepartmentChart"),
+        departmentItems,
         { color: "#0d9488" }
       );
 
@@ -639,5 +619,20 @@
     if (initialId) {
       await loadEmployeeAnalytics(initialId);
     }
+
+    /* ============================================================
+       Scroll: close open combos only (lightweight, passive)
+       ============================================================ */
+    (function () {
+      function closeCombos() {
+        document.querySelectorAll(".combo-list.open").forEach(function (el) {
+          el.classList.remove("open");
+        });
+      }
+
+      if (window.addEventListener) {
+        window.addEventListener("scroll", closeCombos, { passive: true });
+      }
+    })();
   });
 })(window);

@@ -7,20 +7,11 @@
   var Api = window.NEAApi;
 
   function showFormMsg(el, type, text) {
-    if (!el) return;
-    el.className = "form-message " + type;
-    el.textContent = text;
-    el.hidden = false;
+    window.NEAUI.showFormMsg(el, type, text);
   }
 
   function showLoadError(error) {
-    console.error("Unable to load employee data:", error);
-    if (window.NEAUI && window.NEAUI.showToast) {
-      window.NEAUI.showToast(
-        error.message || "Unable to load employee data. Please try again.",
-        "error"
-      );
-    }
+    window.NEAUI.showLoadError("employee data", error);
   }
 
   function uniqueValues(list, getter) {
@@ -67,6 +58,111 @@
     var addDirSelect = document.getElementById("empDirectorate");
     var editDirSelect = document.getElementById("editEmpDirectorate");
 
+    var orgDepts = [], orgBranches = [], orgSubs = [];
+
+    function initOrgCombos(prefix) {
+      var dirInput = document.getElementById(prefix + "DirectorateInput");
+      var dirHidden = document.getElementById(prefix + "Directorate");
+      var workingOfficeEl = document.getElementById(prefix + "WorkingOffice");
+      if (workingOfficeEl) {
+        workingOfficeEl.addEventListener("input", function () {
+          workingOfficeEl.dataset.autoValue = "";
+        });
+      }
+
+      function updateWorkingOfficeAuto() {
+        if (!workingOfficeEl) return;
+        var currentVal = workingOfficeEl.value.trim();
+        var prevAuto = workingOfficeEl.dataset.autoValue || "";
+        if (currentVal && currentVal !== prevAuto) return;
+
+        var subInput = document.getElementById(prefix + "SubBranchInput");
+        var brInput = document.getElementById(prefix + "BranchInput");
+        var deptInput = document.getElementById(prefix + "DeptInput");
+        var subId = document.getElementById(prefix + "SubBranchId");
+        var brId = document.getElementById(prefix + "BranchId");
+        var deptId = document.getElementById(prefix + "DeptId");
+
+        var nextVal = "";
+        if (subId && subId.value && subInput && subInput.value.trim()) {
+          nextVal = subInput.value.trim();
+        } else if (brId && brId.value && brInput && brInput.value.trim()) {
+          nextVal = brInput.value.trim();
+        } else if (deptId && deptId.value && deptInput && deptInput.value.trim()) {
+          nextVal = deptInput.value.trim();
+        } else if (dirHidden && dirHidden.value && dirInput && dirInput.value.trim()) {
+          nextVal = dirInput.value.trim();
+        }
+
+        workingOfficeEl.value = nextVal;
+        workingOfficeEl.dataset.autoValue = nextVal;
+      }
+
+      var dirCombo = window.NEAOrgCombo && window.NEAOrgCombo.attachCombo({
+        inputId: prefix + "DirectorateInput",
+        hiddenId: prefix + "Directorate",
+        listId: prefix + "DirectorateList",
+        onChange: function () {
+          syncDir(true);
+        }
+      });
+
+      var deptCombo = window.NEAOrgCombo && window.NEAOrgCombo.attachCombo({
+        inputId: prefix + "DeptInput",
+        hiddenId: prefix + "DeptId",
+        listId: prefix + "DeptList",
+        onChange: function (deptId) {
+          branchCombo.setValue("", "");
+          subCombo.setValue("", "");
+          branchCombo.setItems(deptId ? orgBranches.filter(function (b) { return String(b.department) === String(deptId); }) : []);
+          subCombo.setItems([]);
+          updateWorkingOfficeAuto();
+        }
+      });
+      var branchCombo = window.NEAOrgCombo && window.NEAOrgCombo.attachCombo({
+        inputId: prefix + "BranchInput",
+        hiddenId: prefix + "BranchId",
+        listId: prefix + "BranchList",
+        onChange: function (brId) {
+          subCombo.setValue("", "");
+          subCombo.setItems(brId ? orgSubs.filter(function (s) { return String(s.branch) === String(brId); }) : []);
+          updateWorkingOfficeAuto();
+        }
+      });
+      var subCombo = window.NEAOrgCombo && window.NEAOrgCombo.attachCombo({
+        inputId: prefix + "SubBranchInput",
+        hiddenId: prefix + "SubBranchId",
+        listId: prefix + "SubBranchList",
+        onChange: function () {
+          updateWorkingOfficeAuto();
+        }
+      });
+      function syncDir(resetChildren) {
+        var dirId = dirHidden ? dirHidden.value : "";
+        if (resetChildren) {
+          if (deptCombo) deptCombo.setValue("", "");
+          if (branchCombo) branchCombo.setValue("", "");
+          if (subCombo) subCombo.setValue("", "");
+          if (branchCombo) branchCombo.setItems([]);
+          if (subCombo) subCombo.setItems([]);
+          updateWorkingOfficeAuto();
+        }
+        if (deptCombo) {
+          deptCombo.setItems(dirId ? orgDepts.filter(function (d) { return String(d.directorate) === String(dirId); }) : []);
+        }
+      }
+      return {
+        dir: dirCombo,
+        dept: deptCombo,
+        branch: branchCombo,
+        sub: subCombo,
+        syncDir: syncDir
+      };
+    }
+
+    var addOrg = initOrgCombos("emp");
+    var editOrg = initOrgCombos("editEmp");
+
     var employees = [];
     var foreignVisits = [];
     var directorates = [];
@@ -87,7 +183,10 @@
       var requests = [
         Api.get("/employees/"),
         Api.get("/foreign-visits/"),
-        Api.get("/foreign-visits/options/")
+        Api.get("/foreign-visits/options/"),
+        Api.get("/employees/org/departments/?active_only=1"),
+        Api.get("/employees/org/branches/?active_only=1"),
+        Api.get("/employees/org/sub-branches/?active_only=1")
       ];
 
       if (user.role === "ADMIN") {
@@ -98,9 +197,12 @@
       employees = results[0].map(Api.mapEmployee);
       foreignVisits = results[1].map(Api.mapVisit);
       var options = results[2] || {};
+      orgDepts = results[3] || [];
+      orgBranches = results[4] || [];
+      orgSubs = results[5] || [];
 
       if (user.role === "ADMIN") {
-        directorates = results[3].map(Api.mapDirectorate);
+        directorates = results[6].map(Api.mapDirectorate);
       } else {
         directorates = [
           {
@@ -122,36 +224,34 @@
     }
 
     function populateDirectorateDropdowns() {
-      [addDirSelect, editDirSelect].forEach(function (sel) {
-        if (!sel) return;
-
-        var previous = sel.value;
-        sel.innerHTML = "";
+      [
+        { prefix: "emp", org: addOrg, hidden: addDirSelect },
+        { prefix: "editEmp", org: editOrg, hidden: editDirSelect }
+      ].forEach(function (entry) {
+        var inputEl = document.getElementById(entry.prefix + "DirectorateInput");
+        if (!entry.org || !entry.org.dir || !inputEl) return;
 
         if (user.role === "DIRECTORATE") {
-          var ownOption = document.createElement("option");
-          ownOption.value = String(user.directorateId);
-          ownOption.textContent = user.directorateName;
-          sel.appendChild(ownOption);
-          sel.value = String(user.directorateId);
-          sel.disabled = true;
+          entry.org.dir.setItems([{ id: user.directorateId, name: user.directorateName }]);
+          entry.org.dir.setValue(user.directorateId, user.directorateName);
+          inputEl.disabled = true;
         } else {
+          entry.org.dir.setItems(directorates);
           if (directorates.length === 0) {
-            var emptyOption = document.createElement("option");
-            emptyOption.value = "";
-            emptyOption.textContent = "No directorates available";
-            sel.appendChild(emptyOption);
-            sel.disabled = true;
+            entry.org.dir.setValue("", "");
+            inputEl.placeholder = "No directorates available";
+            inputEl.disabled = true;
           } else {
-            directorates.forEach(function (d) {
-              var opt = document.createElement("option");
-              opt.value = String(d.id);
-              opt.textContent = d.name;
-              sel.appendChild(opt);
-            });
-            sel.disabled = false;
-            if (previous) {
-              sel.value = previous;
+            inputEl.placeholder = "Type or select directorate...";
+            inputEl.disabled = false;
+            var prevId = entry.hidden ? entry.hidden.value : "";
+            if (prevId) {
+              var matched = directorates.find(function (d) { return String(d.id) === String(prevId); });
+              if (matched) {
+                entry.org.dir.setValue(matched.id, matched.name);
+              } else {
+                entry.org.dir.setValue("", "");
+              }
             }
           }
         }
@@ -176,7 +276,14 @@
         return (
           String(emp.employee_id || "").toLowerCase().indexOf(q) !== -1 ||
           String(emp.full_name || "").toLowerCase().indexOf(q) !== -1 ||
-          String(emp.pan_number || "").toLowerCase().indexOf(q) !== -1
+          String(emp.pan_number || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.designation || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.directorate_name || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.assigned_department_name || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.assigned_branch_name || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.assigned_sub_branch_name || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.phone || "").toLowerCase().indexOf(q) !== -1 ||
+          String(emp.working_office || "").toLowerCase().indexOf(q) !== -1
         );
       });
 
@@ -185,23 +292,41 @@
 
       if (filtered.length === 0) {
         tableBody.innerHTML =
-          '<tr><td colspan="7"><div class="empty-state"><strong>No employees found</strong>Add an employee record or adjust your search/filter criteria.</div></td></tr>';
+          '<tr><td colspan="12"><div class="empty-state"><strong>No employees found</strong>Add an employee record or adjust your search/filter criteria.</div></td></tr>';
         return;
       }
 
+      var directorateById = {};
+      for (var dIdx = 0; dIdx < directorates.length; dIdx++) {
+        directorateById[Number(directorates[dIdx].id)] = directorates[dIdx];
+      }
+      var visitCountByEmployeeId = {};
+      for (var vIdx = 0; vIdx < foreignVisits.length; vIdx++) {
+        var eidKey = Number(foreignVisits[vIdx].employeeId);
+        visitCountByEmployeeId[eidKey] = (visitCountByEmployeeId[eidKey] || 0) + 1;
+      }
+
       tableBody.innerHTML = filtered
-        .map(function (emp) {
-          var dir = Store.findDirectorateById(emp.directorateId, db);
-          var visitCount = foreignVisits.filter(function (v) { return v.employeeId === emp.id; }).length;
+        .map(function (emp, idx) {
+          var dir = directorateById[Number(emp.directorateId)] || null;
+          var visitCount = visitCountByEmployeeId[Number(emp.id)] || 0;
+          var dirName = emp.directorate_name || (dir ? dir.name : "-");
+          var deptName = emp.assigned_department_name || "-";
+          var branchName = emp.assigned_branch_name || "-";
+          var subBranchName = emp.assigned_sub_branch_name || "-";
           return (
             "<tr>" +
+            "<td>" + (idx + 1) + "</td>" +
             "<td><strong>" + Store.escapeHtml(emp.employee_id) + "</strong></td>" +
             "<td>" + Store.escapeHtml(emp.pan_number) + "</td>" +
-            "<td>" + Store.escapeHtml(emp.full_name) + "</td>" +
+            "<td><strong>" + Store.escapeHtml(emp.full_name) + "</strong></td>" +
             "<td>" + Store.escapeHtml(emp.designation) + "</td>" +
-            "<td>" + Store.escapeHtml(emp.working_office) + "<br /><span style='color:#64748b;font-size:11px;'>" +
-            Store.escapeHtml(dir ? dir.name : "-") + "</span></td>" +
-            "<td>" + visitCount + "</td>" +
+            "<td>" + Store.escapeHtml(dirName) + "</td>" +
+            "<td>" + Store.escapeHtml(deptName) + "</td>" +
+            "<td>" + Store.escapeHtml(branchName) + "</td>" +
+            "<td>" + Store.escapeHtml(subBranchName) + "</td>" +
+            "<td>" + Store.escapeHtml(emp.phone || "-") + "</td>" +
+            "<td><span class='badge'>" + visitCount + "</span></td>" +
             '<td><div class="actions-cell">' +
             '<button type="button" class="btn btn-light btn-sm" data-view-emp="' + emp.id + '">View</button>' +
             '<button type="button" class="btn btn-light btn-sm" data-edit-emp="' + emp.id + '">Edit</button>' +
@@ -235,6 +360,17 @@
         var designation = document.getElementById("empDesignation").value.trim();
         var workingOffice = document.getElementById("empWorkingOffice").value.trim();
         var directorateId = user.role === "DIRECTORATE" ? user.directorateId : Number(addDirSelect ? addDirSelect.value : 0);
+        var deptId = document.getElementById("empDeptId") ? document.getElementById("empDeptId").value : "";
+        var branchId = document.getElementById("empBranchId") ? document.getElementById("empBranchId").value : "";
+        var subBranchId = document.getElementById("empSubBranchId") ? document.getElementById("empSubBranchId").value : "";
+        var phone = document.getElementById("empPhone") ? document.getElementById("empPhone").value.trim() : "";
+
+        if (phone && !/^(97|98)\d{8}$/.test(phone)) {
+          window.NEAUI.setFieldError("empPhone", "Enter a 10-digit Nepalese NTC/Ncell number starting with 97 or 98.");
+          window.NEAUI.focusField("empPhone");
+          showFormMsg(addMsg, "error", "Phone must be a 10-digit Nepalese NTC/Ncell number (e.g. 9841234567 or 9801234567).");
+          return;
+        }
 
         var requiredCheck = window.NEAUI.validateFields(
           [
@@ -242,8 +378,7 @@
             { field: "empPan", valid: !!pan, message: "PAN Number is required." },
             { field: "empFullName", valid: !!fullName, message: "Full Name is required." },
             { field: "empDesignation", valid: !!designation, message: "Designation is required." },
-            { field: "empWorkingOffice", valid: !!workingOffice, message: "Working Office is required." },
-            { field: "empDirectorate", valid: !!directorateId, message: "Assigned Directorate is required." }
+            { field: "empDirectorateInput", valid: !!directorateId, message: "Assigned Directorate is required." }
           ],
           addForm
         );
@@ -269,7 +404,11 @@
             full_name: fullName,
             designation: designation,
             working_office: workingOffice,
-            directorate: directorateId
+            phone: phone,
+            directorate: directorateId,
+            assigned_department: deptId ? Number(deptId) : null,
+            assigned_branch: branchId ? Number(branchId) : null,
+            assigned_sub_branch: subBranchId ? Number(subBranchId) : null
           });
 
           employees.push(Api.mapEmployee(created));
@@ -279,7 +418,9 @@
 
           addForm.reset();
           if (window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(addForm);
+          if (addOrg.dir && user.role !== "DIRECTORATE") addOrg.dir.setValue("", "");
           populateDirectorateDropdowns();
+          addOrg.syncDir(true);
           addMsg.hidden = true;
           window.NEAUI.showToast("Employee " + eid + " added.", "success");
           refreshFiltersAndTable();
@@ -291,7 +432,7 @@
               full_name: "empFullName",
               designation: "empDesignation",
               working_office: "empWorkingOffice",
-              directorate: "empDirectorate"
+              directorate: "empDirectorateInput"
             });
           }
           showFormMsg(addMsg, "error", error.message || "Unable to add employee.");
@@ -314,6 +455,17 @@
         var designation = document.getElementById("editEmpDesignation").value.trim();
         var workingOffice = document.getElementById("editEmpWorkingOffice").value.trim();
         var directorateId = user.role === "DIRECTORATE" ? user.directorateId : Number(editDirSelect ? editDirSelect.value : 0);
+        var editDeptId = document.getElementById("editEmpDeptId") ? document.getElementById("editEmpDeptId").value : "";
+        var editBranchId = document.getElementById("editEmpBranchId") ? document.getElementById("editEmpBranchId").value : "";
+        var editSubBranchId = document.getElementById("editEmpSubBranchId") ? document.getElementById("editEmpSubBranchId").value : "";
+        var editPhone = document.getElementById("editEmpPhone") ? document.getElementById("editEmpPhone").value.trim() : "";
+
+        if (editPhone && !/^(97|98)\d{8}$/.test(editPhone)) {
+          window.NEAUI.setFieldError("editEmpPhone", "Enter a 10-digit Nepalese NTC/Ncell number starting with 97 or 98.");
+          window.NEAUI.focusField("editEmpPhone");
+          showFormMsg(editMsg, "error", "Phone must be a 10-digit Nepalese NTC/Ncell number (e.g. 9841234567 or 9801234567).");
+          return;
+        }
 
         var editRequiredCheck = window.NEAUI.validateFields(
           [
@@ -321,8 +473,7 @@
             { field: "editEmpPan", valid: !!pan, message: "PAN Number is required." },
             { field: "editEmpFullName", valid: !!fullName, message: "Full Name is required." },
             { field: "editEmpDesignation", valid: !!designation, message: "Designation is required." },
-            { field: "editEmpWorkingOffice", valid: !!workingOffice, message: "Working Office is required." },
-            { field: "editEmpDirectorate", valid: !!directorateId, message: "Assigned Directorate is required." }
+            { field: "editEmpDirectorateInput", valid: !!directorateId, message: "Assigned Directorate is required." }
           ],
           editForm
         );
@@ -354,7 +505,11 @@
             full_name: fullName,
             designation: designation,
             working_office: workingOffice,
-            directorate: directorateId
+            phone: editPhone,
+            directorate: directorateId,
+            assigned_department: editDeptId ? Number(editDeptId) : null,
+            assigned_branch: editBranchId ? Number(editBranchId) : null,
+            assigned_sub_branch: editSubBranchId ? Number(editSubBranchId) : null
           });
 
           for (var i = 0; i < employees.length; i++) {
@@ -379,7 +534,7 @@
               full_name: "editEmpFullName",
               designation: "editEmpDesignation",
               working_office: "editEmpWorkingOffice",
-              directorate: "editEmpDirectorate"
+              directorate: "editEmpDirectorateInput"
             });
           }
           showFormMsg(editMsg, "error", error.message || "Unable to update employee.");
@@ -409,6 +564,7 @@
           "<dt>Full Name</dt><dd>" + Store.escapeHtml(emp.full_name) + "</dd>" +
           "<dt>Designation</dt><dd>" + Store.escapeHtml(emp.designation) + "</dd>" +
           "<dt>Working Office</dt><dd>" + Store.escapeHtml(emp.working_office) + "</dd>" +
+          "<dt>Phone (NTC / Ncell)</dt><dd>" + Store.escapeHtml(emp.phone || "-") + "</dd>" +
           "<dt>Directorate</dt><dd>" + Store.escapeHtml(dir ? dir.name : "-") + "</dd>" +
           "<dt>Foreign Visits</dt><dd>" + empVisits.length + " record(s)</dd>" +
           "</dl>";
@@ -440,8 +596,26 @@
         document.getElementById("editEmpPan").value = editEmp.pan_number;
         document.getElementById("editEmpFullName").value = editEmp.full_name;
         document.getElementById("editEmpDesignation").value = editEmp.designation;
-        document.getElementById("editEmpWorkingOffice").value = editEmp.working_office;
-        document.getElementById("editEmpDirectorate").value = String(editEmp.directorateId);
+        document.getElementById("editEmpWorkingOffice").value = editEmp.working_office || "";
+        if (document.getElementById("editEmpPhone")) {
+          document.getElementById("editEmpPhone").value = editEmp.phone || "";
+        }
+        if (editOrg.dir) {
+          var matchedDir = directorates.find(function (d) { return String(d.id) === String(editEmp.directorateId); });
+          editOrg.dir.setValue(editEmp.directorateId || "", matchedDir ? matchedDir.name : (editEmp.directorate_name || ""));
+        }
+        editOrg.syncDir(false);
+        if (editOrg.dept) {
+          editOrg.dept.setValue(editEmp.assigned_department || "", editEmp.assigned_department_name || editEmp.department || "");
+        }
+        if (editOrg.branch) {
+          editOrg.branch.setItems(editEmp.assigned_department ? orgBranches.filter(function (b) { return String(b.department) === String(editEmp.assigned_department); }) : []);
+          editOrg.branch.setValue(editEmp.assigned_branch || "", editEmp.assigned_branch_name || "");
+        }
+        if (editOrg.sub) {
+          editOrg.sub.setItems(editEmp.assigned_branch ? orgSubs.filter(function (s) { return String(s.branch) === String(editEmp.assigned_branch); }) : []);
+          editOrg.sub.setValue(editEmp.assigned_sub_branch || "", editEmp.assigned_sub_branch_name || "");
+        }
         editMsg.hidden = true;
         if (window.NEAUI.clearFormErrors) window.NEAUI.clearFormErrors(editForm);
         window.NEAUI.openModal("editEmployeeModal");
@@ -469,9 +643,18 @@
       }
     });
 
-    if (searchEl) searchEl.addEventListener("input", refreshFiltersAndTable);
+    if (searchEl) searchEl.addEventListener("input", window.NEAUI.debounce(refreshFiltersAndTable, 180));
     if (desigFilter) desigFilter.addEventListener("change", refreshFiltersAndTable);
     if (officeFilter) officeFilter.addEventListener("change", refreshFiltersAndTable);
+    var clearEmpFiltersBtn = document.getElementById("btnEmpClearFilters");
+    if (clearEmpFiltersBtn) {
+      clearEmpFiltersBtn.addEventListener("click", function () {
+        if (searchEl) searchEl.value = "";
+        if (desigFilter) desigFilter.value = "ALL";
+        if (officeFilter) officeFilter.value = "ALL";
+        refreshFiltersAndTable();
+      });
+    }
 
     try {
       await loadData();
@@ -479,12 +662,13 @@
       showLoadError(error);
       if (tableBody) {
         tableBody.innerHTML =
-          '<tr><td colspan="7"><div class="empty-state"><strong>Unable to load employees</strong>Please refresh the page or try again.</div></td></tr>';
+          '<tr><td colspan="12"><div class="empty-state"><strong>Unable to load employees</strong>Please refresh the page or try again.</div></td></tr>';
       }
       return;
     }
 
     populateDirectorateDropdowns();
+    addOrg.syncDir(false);
     refreshFiltersAndTable();
   });
 })(window);

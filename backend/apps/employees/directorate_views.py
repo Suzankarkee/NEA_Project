@@ -5,7 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models.deletion import ProtectedError
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,10 +18,13 @@ from .permissions import IsAdmin
 
 User = get_user_model()
 
-USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,30}$")
+USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.@+-]{3,150}$")
 
 
 def _get_account_profile(directorate):
+    prefetched = getattr(directorate, "directorate_profiles", None)
+    if prefetched is not None:
+        return prefetched[0] if prefetched else None
     return (
         directorate.users.select_related("user")
         .filter(role="DIRECTORATE")
@@ -138,7 +141,7 @@ def _validate_common_fields(data, directorate=None):
         errors.append("Directorate username is required.")
     elif not USERNAME_RE.match(username):
         errors.append(
-            "Username must be 3-30 characters using letters, numbers, _, ., or -."
+            "Username must be 3-150 characters using letters, numbers, _, ., @, +, or -."
         )
     else:
         duplicate_users = User.objects.filter(username__iexact=username)
@@ -157,6 +160,14 @@ class DirectorateAccountListAPIView(APIView):
         directorates = Directorate.objects.annotate(
             total_employees=Count("employees", distinct=True),
             total_visits=Count("foreign_visits", distinct=True),
+        ).prefetch_related(
+            Prefetch(
+                "users",
+                queryset=UserProfile.objects.select_related("user")
+                .filter(role="DIRECTORATE")
+                .order_by("id"),
+                to_attr="directorate_profiles",
+            )
         ).order_by("-id")
 
         data = [
@@ -190,10 +201,13 @@ class DirectorateAccountListAPIView(APIView):
                 directorate = Directorate.objects.create(
                     name=name,
                     code=final_code,
+                    email=username,
+                    username_ref=username,
                     is_active=True,
                 )
                 user = User.objects.create_user(
                     username=username,
+                    email=username if "@" in username else "",
                     password=password,
                 )
                 profile = UserProfile(
@@ -315,11 +329,18 @@ class DirectorateAccountDetailAPIView(APIView):
                         existing_user.is_active = requested_active
                         existing_user.save(update_fields=["is_active"])
 
+                if update_identity:
+                    directorate.email = username
+                    directorate.username_ref = username
                 directorate.save()
 
                 if update_identity and existing_user is not None:
                     existing_user.username = username
-                    existing_user.save(update_fields=["username"])
+                    if "@" in username:
+                        existing_user.email = username
+                        existing_user.save(update_fields=["username", "email"])
+                    else:
+                        existing_user.save(update_fields=["username"])
 
                 if update_identity and requested_active is not None:
                     action = "UPDATE_DIRECTORATE"
@@ -393,6 +414,11 @@ class DirectorateAccountDetailAPIView(APIView):
                 if users:
                     User.objects.filter(pk__in=users).delete()
 
+                from .models import Branch, Department, SubBranch
+
+                SubBranch.objects.filter(branch__department__directorate=directorate).delete()
+                Branch.objects.filter(department__directorate=directorate).delete()
+                Department.objects.filter(directorate=directorate).delete()
                 directorate.delete()
 
                 log_activity(
