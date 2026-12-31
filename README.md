@@ -32,9 +32,7 @@ A centralized, role-based web application for recording, validating, analyzing, 
   - [4. Run Migrations and Create an Admin](#4-run-migrations-and-create-an-admin)
   - [5. Start the Application](#5-start-the-application)
   - [6. Optional: Frontend Dev Server](#6-optional-frontend-dev-server)
-  - [7. Optional: Cloudflare Quick Tunnel](#7-optional-cloudflare-quick-tunnel)
 - [Running Tests](#running-tests)
-- [Scalability Testing](#scalability-testing)
 - [Deployment Guide](#deployment-guide)
 - [Troubleshooting](#troubleshooting)
 - [Documentation](#documentation)
@@ -53,8 +51,8 @@ The backend is a **Django + Django REST Framework** application with a **Postgre
 ## Key Features
 
 - **Role-based access control (RBAC)**
-  - Separate workflows for **Admin (`ADMIN`)** and **Directorate (`DIRECTORATE`)** users.
-  - Directorate accounts are tied to a specific active Directorate, and all data access is scoped server-side — not just hidden in the UI.
+  - Separate workflows for **Admin (`ADMIN`)** and scoped organizational portal users (**`DIRECTORATE`**, **`DEPARTMENT`**, **`BRANCH`**, **`SUB_BRANCH`**).
+  - Scoped organizational accounts are tied to an active Directorate (and optional Department, Branch, or Sub-Branch), and all data access is enforced server-side — not just hidden in the UI.
 
 - **4-Level Organizational Hierarchy & Bulk Import**
   - Manage **Directorates → Departments / Provinces → Branches / Offices → Sub-Branches** in `org-management.html`.
@@ -73,14 +71,13 @@ The backend is a **Django + Django REST Framework** application with a **Postgre
     - **Own Office** — the **Sending Office** field is auto-filled from the employee's working office and remains editable.
     - **Another Office** — captures the name of the sending office.
     - **Another Agency** — captures an Agency / Sponsor.
-  - **Agency / Sponsor type-ahead** links to the central Agency master when an exact match exists, while still allowing a manually typed agency name when the agency is not listed.
+  - **Sponsor / Agency type-ahead** suggests previously recorded sponsor/agency names from existing visits while allowing any new agency name to be entered manually.
   - **TA/DA provider tracking** records whether TA and DA are provided by NEA, an agency, or self-sponsored, with six confirmed provider-pair categories and agency names shown alongside provider labels.
+  - **Letter uploads** support `nomination_letter` and `departure_approval_letter` (`.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.doc`, `.docx`), stored with database binary backups and served exclusively via authenticated, role-scoped document endpoints.
   - Validation covers required fields, date ordering, duplicate/integrity checks, provider-pair consistency, and country name normalization.
 
-- **Agency master and analytics**
-  - Central directory of agencies with type, country, contact person, email, phone, website, address, description, and active status.
-  - Visit counts and employee counts are attached to each agency, with Directorate users seeing analytics scoped only to their own Directorate.
-  - Agencies referenced by foreign visits are protected from deletion.
+- **Sponsor agency analytics**
+  - Sponsor agency usage, visit counts, and employee counts are aggregated dynamically from foreign visit records in **Insights & Reports** and **Employee BI**, scoped to the caller's organizational access.
 
 - **Dashboards and business intelligence**
   - Admin dashboard with system-wide summaries, Directorate breakdowns, recent visits, and activity.
@@ -92,17 +89,11 @@ The backend is a **Django + Django REST Framework** application with a **Postgre
 - **Reporting and exports**
   - Filter foreign visit records from the UI.
   - Export filtered records as **CSV** or **Excel-compatible `.xls`** from the backend.
-  - Generate **PDF** reports in the browser using bundled `jsPDF` and `html2canvas`, or print the report view.
+  - Generate **PDF** reports in the browser using bundled `jsPDF` (`frontend/vendor/jspdf.umd.min.js`), or print the report view.
 
 - **Audit trail**
-  - Key actions are recorded in `ActivityLog`, including logins/logouts, password changes, and create/update/delete operations for employees, Directorates, foreign visits, and agencies.
-  - Admins can review the full activity log; Directorate users see recent activity for users in their own Directorate.
-
-- **Cloudflare Tunnel support**
-  - `run-cloudflare.sh` starts Django on port `8000` and opens a `cloudflared` quick tunnel for demos and remote testing.
-
-- **Scalability test suite**
-  - Separate Locust-based suite for smoke, load, stress, spike, and soak testing with HTML/CSV reports.
+  - Key actions are recorded in `ActivityLog`, including logins/logouts, password changes, bulk imports, and create/update/delete operations for employees, org units, user accounts, and foreign visits.
+  - Admins can review the full activity log; scoped organizational users see recent activity for users in their own Directorate.
 
 ---
 
@@ -119,31 +110,31 @@ For step-by-step click-through instructions, validation messages, and role check
 
 ### Admin Quick Path
 
-1. **Directorate Accounts** — create Directorate logins, edit details, reset passwords, activate/deactivate accounts, and delete unused accounts.
-2. **Employees** — add and maintain employees across all Directorates.
-3. **Agencies** — maintain the central agency master; visit forms can still accept an unlisted agency name as free text.
-4. **Foreign Visits** — record, filter, view, edit, delete, and export visit records.
-5. **Employee BI** and **Insights & Reports** — review employee-wise and system-wide analytics, then export PDF, Excel, or CSV reports.
-6. **Activity Logs** — review the audit trail of portal actions.
+1. **Organization Management** (`org-management.html`) — manage the 4-level hierarchy (`Directorates → Departments → Branches → Sub-Branches`), run Bulk Import (`.xlsx`/`.csv`/`.json`), and download full JSON backups.
+2. **User & Directorate Accounts** (`users.html`, `admin.html`, `create-directorate.html`) — create portal logins across roles (`ADMIN`, `DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`), edit details, reset passwords, activate/deactivate accounts, and delete unused accounts.
+3. **Employees** (`employees.html`) — add and maintain employees across all Directorates.
+4. **Foreign Visits** (`foreign-visits.html`) — record, filter, view, edit, delete, and export visit records, including nomination and departure approval letter uploads.
+5. **Employee BI** (`employee-bi.html`) and **Insights & Reports** (`insights.html`) — review employee-wise and system-wide analytics, then export PDF, Excel, or CSV reports.
+6. **Activity Logs** (`activity-logs.html`) — review the audit trail of portal actions.
 
-### Directorate Quick Path
+### Directorate / Scoped Org Quick Path
 
-1. **Directorate Dashboard** — view summary cards, charts, and upcoming, ongoing, and recent visits for your Directorate.
-2. **Office Employees** — manage employees belonging to your own Directorate.
-3. **Agencies** — browse the master directory in read-only mode and open agency history scoped to your Directorate.
-4. **Foreign Visits** — record and manage visits for employees in your Directorate and export filtered records.
-5. **Employee BI** and **Office Insights & Reports** — view Directorate-scoped analytics and exports.
-6. **Change Password** and **Logout** — available in the sidebar footer on every page.
+1. **Directorate Dashboard** (`directorate.html`) — view summary cards, charts, and upcoming, ongoing, and recent visits for your organizational scope.
+2. **My Organization** (`my-organization.html`) — view your organizational unit hierarchy and personnel.
+3. **Office Employees** (`employees.html`) — manage employees belonging to your own Directorate/organizational scope.
+4. **Foreign Visits** (`foreign-visits.html`) — record and manage visits for employees in your scope and export filtered records.
+5. **Employee BI** (`employee-bi.html`) and **Insights & Reports** (`insights.html`) — view scoped analytics and exports.
+6. **Settings** (`settings.html`), **Change Password**, and **Logout** — update your profile/password and sign out from the sidebar.
 
 ### Recording a Foreign Visit
 
 1. **Employee** — type an EID or name and pick the matching employee from the suggestions.
-2. **Sending Office (Directorate)** — Admins choose the sending Directorate, which must match the employee's Directorate; Directorate users are fixed to their own Directorate.
+2. **Sending Office (Directorate)** — Admins choose the sending Directorate, which must match the employee's Directorate; scoped users are fixed to their own Directorate.
 3. **Sending Arrangement** — choose the sender:
    - **Own Office** — the **Sending Office** field is auto-filled from the employee's working office and remains editable.
    - **Another Office** — enter the name of the NEA office that sent the employee.
    - **Another Agency** — enter the external agency in **Agency / Sponsor**.
-4. **Agency / Sponsor** — shown for **Another Agency** or when TA/DA Provider is **Agency**. Pick a master agency or type the name manually; an exact master match is linked automatically.
+4. **Agency / Sponsor** — shown for **Another Agency** or when TA/DA Provider is **Agency**. Pick from previously used sponsor/agency names or type a new name manually.
 5. **Destination and dates** — enter the real destination country, then approved and optional actual dates in **AD** or **BS** calendar mode. Approved dates are required and must be in order.
 6. **TA / DA Providers** — choose a valid pair from `NEA`, `Agency`, and `None (Self-sponsored)`. The visit category is derived automatically; if either provider is **Agency**, enter **Agency / Sponsor**.
 7. **Fiscal year, duration, and allowance** — the Nepali Fiscal Year and duration can auto-calculate from dates and remain editable; optional legacy allowance fields update the **Travel Allowance Summary**. Complete the purpose and save the record.
@@ -159,10 +150,10 @@ For step-by-step click-through instructions, validation messages, and role check
 | **Authentication** | Django session authentication + CSRF protection |
 | **API security** | Role-based permissions, server-side queryset scoping, `django-cors-headers` |
 | **Frontend** | HTML5, CSS3, vanilla JavaScript |
-| **Charts and exports** | Custom chart renderer (`frontend/js/charts.js`), `jsPDF`, `html2canvas` |
-| **Nepali date support** | `bikram-sambat`, custom Nepali date helpers/picker |
+| **Charts and exports** | Custom chart renderer (`frontend/js/charts.js`), lazy-loaded `jsPDF` (`frontend/vendor/jspdf.umd.min.js`) |
+| **Nepali date support** | Zero-dependency BS/AD converter (`backend/apps/foreign_visits/nepali_date.py`, `frontend/js/nepali-date.js`, `frontend/js/nepali-date-picker.js`) |
 | **Configuration** | `python-dotenv` (`backend/.env`) |
-| **Testing** | Django test suite, Locust scalability tests |
+| **Testing** | Django test suite (`config.test_settings` SQLite or PostgreSQL), Selenium, Cypress E2E |
 
 ---
 
@@ -208,19 +199,19 @@ The frontend calls the API through `frontend/js/api.js`. When the app is served 
 
 ### Roles and Permissions
 
-| Capability | Admin (`ADMIN`) | Directorate (`DIRECTORATE`) |
+| Capability | Admin (`ADMIN`) | Scoped Org Roles (`DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`) |
 |---|---|---|
-| **Dashboard** | System-wide statistics, Directorate breakdowns, recent activity | Own Directorate summary and recent activity |
-| **Employees** | View/manage all employees | View/manage employees in own Directorate only |
-| **Foreign visits** | View/manage all visit records | View/manage visits in own Directorate only |
-| **Agencies** | Manage agency master records and view analytics | Read-only directory access with analytics scoped to own Directorate |
-| **Insights & Reports** | System-wide filters, charts, exports | Own Directorate filters, charts, exports |
-| **Employee BI** | Any employee | Employees in own Directorate only |
-| **Directorate accounts** | Create, update, activate/deactivate, reset password, delete | No access |
-| **Activity logs** | Full audit trail | Recent activity for own Directorate users |
-| **Own password** | Can change own password | Can change own password |
+| **Dashboard** | System-wide statistics, Directorate breakdowns, recent activity | Own organizational scope summary and recent activity |
+| **Organization Hierarchy** | Full CRUD for Directorates, Departments, Branches, Sub-Branches + Bulk Import/Export | Read-only view of own organization (`my-organization.html`) |
+| **Employees** | View/manage all employees | View/manage employees in own organizational scope |
+| **Foreign visits** | View/manage all visit records and documents | View/manage visits and documents in own organizational scope |
+| **Insights & Reports** | System-wide filters, charts, exports | Own organizational scope filters, charts, exports |
+| **Employee BI** | Any employee | Employees in own organizational scope |
+| **User & Directorate accounts** | Create, update, activate/deactivate, reset password, delete | No access |
+| **Activity logs** | Full audit trail | Recent activity for own Directorate users (via dashboard) |
+| **Own profile & password** | Can update own profile and password | Can update own profile and password |
 
-Permissions are enforced by reusable DRF permission classes in `backend/apps/employees/permissions.py`, with queryset-level scoping in the employees, foreign visits, agencies, and dashboard views.
+Permissions are enforced by reusable DRF permission classes in `backend/apps/employees/permissions.py` (`IsAdmin`, `IsDirectorate`, `IsAdminOrDirectorate`, `get_org_unit_scope_filters`), with queryset-level scoping in the employees, foreign visits, and dashboard views.
 
 All requests read from and write to a central **PostgreSQL** database organized around the 4-level organizational hierarchy and core travel models:
 
@@ -274,80 +265,82 @@ See [`docs/bulk-import.md`](docs/bulk-import.md) and sample files in [`docs/exam
 ## Project Structure
 
 ```text
-NEA_Project/
+NEA_ProjectII/
 ├── backend/
 │   ├── config/
 │   │   ├── settings.py          # Django, DRF, database, CORS/CSRF, env config
+│   │   ├── test_settings.py     # SQLite test settings (no PostgreSQL required)
 │   │   ├── urls.py              # API routes, admin, and frontend serving
 │   │   ├── wsgi.py
 │   │   └── asgi.py
 │   ├── apps/
-│   │   ├── employees/           # Auth, roles, employees, Directorate accounts
+│   │   ├── employees/           # Auth, roles, org hierarchy, users, employees, bulk import
 │   │   │   ├── models.py
 │   │   │   ├── auth_views.py
+│   │   │   ├── org_views.py
+│   │   │   ├── user_views.py
 │   │   │   ├── directorate_views.py
+│   │   │   ├── bulk_import.py
 │   │   │   ├── views.py
 │   │   │   ├── serializers.py
 │   │   │   ├── permissions.py
+│   │   │   ├── management/commands/
 │   │   │   ├── urls.py
 │   │   │   └── migrations/
-│   │   ├── foreign_visits/      # Agencies, foreign visits, validation, exports
+│   │   ├── foreign_visits/      # Foreign visits, documents, validation, Nepali dates, exports
 │   │   │   ├── models.py
 │   │   │   ├── serializers.py
 │   │   │   ├── views.py
-│   │   │   ├── agency_views.py
-│   │   │   ├── agency_urls.py
 │   │   │   ├── utils.py
 │   │   │   ├── nepali_date.py
 │   │   │   ├── urls.py
 │   │   │   └── migrations/
-│   │   └── dashboard/           # Activity logs, summary stats, analytics
+│   │   └── dashboard/           # Activity logs, summary stats, BI analytics
 │   │       ├── models.py
+│   │       ├── analytics.py
 │   │       ├── views.py
+│   │       ├── serializers.py
 │   │       ├── utils.py
 │   │       ├── urls.py
 │   │       └── migrations/
 │   ├── manage.py
 │   ├── requirements.txt
-│   ├── .env.example
+│   ├── requirements-test.txt
 │   └── venv/                    # Local virtual environment (ignored)
 │
 ├── frontend/
 │   ├── index.html               # Login
 │   ├── dashboard.html           # Admin dashboard
-│   ├── directorate.html         # Directorate dashboard
+│   ├── directorate.html         # Directorate / scoped org dashboard
+│   ├── org-management.html      # 4-level org hierarchy & bulk import/export (Admin)
+│   ├── users.html               # User account management across all roles (Admin)
+│   ├── admin.html               # Legacy Directorate account management (Admin)
+│   ├── create-directorate.html  # Create Directorate account (Admin)
+│   ├── my-organization.html     # Read-only organization view
 │   ├── employees.html           # Employee management
-│   ├── foreign-visits.html      # Foreign visit records and forms
-│   ├── agencies.html            # Agency master and historical analytics
+│   ├── foreign-visits.html      # Foreign visit records, documents, and forms
 │   ├── employee-bi.html         # Employee-wise business intelligence
 │   ├── insights.html            # Insights, charts, and report exports
-│   ├── admin.html               # Directorate account management
-│   ├── create-directorate.html  # Create Directorate account
-│   ├── activity-logs.html       # System activity log
+│   ├── activity-logs.html       # System activity log (Admin)
+│   ├── settings.html            # Own profile & password settings
 │   ├── assets/                  # NEA emblem and static assets
 │   ├── css/styles.css
-│   ├── js/                      # API client, auth, charts, page controllers
-│   └── vendor/                  # Bundled jsPDF and html2canvas
+│   ├── cypress/                 # Cypress E2E test suite
+│   ├── js/                      # API client, auth, charts, i18n, page controllers
+│   └── vendor/                  # Bundled jsPDF
 │
 ├── docs/
-│   ├── user-manual.md
+│   ├── api-documentation.md
+│   ├── bulk-import.md
+│   ├── database-design.md
+│   ├── employee-bi.md
 │   ├── project-workflow.md
-│   ├── images/
-│   │   └── system-workflow-architecture.png
-│   └── ...                      # Extended documentation
+│   ├── requirements.md
+│   ├── user-manual.md
+│   ├── examples/                # Sample import JSON/CSV payloads
+│   └── images/
+│       └── system-workflow-architecture.png
 │
-├── scalability_test/            # Locust smoke/load/stress/spike/soak tests
-│   ├── scripts/
-│   ├── common.py
-│   ├── locustfile.py
-│   ├── smoke_test.py
-│   ├── load_test.py
-│   ├── stress_test.py
-│   ├── spike_test.py
-│   ├── soak_test.py
-│   └── README.md
-│
-├── run-cloudflare.sh            # Starts Django + Cloudflare quick tunnel
 ├── README.md
 └── .gitignore
 ```
@@ -364,7 +357,8 @@ All API endpoints are prefixed with `/api/`. Responses are JSON unless an export
 |---|---|---|---|
 | `GET` | `/api/csrf/` | Public | Sets the `csrftoken` cookie used by the frontend. |
 | `POST` | `/api/employees/auth/login/` | Public | Signs in with `username` and `password`, starts a Django session, and logs the login. |
-| `GET` | `/api/employees/auth/me/` | Authenticated | Returns username, role, superuser flag, and assigned Directorate. |
+| `GET` | `/api/employees/auth/me/` | Authenticated | Returns username, role, superuser flag, org unit, and permissions. |
+| `GET`, `PATCH` | `/api/employees/auth/profile/` | Authenticated | View or update the current user's personnel profile (`full_name`, `designation`, `email`, `phone`). |
 | `POST` | `/api/employees/auth/logout/` | Authenticated | Ends the session and logs the logout. |
 | `POST` | `/api/employees/auth/change-password/` | Authenticated | Changes the current user's password after validating the old password. |
 
@@ -372,24 +366,28 @@ All API endpoints are prefixed with `/api/`. Responses are JSON unless an export
 
 | Resource | Methods | Endpoint(s) | Notes |
 |---|---|---|---|
+| **Org hierarchy & bulk** | `GET`, `POST` | `/api/employees/org/directorates/`, `.../departments/`, `.../branches/`, `.../sub-branches/` | 4-level organization hierarchy CRUD (Admin write; authenticated read). |
+| | `POST` | `/api/employees/org/bulk-import/` | Admin-only transactional bulk import (`.xlsx`, `.csv`, `.json`, or JSON body; supports `dry_run`). |
+| | `GET` | `/api/employees/org/bulk-export/` | Admin-only full JSON backup (`?download=1`). |
+| **User accounts** | `GET`, `POST` | `/api/employees/users/` | Admin-only list/create of portal users across all 5 roles. |
+| | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/employees/users/<id>/` | Admin-only detail, update, activation, and deletion. |
+| | `POST` | `/api/employees/users/<id>/reset-password/` | Admin-only password reset. |
 | **Employees** | `GET`, `POST` | `/api/employees/` | List/search or create employees. Results are role-scoped. |
 | | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/employees/<id>/` | Retrieve, update, or delete an employee. Deletion returns `409` if visits reference the employee. |
 | | `GET` | `/api/employees/<id>/analytics/` | Employee-wise visit history and aggregated analytics. |
-| **Directorate accounts** | `GET`, `POST` | `/api/employees/directorates/` | Admin-only list/create of Directorate accounts. |
+| **Directorate accounts** | `GET`, `POST` | `/api/employees/directorates/` | Admin-only list/create of legacy Directorate accounts. |
 | | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/employees/directorates/<id>/` | Admin-only detail, update, activation changes, and deletion. |
 | | `POST` | `/api/employees/directorates/<id>/reset-password/` | Admin-only password reset for the Directorate account. |
 | **Foreign visits** | `GET`, `POST` | `/api/foreign-visits/` | List/filter or create visit records. |
 | | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/foreign-visits/<id>/` | Retrieve, update, or delete a visit record. |
-| | `GET` | `/api/foreign-visits/options/` | Returns configured dropdown/reference options, countries, and related data. |
+| | `GET` | `/api/foreign-visits/<id>/documents/<document>/` | Authenticated, role-scoped download/view of `nomination_letter` or `departure_approval_letter`. |
+| | `GET` | `/api/foreign-visits/options/` | Returns configured dropdown/reference options, countries, sponsor agencies, and related data. |
 | | `GET` | `/api/foreign-visits/export/` | Exports filtered records with `format=csv` or `format=xls`. |
-| **Agencies** | `GET`, `POST` | `/api/agencies/` | List/search agencies with visit and employee counts, or create an agency. |
-| | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/agencies/<id>/` | Retrieve, update, or delete an agency. Agencies with linked visits cannot be deleted (`409`). |
-| | `GET` | `/api/agencies/<id>/analytics/` | Historical analytics for an agency, scoped to the caller's role. |
 | **Dashboard and BI** | `GET` | `/api/dashboard/summary/` | Dashboard summary metrics for the caller's scope. |
 | | `GET` | `/api/dashboard/analytics/` | Organization/directorate analytics with filter support. |
-| | `GET` | `/api/dashboard/metadata/` | Filter metadata: directorates, countries, fiscal years, offices, and option values. |
-| | `GET` | `/api/dashboard/directorates/` | Directorate-wise statistics (admin view system-wide; Directorate view scoped). |
-| | `GET` | `/api/dashboard/activities/` | Recent activity log entries (`limit` supported). |
+| | `GET` | `/api/dashboard/metadata/` | Filter metadata: directorates, countries, fiscal years, offices, sponsor agencies, and option values. |
+| | `GET` | `/api/dashboard/directorates/` | Directorate-wise statistics (admin view system-wide; scoped view restricted). |
+| | `GET` | `/api/dashboard/activities/` | Recent activity log entries (`limit` supported; Admin sees all, scoped org roles see own Directorate). |
 | **Django Admin** | — | `/admin/` | Built-in admin interface for low-level data administration. |
 
 ### Filtering, Pagination, and Exports
@@ -414,9 +412,7 @@ All API endpoints are prefixed with `/api/`. Responses are JSON unless an export
 - **Python 3.12+**
 - **PostgreSQL** with SSL enabled (the project uses `sslmode=require` in `backend/config/settings.py`)
 - **Git**
-- Optional: **Node.js** for JavaScript syntax checks
-- Optional: **cloudflared** for the Cloudflare Tunnel helper script
-- Optional: **Locust** for scalability tests
+- Optional: **Node.js** for JavaScript syntax checks and Cypress E2E tests
 
 ### 1. Clone the Repository
 
@@ -518,17 +514,6 @@ Open `http://127.0.0.1:5500/index.html` (or use VS Code Live Server). When the p
 
 > Do **not** open the HTML files directly with `file://`. Session cookies and CSRF only work over HTTP, and the hostname (`127.0.0.1` vs `localhost`) should stay consistent.
 
-### 7. Optional: Cloudflare Quick Tunnel
-
-For a quick remote demo, `run-cloudflare.sh` starts Django on port `8000` and opens a `cloudflared` tunnel to it:
-
-```bash
-# Requires ./backend/venv and cloudflared
-./run-cloudflare.sh
-```
-
-Django settings already allow `.trycloudflare.com` hosts and trusted origins. Use this only for temporary demos, not production.
-
 ---
 
 ## Running Tests
@@ -538,42 +523,23 @@ The Django test suite lives alongside each app (`apps.employees`, `apps.foreign_
 ```bash
 cd backend
 source venv/bin/activate
-python manage.py test
+# Run with SQLite (no PostgreSQL setup required):
+python manage.py test --settings=config.test_settings
 ```
 
-For the test runner to create its temporary test database, the PostgreSQL user needs `CREATEDB` permission:
+To run against PostgreSQL instead (`python manage.py test`), the PostgreSQL user needs `CREATEDB` permission:
 
 ```sql
 ALTER USER nea_user CREATEDB;
 ```
+
+For Selenium and Cypress E2E tests, run `python manage.py test apps.foreign_visits.tests_selenium` in `backend/` or `npx cypress run` in `frontend/`.
 
 Optional JavaScript syntax check (requires Node.js):
 
 ```bash
 for f in frontend/js/*.js; do node --check "$f"; done
 ```
-
----
-
-## Scalability Testing
-
-A separate **Locust** test suite is included in `scalability_test/`. It covers public pages/assets, authentication, and the same read APIs used by the frontend, without creating/modifying application data. The suite's `README.md` documents full details, tuning variables, and report interpretation.
-
-Quick start:
-
-```bash
-cd scalability_test
-cp .env.example .env
-../backend/venv/bin/pip install -r requirements.txt
-# Set NEA_USERNAME / NEA_PASSWORD in .env for authenticated API traffic
-./scripts/run_smoke.sh
-./scripts/run_load.sh
-./scripts/run_stress.sh
-./scripts/run_spike.sh
-./scripts/run_soak.sh
-```
-
-Reports are written to `scalability_test/reports/` as HTML and CSV files.
 
 ---
 
@@ -626,7 +592,7 @@ When deploying to a staging or production environment:
 | Frontend cannot reach the API | Start Django on port `8000`. If using a dev server, use port `5500` or `5501` so `api.js` targets the backend correctly. |
 | `permission denied to create database` during tests | The DB user needs `CREATEDB`: run `ALTER USER nea_user CREATEDB;` as a PostgreSQL superuser. |
 | PostgreSQL SSL error | `backend/config/settings.py` uses `sslmode: require`. Enable SSL on your PostgreSQL server or adjust only for a controlled local development environment. |
-| `409 Conflict` when deleting | Employees with foreign visits, agencies with visits, and Directorates with employees/visits are protected from accidental deletion. |
+| `409 Conflict` when deleting | Employees with foreign visits, and org units with employees/visits/child units are protected from accidental deletion. |
 | `403` after opening a Cloudflare tunnel | Ensure the tunnel hostname is covered by `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` (the defaults allow `*.trycloudflare.com`). |
 | Blank charts or missing data | Confirm you are logged in and that the backend is running; some modules also depend on filter selections returning at least one record. |
 

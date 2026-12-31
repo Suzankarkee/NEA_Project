@@ -2,12 +2,12 @@
 
 A centralized system to record, manage, monitor, and report foreign visits made by NEA employees.
 
-Single login portal with two roles:
+Single login portal supporting central Admin and scoped organizational roles (`DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`):
 
-| Role | Nepali Label | Access |
+| Role | Portal / Access | Scope |
 | --- | --- | --- |
-| Admin | प्रशासन | All Directorates and records |
-| Directorate Entry | निर्देशनालय | Own Directorate records only |
+| `ADMIN` | प्रशासन (Admin Portal) | All Directorates, Departments, Branches, Sub-Branches, users, and records |
+| `DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH` | निर्देशनालय (Directorate / Scoped Org Portal) | Own assigned organizational unit records only |
 
 ---
 
@@ -103,7 +103,7 @@ Secure Logout
 
 | Layer | Tools |
 | --- | --- |
-| Frontend | HTML, CSS, JavaScript, Django Templates |
+| Frontend | HTML, CSS, vanilla JavaScript (served as static files by Django or a dev server) |
 | Backend | Python, Django |
 | Database | PostgreSQL |
 | Authentication | Django Authentication (role-based authorization) |
@@ -114,9 +114,9 @@ Secure Logout
 
 ## Modules
 
-- Authentication and User Management
+- Authentication, User & Profile Management
+- 4-Level Organization Hierarchy (`Directorate → Department → Branch → Sub-Branch`) & Bulk Import/Export
 - Employee Management
-- Directorate Management
-- Foreign Visit Management
-- Search and Reporting
+- Foreign Visit Management & Letter Documents
+- Search, Business Intelligence & Reporting
 - Audit Logging

@@ -18,8 +18,8 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 |----|-------------|
 | AUTH-01 | Single login page (`frontend/index.html`) authenticates all users against the Django backend via `POST /api/employees/auth/login/`. |
 | AUTH-02 | Server-side session authentication with Django CSRF protection; no frontend-only auth. |
-| AUTH-03 | Two roles enforced: `ADMIN` (central, all directorates) and `DIRECTORATE` (scoped to own directorate). |
-| AUTH-04 | `UserProfile.role` and `directorate` constraint validated server-side: ADMINs have no directorate; DIRECTORATE users must be assigned one active directorate. |
+| AUTH-03 | Five roles enforced via `UserProfile`: `ADMIN` (central, all directorates) and scoped organizational roles (`DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`). |
+| AUTH-04 | `UserProfile.role` and `directorate` constraint validated server-side: `ADMIN`s have no directorate; scoped organizational users must be assigned an active directorate (and optional department, branch, or sub-branch). |
 | AUTH-05 | Role-based redirection after login: Admin → Admin Dashboard; Directorate → Directorate Dashboard. |
 | AUTH-06 | Unauthorized URL access blocked server-side per role/directorate scoping. |
 | AUTH-07 | `GET /api/employees/auth/me/` returns the current authenticated user and profile. |
@@ -75,7 +75,7 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 | ID | Requirement |
 |----|-------------|
 | AUD-01 | `ActivityLog` model records key administrative and record-level actions (create/update/delete, login, password reset, directorate account changes). |
-| AUD-02 | `GET /api/dashboard/activities/` exposes recent activity; Admins have full visibility. |
+| AUD-02 | `GET /api/dashboard/activities/` exposes recent activity; Admins have full visibility, and scoped organizational users see activities by users in their own directorate. |
 
 ### 2.7 Reporting & Export
 
@@ -83,7 +83,7 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 |----|-------------|
 | RPT-01 | Report filters: EID, name, Directorate, offices, country, date range, fiscal year. |
 | RPT-02 | Report types: Directorate-wise, employee-wise history, country-wise, fiscal-year-wise, TA/DA, date range. |
-| RPT-03 | Export as PDF and Excel (via `jsPDF`, `html2canvas` on frontend; `ForeignVisitExportAPIView` on backend). |
+| RPT-03 | Export as CSV and Excel (`.xls`) from the backend (`ForeignVisitExportAPIView`), and PDF in-browser on `insights.html` via bundled `jsPDF`. |
 | RPT-04 | Exports respect user permissions/directorate scoping. |
 
 ---
@@ -92,7 +92,7 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 
 | Category | Requirement |
 |----------|-------------|
-| **Performance** | Paginated lists (default page size 10); indexed fields on `Employee` and `ForeignVisit` for search/filter/sort. |
+| **Performance** | Opt-in paginated lists (default page size `20`, max `200`); indexed fields on `Employee` and `ForeignVisit` for search/filter/sort. |
 | **Security** | Django session auth + CSRF; `sslmode=require` for PostgreSQL; `.env` never committed; role/directorate scoping on every request. |
 | **Reliability** | Model-level `full_clean()` on every save; DB check constraints for date ranges, allowance non-negativity, valid TA/DA pairs. |
 | **Usability** | Frontend served over HTTP (cookie/CSRF require HTTP, not `file://`); debounced search input (250 ms); empty states and loading toasts. |
@@ -104,15 +104,16 @@ NEA-FVMS is a centralized, role-secured web portal for recording, managing, and 
 
 ## 4. User Roles & Capabilities
 
-| Capability | ADMIN | DIRECTORATE |
-|------------|-------|-------------|
-| Dashboard | System-wide | Own directorate only |
-| Employees | All directorates | Own directorate |
-| Foreign Visits | All directorates | Own directorate |
-| Insights & Export | System-wide | Own directorate |
-| Directorate accounts | Full CRUD + password reset | None |
-| Audit logs | Full visibility | None |
-| Own password change | Yes | Yes |
+| Capability | ADMIN | Scoped Org Roles (`DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`) |
+|------------|-------|----------------------------------------------------------------------|
+| Dashboard | System-wide | Own organizational scope only |
+| Org Hierarchy & Bulk Import | Full CRUD + Bulk Import/Export | Read-only view of own organization (`my-organization.html`) |
+| Employees | All directorates | Own organizational scope |
+| Foreign Visits | All directorates | Own organizational scope |
+| Insights & Export | System-wide | Own organizational scope |
+| User & Directorate accounts | Full CRUD + password reset | None |
+| Audit logs | Full visibility | Own directorate users (via dashboard recent activity) |
+| Own profile & password | Yes | Yes |
 
 ---
 
