@@ -18,6 +18,7 @@ A centralized, role-based web application for recording, validating, analyzing, 
   - [Request Flow](#request-flow)
   - [Roles and Permissions](#roles-and-permissions)
   - [Data Model](#data-model)
+  - [Bulk Import & Backup Guidelines](#bulk-import--backup-guidelines)
 - [Project Structure](#project-structure)
 - [API Overview](#api-overview)
   - [Authentication and CSRF](#authentication-and-csrf)
@@ -55,7 +56,9 @@ The backend is a **Django + Django REST Framework** application with a **Postgre
   - Separate workflows for **Admin (`ADMIN`)** and **Directorate (`DIRECTORATE`)** users.
   - Directorate accounts are tied to a specific active Directorate, and all data access is scoped server-side — not just hidden in the UI.
 
-- **Directorate account administration**
+- **4-Level Organizational Hierarchy & Bulk Import**
+  - Manage **Directorates → Departments / Provinces → Branches / Offices → Sub-Branches** in `org-management.html`.
+  - Automated transactional bulk import via `POST /api/employees/org/bulk-import/` (JSON API, `.json`, `.xlsx`, `.csv`), the `import_full_data` management command, and the Admin UI upload modal with `dry_run` validation.
   - Admins can create Directorate accounts, update account details, activate/deactivate accounts, reset passwords, and delete accounts that are no longer in use.
   - Users can change their own password from the portal.
 
@@ -219,14 +222,52 @@ The frontend calls the API through `frontend/js/api.js`. When the app is served 
 
 Permissions are enforced by reusable DRF permission classes in `backend/apps/employees/permissions.py`, with queryset-level scoping in the employees, foreign visits, agencies, and dashboard views.
 
-All requests read from and write to a central **PostgreSQL** database organized around six core models:
+All requests read from and write to a central **PostgreSQL** database organized around the 4-level organizational hierarchy and core travel models:
 
-- `Directorate` (`apps.employees`): Organizational units with unique name, code, and active status.
-- `EmployeeIdentity` (`apps.employees`): Normalized employee identity table containing only `employee_id` and `pan_number`.
-- `Employee` (`apps.employees`): Employee detail records linked 1:1 to `EmployeeIdentity` and to a `Directorate`.
-- `UserProfile` (`apps.employees`): Extends Django's `User` with `role` (`ADMIN` or `DIRECTORATE`) and an enforced `directorate` constraint for Directorate users.
-- `ForeignVisit` (`apps.foreign_visits`): Travel records linked to `Employee` and `Directorate`, storing approved/actual dates, duration, and TA/DA details.
+- `Directorate`, `Department`, `Branch`, `SubBranch` (`apps.employees`): 4-level NEA organizational hierarchy.
+- `EmployeeIdentity` (`apps.employees`): Normalized employee identity table containing `employee_id` (PK) and `pan_number`.
+- `Employee` & `EmployeeAssignment` (`apps.employees`): Employee detail records linked 1:1 to `EmployeeIdentity`, assigned to the 4-level org hierarchy with assignment history.
+- `UserProfile` (`apps.employees`): Extends Django's `User` with `role` (`ADMIN`, `DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`), org scoping, and granular permissions.
+- `ForeignVisit` (`apps.foreign_visits`): Travel records linked to `Employee` and assigned/sending org units, storing approved/actual dates, duration, TA/DA providers, and letter documents.
 - `ActivityLog` (`apps.dashboard`): Audit trail of administrative and data actions.
+
+---
+
+## Bulk Import & Backup Guidelines
+
+Admins can bulk-import full company data (`.json`, `.xlsx`, `.csv`, or JSON API body) and download full JSON backups:
+
+- **API Endpoints (Admin only)**:
+  - `POST /api/employees/org/bulk-import/` (supports `?dry_run=true` or `"dry_run": true`)
+  - `GET /api/employees/org/bulk-export/?download=1` (full backup including `department`, `branch`, `sub_branch` columns)
+- **CLI Command**:
+  ```bash
+  cd backend
+  ./venv/bin/python manage.py import_full_data --file ../docs/examples/sample_full_data.json --dry-run
+  ./venv/bin/python manage.py import_full_data --file ../docs/examples/sample_full_data.json
+  ```
+- **Admin UI**: **Organization Management → Bulk Import (.xlsx / .csv / .json)** & **Backup Data (.json)**.
+- **Dependency Order & Transactional Safety**:
+  1. `Directorates` → `Departments` → `Branches` → `Sub-Branches` → `Employees` → `Users` → `Foreign Visits`
+  2. Wrapped in `transaction.atomic()` — all records are pre-validated and either everything imports or nothing is saved.
+  3. Parent relations are resolved automatically by name/code, and `employee_count` is dynamically computed at every org level.
+- **Unique Matching Columns (No Duplicates on Re-Import)**:
+  - **Directorate**: `name` or `code`
+  - **Department**: `(directorate, name)`
+  - **Branch**: `(department, name)`
+  - **Sub-Branch**: `(branch, name)`
+  - **Employee**: `employee_id` / `eid` (`pan_number` must also be unique)
+  - **User**: `username` (`password` required on create, optional on update)
+  - **Foreign Visit**: `(employee, country, visit_from, visit_to)`
+- **Full Database Disaster-Recovery Backup (`pg_dump` — includes passwords, activity logs, and uploaded letter binaries)**:
+  ```bash
+  # Backup
+  pg_dump -h 127.0.0.1 -U nea_user -Fc nea_db > nea_db_$(date +%F).dump
+  # Restore
+  pg_restore -h 127.0.0.1 -U nea_user -d nea_db --clean --if-exists nea_db_YYYY-MM-DD.dump
+  ```
+
+See [`docs/bulk-import.md`](docs/bulk-import.md) and sample files in [`docs/examples/sample_full_data.json`](docs/examples/sample_full_data.json) and [`docs/examples/sample_employees.csv`](docs/examples/sample_employees.csv).
 
 ---
 
@@ -593,10 +634,13 @@ When deploying to a staging or production environment:
 
 ## Documentation
 
+- [`docs/database-design.md`](docs/database-design.md) — PostgreSQL schema, 4-level org hierarchy tables, relationships, and constraints.
+- [`docs/api-documentation.md`](docs/api-documentation.md) — complete REST API endpoint reference, role scoping, and error responses.
+- [`docs/bulk-import.md`](docs/bulk-import.md) — Bulk Import API, CLI (`import_full_data`), unique matching columns, `dry_run`, and `.xlsx`/`.csv`/`.json` guidelines.
 - [`docs/user-manual.md`](docs/user-manual.md) — step-by-step Admin and Directorate user guide with validation messages and checklists.
 - [`docs/project-workflow.md`](docs/project-workflow.md) — role-based workflow and module overview.
-- `scalability_test/README.md` — Locust scenarios, environment variables, and reports.
-- This README — setup, architecture, API reference, testing, deployment, and troubleshooting.
+- [`docs/employee-bi.md`](docs/employee-bi.md) — Employee-wise Business Intelligence documentation.
+- This README — setup, architecture, testing, deployment, and troubleshooting.
 
 ---
 

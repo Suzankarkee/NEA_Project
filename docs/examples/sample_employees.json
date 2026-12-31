@@ -1,0 +1,27 @@
+{
+  "employees": [
+    {
+      "employee_id": "NEA-DEMO-001",
+      "pan_number": "999888777",
+      "full_name": "Demo Employee One",
+      "designation": "Electrical Engineer",
+      "directorate": "Administration Directorate",
+      "department": "Human Resources Department",
+      "branch": "Personnel Administration Division",
+      "sub_branch": "Central Personnel Administration Section",
+      "email": "demo.employee1@nea.org.np",
+      "phone": "9800000001",
+      "is_active": true
+    },
+    {
+      "employee_id": "NEA-DEMO-002",
+      "pan_number": "999888778",
+      "full_name": "Demo Employee Two",
+      "designation": "Account Officer",
+      "sub_branch": "Treasury Section",
+      "email": "demo.employee2@nea.org.np",
+      "phone": "9800000002",
+      "is_active": true
+    }
+  ]
+}

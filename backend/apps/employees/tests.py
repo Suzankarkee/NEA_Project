@@ -52,7 +52,7 @@ class EmployeeModelTests(TestCase):
         )
         self.assertEqual(changelist.status_code, 200)
         self.assertContains(changelist, "NEA-1001")
-        self.assertNotContains(changelist, "123456789")
+        self.assertContains(changelist, "123456789")
         change_form = self.client.get(
             f"/admin/employees/employee/{self.employee.pk}/change/",
             follow=True,

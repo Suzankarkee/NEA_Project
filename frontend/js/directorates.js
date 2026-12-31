@@ -7,20 +7,11 @@
   var Api = window.NEAApi;
 
   function showMessage(el, type, text) {
-    if (!el) return;
-    el.className = "form-message " + type;
-    el.textContent = text;
-    el.hidden = false;
+    window.NEAUI.showFormMsg(el, type, text);
   }
 
   function showLoadError(error) {
-    console.error("Unable to load directorate accounts:", error);
-    if (window.NEAUI && window.NEAUI.showToast) {
-      window.NEAUI.showToast(
-        error.message || "Unable to load directorate accounts. Please try again.",
-        "error"
-      );
-    }
+    window.NEAUI.showLoadError("directorate accounts", error);
   }
 
   function setSubmitting(form, isSubmitting, busyLabel) {
@@ -55,11 +46,11 @@
         { field: "dirPassword", valid: !!password, message: "Temporary Password is required." },
         { field: "dirConfirmPassword", valid: !!confirmPassword, message: "Confirm Password is required." }
       ];
-      if (username && !/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+      if (username && !/^[A-Za-z0-9._%+-]+@nea\.org\.np$/i.test(username)) {
         checks.push({
           field: "dirUsername",
           valid: false,
-          message: "Username must be 3-30 characters (letters, numbers, _, ., -)."
+          message: "Username must be a valid @nea.org.np email (e.g. pmitd@nea.org.np)."
         });
       }
       if (password && password.length < 8) {
@@ -221,11 +212,11 @@
           { field: "editDirName", valid: !!name, message: "Directorate / Office Name is required." },
           { field: "editDirUsername", valid: !!username, message: "Username is required." }
         ];
-        if (username && !/^[a-zA-Z0-9_.-]{3,30}$/.test(username)) {
+        if (username && !/^[A-Za-z0-9._%+-]+@nea\.org\.np$/i.test(username)) {
           editChecks.push({
             field: "editDirUsername",
             valid: false,
-            message: "Username must be 3-30 characters (letters, numbers, _, ., -)."
+            message: "Username must be a valid @nea.org.np email (e.g. office@nea.org.np)."
           });
         }
         var editCheck = window.NEAUI.validateFields(editChecks, editForm);
@@ -323,10 +314,14 @@
     }
 
     tableBody.addEventListener("click", function (e) {
-      var editId = e.target.getAttribute("data-edit-dir");
-      var resetId = e.target.getAttribute("data-reset-dir");
-      var toggleId = e.target.getAttribute("data-toggle-dir");
-      var delId = e.target.getAttribute("data-del-dir");
+      var editBtn = e.target.closest ? e.target.closest("[data-edit-dir]") : null;
+      var resetBtn = e.target.closest ? e.target.closest("[data-reset-dir]") : null;
+      var toggleBtn = e.target.closest ? e.target.closest("[data-toggle-dir]") : null;
+      var delBtn = e.target.closest ? e.target.closest("[data-del-dir]") : null;
+      var editId = editBtn ? editBtn.getAttribute("data-edit-dir") : null;
+      var resetId = resetBtn ? resetBtn.getAttribute("data-reset-dir") : null;
+      var toggleId = toggleBtn ? toggleBtn.getAttribute("data-toggle-dir") : null;
+      var delId = delBtn ? delBtn.getAttribute("data-del-dir") : null;
 
       if (editId) {
         var dir = findDirectorate(editId);
@@ -392,8 +387,16 @@
       }
     });
 
-    if (searchInput) searchInput.addEventListener("input", renderTable);
+    if (searchInput) searchInput.addEventListener("input", window.NEAUI.debounce(renderTable, 180));
     if (statusFilter) statusFilter.addEventListener("change", renderTable);
+    var clearBtn = document.getElementById("btnDirClearSearch");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", function () {
+        if (searchInput) searchInput.value = "";
+        if (statusFilter) statusFilter.value = "ALL";
+        renderTable();
+      });
+    }
     loadDirectorates();
   }
 

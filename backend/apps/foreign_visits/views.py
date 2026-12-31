@@ -37,6 +37,7 @@ from .utils import (
     get_policy_db_values,
     get_policy_options,
     get_sponsor_agency_options,
+    normalize_sending_arrangement,
     normalize_visit_category_filter,
     paginate_queryset,
     resolve_sponsor_agency_name,
@@ -113,27 +114,33 @@ def get_foreign_visit_queryset(user):
         "employee__identity",
         "employee__directorate",
         "directorate",
+        "assigned_department",
+        "assigned_branch",
+        "assigned_sub_branch",
+        "sending_directorate",
+        "sending_department",
+        "sending_branch",
+        "sending_sub_branch",
+    ).defer(
+        "nomination_letter_data",
+        "departure_approval_letter_data",
     )
 
+    from apps.employees.permissions import get_org_unit_scope_filters, is_central_admin
+
     # Superusers and Admins can access all foreign visits.
-    if user.is_superuser or (
-        profile
-        and profile.role == "ADMIN"
-        and profile.directorate_id is None
-    ):
+    if is_central_admin(user):
         return base
 
-    # Directorate users can access visits belonging to their directorate.
+    # Scoped organizational users can access visits belonging to their assigned org unit
+    # OR visits where their org unit is the sending office ("Another Office").
     if (
         profile
-        and profile.role == "DIRECTORATE"
         and profile.directorate_id is not None
         and profile.directorate.is_active
     ):
-        return base.filter(
-            directorate_id=profile.directorate_id,
-            employee__directorate_id=profile.directorate_id,
-        )
+        assigned_filter, sending_filter = get_org_unit_scope_filters(profile, prefix="")
+        return base.filter(assigned_filter | sending_filter).distinct()
 
     return ForeignVisit.objects.none()
 
@@ -220,6 +227,22 @@ def apply_foreign_visit_filters(qs, params):
     if directorate and directorate.upper() != "ALL" and directorate.isdigit():
         qs = qs.filter(directorate_id=int(directorate))
 
+    for param_name, field_name in (
+        ("assigned_department", "assigned_department_id"),
+        ("department", "assigned_department_id"),
+        ("assigned_branch", "assigned_branch_id"),
+        ("branch", "assigned_branch_id"),
+        ("assigned_sub_branch", "assigned_sub_branch_id"),
+        ("sub_branch", "assigned_sub_branch_id"),
+        ("sending_directorate", "sending_directorate_id"),
+        ("sending_department", "sending_department_id"),
+        ("sending_branch", "sending_branch_id"),
+        ("sending_sub_branch", "sending_sub_branch_id"),
+    ):
+        val = (params.get(param_name) or "").strip()
+        if val and val.upper() != "ALL" and val.isdigit():
+            qs = qs.filter(**{field_name: int(val)})
+
     country = (params.get("country") or "").strip()
     if country and country.upper() != "ALL":
         qs = qs.filter(country__icontains=canonicalize_country(country))
@@ -300,7 +323,13 @@ def apply_foreign_visit_filters(qs, params):
         ):
             qs = qs.filter(sending_arrangement="")
         else:
-            qs = qs.filter(sending_arrangement=sending_arrangement)
+            normalized_arr = normalize_sending_arrangement(sending_arrangement)
+            if normalized_arr == "OWN_DEPARTMENT":
+                qs = qs.filter(sending_arrangement__in=("OWN_DEPARTMENT", "OWN_OFFICE"))
+            elif normalized_arr == "AGENCY":
+                qs = qs.filter(sending_arrangement__in=("AGENCY", "ANOTHER_AGENCY"))
+            else:
+                qs = qs.filter(sending_arrangement=normalized_arr)
 
     sending_office_or_agency = (
         params.get("sending_office_or_agency")
@@ -416,7 +445,7 @@ class ForeignVisitListAPIView(APIView):
             return Response(envelope)
 
         response = Response(serializer.data)
-        response["X-Total-Count"] = str(visits.count())
+        response["X-Total-Count"] = str(len(serializer.data))
         return response
 
     # POST: Create a foreign visit.
@@ -426,7 +455,7 @@ class ForeignVisitListAPIView(APIView):
         data = request.data.copy()
 
         if not request.user.is_superuser:
-            if profile and profile.role == "DIRECTORATE":
+            if profile and profile.role != "ADMIN" and profile.directorate_id is not None:
                 if not profile.directorate.is_active:
                     return Response(
                         {"error": "Directorate is inactive"},
@@ -503,7 +532,7 @@ class ForeignVisitDetailAPIView(APIView):
         profile = get_user_profile(request.user)
 
         if not request.user.is_superuser:
-            if profile and profile.role == "DIRECTORATE":
+            if profile and profile.role != "ADMIN" and profile.directorate_id is not None:
                 data["directorate"] = profile.directorate_id
                 data["sending_office"] = profile.directorate.name
 
@@ -542,7 +571,7 @@ class ForeignVisitDetailAPIView(APIView):
         profile = get_user_profile(request.user)
 
         if not request.user.is_superuser:
-            if profile and profile.role == "DIRECTORATE":
+            if profile and profile.role != "ADMIN" and profile.directorate_id is not None:
                 data["directorate"] = profile.directorate_id
                 data["sending_office"] = profile.directorate.name
 
@@ -624,6 +653,13 @@ class ForeignVisitDocumentAPIView(APIView):
             filename = PurePosixPath(field_file.name).name
 
         # Prefer the on-disk copy, then fall back to the database copy.
+        inline_safe_types = {
+            "application/pdf",
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+        }
+
         if field_file and getattr(field_file, "name", ""):
             try:
                 if field_file.storage.exists(field_file.name):
@@ -636,7 +672,7 @@ class ForeignVisitDocumentAPIView(APIView):
                         stored,
                         content_type=content_type,
                         filename=filename,
-                        as_attachment=False,
+                        as_attachment=content_type not in inline_safe_types,
                     )
             except OSError:
                 pass
@@ -654,7 +690,7 @@ class ForeignVisitDocumentAPIView(APIView):
                 BytesIO(content),
                 content_type=content_type,
                 filename=filename,
-                as_attachment=False,
+                as_attachment=content_type not in inline_safe_types,
             )
 
         return Response({"error": "Document not found"}, status=404)
@@ -666,153 +702,19 @@ class ForeignVisitOptionsAPIView(APIView):
     permission_classes = [IsAdminOrDirectorate]
 
     def get(self, request):
+        from .utils import build_visit_metadata
+
         visits = get_foreign_visit_queryset(request.user)
-        options_visits = visits.order_by()
-        raw_countries = [
-            c
-            for c in options_visits.values_list("country", flat=True).distinct()
-            if c
+        payload = build_visit_metadata(visits, fiscal_years_reverse=True)
+        raw_countries = payload.pop("_raw_countries", [])
+        working_snapshots = payload.pop("_working_office_snapshots", set())
+        payload["country_primary_options"] = [
+            {"value": "India", "label": "India"},
+            {"value": "OTHER", "label": "Other Countries"},
         ]
-        visited_countries = sorted(
-            {canonicalize_country(c) for c in raw_countries if c}
-        )
-        sending_office_or_agency_options = sorted(
-            {
-                value
-                for value in options_visits.values_list(
-                    "sending_office_or_agency", flat=True
-                ).distinct()
-                if value
-            }
-        )
-        policy_options = get_policy_options(
-            get_policy_db_values(options_visits)
-        )
-        sponsor_agency_names = get_sponsor_agency_options(options_visits)
-        return Response(
-            {
-                "duration_thresholds": get_duration_thresholds(),
-                "ta_da_categories": [
-                    {
-                        "key": "CAT_1",
-                        "label": TA_DA_CATEGORY_LABELS["CAT_1"],
-                        "visit_type": VISIT_TYPE_BY_CATEGORY["CAT_1"],
-                        "ta_provider": "NEA",
-                        "da_provider": "NEA",
-                    },
-                    {
-                        "key": "CAT_2",
-                        "label": TA_DA_CATEGORY_LABELS["CAT_2"],
-                        "visit_type": VISIT_TYPE_BY_CATEGORY["CAT_2"],
-                        "ta_provider": "OTHER_AGENCY",
-                        "da_provider": "NEA",
-                    },
-                    {
-                        "key": "CAT_3",
-                        "label": TA_DA_CATEGORY_LABELS["CAT_3"],
-                        "visit_type": VISIT_TYPE_BY_CATEGORY["CAT_3"],
-                        "ta_provider": "OTHER_AGENCY",
-                        "da_provider": "OTHER_AGENCY",
-                    },
-                    {
-                        "key": "CAT_4",
-                        "label": TA_DA_CATEGORY_LABELS["CAT_4"],
-                        "visit_type": VISIT_TYPE_BY_CATEGORY["CAT_4"],
-                        "ta_provider": "NONE",
-                        "da_provider": "NEA",
-                    },
-                    {
-                        "key": "CAT_5",
-                        "label": TA_DA_CATEGORY_LABELS["CAT_5"],
-                        "visit_type": VISIT_TYPE_BY_CATEGORY["CAT_5"],
-                        "ta_provider": "NEA",
-                        "da_provider": "NONE",
-                    },
-                    {
-                        "key": "CAT_6",
-                        "label": TA_DA_CATEGORY_LABELS["CAT_6"],
-                        "visit_type": VISIT_TYPE_BY_CATEGORY["CAT_6"],
-                        "ta_provider": "NONE",
-                        "da_provider": "NONE",
-                    },
-                ],
-                "visit_types": [
-                    {
-                        "key": visit_type_key,
-                        "value": visit_type_key,
-                        "category": category_key,
-                        "label": VISIT_TYPE_LABELS[visit_type_key],
-                        "ta_provider": VISIT_TYPE_TA_DA_PAIRS[visit_type_key][
-                            "ta_provider"
-                        ],
-                        "da_provider": VISIT_TYPE_TA_DA_PAIRS[visit_type_key][
-                            "da_provider"
-                        ],
-                    }
-                    for category_key, visit_type_key in VISIT_TYPE_BY_CATEGORY.items()
-                    if visit_type_key != "UNCLASSIFIED"
-                ],
-                "sending_arrangements": [
-                    {"key": value, "value": value, "label": label}
-                    for value, label in SENDING_ARRANGEMENT_CHOICES
-                ],
-                "sending_office_or_agency": sending_office_or_agency_options,
-                "sending_office_or_agency_options": sending_office_or_agency_options,
-                "policy_options": policy_options,
-                "visit_categories": policy_options["visit_categories"],
-                "policy_references": policy_options["policy_references"],
-                "approving_authorities": policy_options["approving_authorities"],
-                "approval_references": policy_options["approval_references"],
-                "country_primary_options": [
-                    {"value": "India", "label": "India"},
-                    {"value": "OTHER", "label": "Other Countries"},
-                ],
-                "countries": get_country_options(
-                    options_visits.values_list("country", flat=True).distinct()
-                ),
-                "visited_countries": visited_countries,
-                "sponsor_agency_names": sponsor_agency_names,
-                "today_ad": timezone.localdate().isoformat(),
-                "today_bs": ad_to_bs_str(timezone.localdate()),
-                "current_fiscal_year": derive_fiscal_year(timezone.localdate()),
-                "current_fiscal_year_info": get_fiscal_year_bounds(
-                    derive_fiscal_year(timezone.localdate())
-                ),
-                "providers": [
-                    {"value": "NEA", "label": "NEA"},
-                    {"value": "OTHER_AGENCY", "label": "Agency"},
-                    {"value": "NONE", "label": "None (Self-sponsored)"},
-                ],
-                "fiscal_years": sorted(
-                    {
-                        fy
-                        for fy in options_visits.values_list(
-                            "fiscal_year", flat=True
-                        ).distinct()
-                        if fy
-                    },
-                    reverse=True,
-                ),
-                "sending_offices": sorted(
-                    {
-                        o
-                        for o in options_visits.values_list(
-                            "sending_office", flat=True
-                        ).distinct()
-                        if o
-                    }
-                ),
-                "working_offices": sorted(
-                    {
-                        o
-                        for o in options_visits.values_list(
-                            "working_office_snapshot", flat=True
-                        ).distinct()
-                        if o
-                    }
-                ),
-            }
-        )
+        payload["countries"] = get_country_options(raw_countries)
+        payload["working_offices"] = sorted(working_snapshots)
+        return Response(payload)
 
 
 EXPORT_COLUMNS = [
@@ -847,51 +749,61 @@ EXPORT_COLUMNS = [
 ]
 
 
+def _safe_export_cell(value):
+    """Neutralize spreadsheet formula injection on exported string cells."""
+    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def _export_rows(visits):
     rows = []
     for visit in visits:
         rows.append(
             [
-                visit.employee.employee_id,
-                visit.employee.pan_number,
-                visit.employee.full_name,
-                visit.employee.designation,
-                visit.directorate.name,
-                visit.working_office_snapshot or visit.employee.working_office,
-                visit.sending_office,
-                visit.sending_arrangement_label,
-                visit.sending_office_or_agency,
-                resolve_sponsor_agency_name(
-                    visit.sponsor_agency_name,
-                    visit.sending_arrangement,
+                _safe_export_cell(cell)
+                for cell in (
+                    visit.employee.employee_id,
+                    visit.employee.pan_number,
+                    visit.employee.full_name,
+                    visit.employee.designation,
+                    visit.directorate.name,
+                    visit.working_office_snapshot or visit.employee.working_office,
+                    visit.sending_office,
+                    visit.sending_arrangement_label,
                     visit.sending_office_or_agency,
-                ),
-                visit.country,
-                visit.fiscal_year,
-                visit.purpose,
-                visit.remarks,
-                visit.visit_from.isoformat() if visit.visit_from else "",
-                visit.visit_to.isoformat() if visit.visit_to else "",
-                (
-                    visit.actual_departure_date.isoformat()
-                    if visit.actual_departure_date
-                    else ""
-                ),
-                (
-                    visit.actual_arrival_date.isoformat()
-                    if visit.actual_arrival_date
-                    else ""
-                ),
-                "" if visit.duration_days is None else visit.duration_days,
-                visit.ta_provider,
-                visit.da_provider,
-                visit.ta_da_category_label,
-                visit.visit_type_label,
-                visit.visit_category,
-                visit.policy_reference,
-                visit.approving_authority,
-                visit.approval_reference,
-                visit.status,
+                    resolve_sponsor_agency_name(
+                        visit.sponsor_agency_name,
+                        visit.sending_arrangement,
+                        visit.sending_office_or_agency,
+                    ),
+                    visit.country,
+                    visit.fiscal_year,
+                    visit.purpose,
+                    visit.remarks,
+                    visit.visit_from.isoformat() if visit.visit_from else "",
+                    visit.visit_to.isoformat() if visit.visit_to else "",
+                    (
+                        visit.actual_departure_date.isoformat()
+                        if visit.actual_departure_date
+                        else ""
+                    ),
+                    (
+                        visit.actual_arrival_date.isoformat()
+                        if visit.actual_arrival_date
+                        else ""
+                    ),
+                    "" if visit.duration_days is None else visit.duration_days,
+                    visit.ta_provider,
+                    visit.da_provider,
+                    visit.ta_da_category_label,
+                    visit.visit_type_label,
+                    visit.visit_category,
+                    visit.policy_reference,
+                    visit.approving_authority,
+                    visit.approval_reference,
+                    visit.status,
+                )
             ]
         )
     return rows

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Foreign Visit Record</title>
-  <link rel="stylesheet" href="css/styles.css?v=32" />
+  <link rel="stylesheet" href="css/styles.css?v=39" />
 </head>
 <body data-page="foreign-visits">
   <div class="wrapper">
@@ -36,22 +36,54 @@
             <div id="addVisitMsg" class="form-message" hidden></div>
 
             <form id="addVisitForm" novalidate>
+              <div class="visit-stepper" id="visitFormStepper" role="tablist" aria-label="Foreign visit form steps">
+                <div class="visit-stepper-track" aria-hidden="true">
+                  <div class="visit-stepper-track-fill" id="visitStepperTrackFill"></div>
+                </div>
+                <button type="button" class="visit-step-btn active" data-step-target="1">
+                  <span class="visit-step-num" data-step-badge="1">1</span>
+                  <span class="visit-step-label">Travel Info</span>
+                </button>
+                <button type="button" class="visit-step-btn" data-step-target="2">
+                  <span class="visit-step-num" data-step-badge="2">2</span>
+                  <span class="visit-step-label">Dates &amp; Calendar</span>
+                </button>
+                <button type="button" class="visit-step-btn" data-step-target="3">
+                  <span class="visit-step-num" data-step-badge="3">3</span>
+                  <span class="visit-step-label">Approval &amp; Docs</span>
+                </button>
+                <button type="button" class="visit-step-btn" data-step-target="4">
+                  <span class="visit-step-num" data-step-badge="4">4</span>
+                  <span class="visit-step-label">TA / DA &amp; Allowance</span>
+                </button>
+                <button type="button" class="visit-step-btn" data-step-target="5">
+                  <span class="visit-step-num" data-step-badge="5">5</span>
+                  <span class="visit-step-label">Review &amp; Submit</span>
+                </button>
+              </div>
+
               <p class="required-note"><span class="required-star" aria-hidden="true">*</span> Indicates required fields</p>
               <datalist id="visitSendingOfficeAgencyList"></datalist>
               <datalist id="visitAgencyList"></datalist>
               <!-- Section 1: Travel Information -->
+              <div class="visit-step-panel active" data-visit-step="1">
               <div class="form-section">
                 <div class="form-section-title">Travel Information</div>
+                <div class="visit-step-guide">Choose the employee, who is sending them, the destination country, and the purpose of travel.</div>
                 <div class="form-grid">
                   <div class="form-group employee-split-group">
                     <div class="employee-subfield">
                       <label for="visitEmployeeEid">Employee ID (EID)</label>
-                      <input id="visitEmployeeEid" type="text" readonly aria-readonly="true" placeholder="Auto-filled" />
+                      <div class="combo-wrap">
+                        <input id="visitEmployeeEid" type="text" placeholder="Type EID or employee name..." autocomplete="off" />
+                        <div class="combo-list" id="visitEmployeeEidCombo"></div>
+                        <span class="combo-hint">Type EID or employee name</span>
+                      </div>
                     </div>
                     <div class="employee-subfield">
                       <label for="visitEmployee">Employee Name <span class="required-star" aria-hidden="true">*</span></label>
                       <div class="combo-wrap">
-                        <input id="visitEmployee" type="text" placeholder="Type name or EID..." required />
+                        <input id="visitEmployee" type="text" placeholder="Type name or EID..." required autocomplete="off" />
                         <input type="hidden" id="visitEmployeeId" />
                         <div class="combo-list" id="visitEmployeeCombo"></div>
                         <span class="combo-hint">Type to search employees by name or EID</span>
@@ -68,9 +100,9 @@
                     <label for="visitSendingArrangement">Sending Arrangement <span class="required-star" aria-hidden="true">*</span></label>
                     <select id="visitSendingArrangement" required>
                       <option value="">-- Select Sending Arrangement --</option>
-                      <option value="OWN_OFFICE">Own Office (sent by own working office)</option>
+                      <option value="OWN_DEPARTMENT">Own Department (sent by own assigned unit)</option>
                       <option value="ANOTHER_OFFICE">Another Office (within NEA)</option>
-                      <option value="ANOTHER_AGENCY">Agency</option>
+                      <option value="AGENCY">Agency</option>
                     </select>
                   </div>
 
@@ -84,6 +116,44 @@
                     <span class="field-hint">Select whether TA/DA is given by NEA or the Agency.</span>
                   </div>
 
+                  <div class="form-group" id="visitSendingCascadeGroup" hidden style="grid-column: 1 / -1;">
+                    <label>Sending Organizational Unit (Another Office)</label>
+                    <div class="form-grid" style="margin-top:4px;">
+                      <div class="form-group">
+                        <label for="visitSendDirInput">Sending Directorate</label>
+                        <div class="combo-wrap">
+                          <input id="visitSendDirInput" type="text" placeholder="Type or select Directorate..." autocomplete="off" />
+                          <input id="visitSendDirId" type="hidden" />
+                          <div class="combo-list" id="visitSendDirList"></div>
+                        </div>
+                      </div>
+                      <div class="form-group">
+                        <label for="visitSendDeptInput">Sending Department</label>
+                        <div class="combo-wrap">
+                          <input id="visitSendDeptInput" type="text" placeholder="Type or select Department..." autocomplete="off" />
+                          <input id="visitSendDeptId" type="hidden" />
+                          <div class="combo-list" id="visitSendDeptList"></div>
+                        </div>
+                      </div>
+                      <div class="form-group">
+                        <label for="visitSendBranchInput">Sending Branch / Office</label>
+                        <div class="combo-wrap">
+                          <input id="visitSendBranchInput" type="text" placeholder="Type or select Branch..." autocomplete="off" />
+                          <input id="visitSendBranchId" type="hidden" />
+                          <div class="combo-list" id="visitSendBranchList"></div>
+                        </div>
+                      </div>
+                      <div class="form-group">
+                        <label for="visitSendSubInput">Sending Sub Branch</label>
+                        <div class="combo-wrap">
+                          <input id="visitSendSubInput" type="text" placeholder="Type or select Sub Branch..." autocomplete="off" />
+                          <input id="visitSendSubId" type="hidden" />
+                          <div class="combo-list" id="visitSendSubList"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   <div class="form-group" id="visitSenderGroup" hidden>
                     <label for="visitSendingOfficeOrAgency">Sending Office <span class="required-star" aria-hidden="true">*</span></label>
                     <input id="visitSendingOfficeOrAgency" type="text" list="visitSendingOfficeAgencyList" placeholder="Enter office name" autocomplete="off" />
@@ -93,7 +163,7 @@
                   <div class="form-group">
                     <label for="visitCountry">Destination Country <span class="required-star" aria-hidden="true">*</span></label>
                     <div class="combo-wrap">
-                      <input id="visitCountry" type="text" placeholder="Type destination country (e.g. Japan, India)" autocomplete="off" required />
+                      <input id="visitCountry" type="text" placeholder="Type destination country" autocomplete="off" required />
                       <div class="combo-list" id="visitCountryCombo"></div>
                       <span class="combo-hint">Type to search or enter any destination country.</span>
                     </div>
@@ -109,10 +179,17 @@
                   </div>
                 </div>
               </div>
+              <div class="visit-step-nav">
+                <span class="field-hint">Step 1 of 5: Travel Information</span>
+                <button type="button" class="btn" data-step-next="2">Next: Dates &amp; Calendar &rarr;</button>
+              </div>
+              </div>
 
               <!-- Section 2: Actual & Approved Dates -->
+              <div class="visit-step-panel" data-visit-step="2">
               <div class="form-section">
                 <div class="form-section-title">Actual &amp; Approved Dates</div>
+                <div class="visit-step-guide">Select AD (English) or BS (Nepali) calendar, then enter the approved departure and arrival dates.</div>
                 <div class="form-group" style="grid-column: span 2;">
                   <label>Date Input Calendar</label>
                   <div class="cal-toggle" role="group" aria-label="Choose date input calendar">
@@ -158,19 +235,26 @@
                   </div>
                   <div class="form-group">
                     <label for="visitFiscalYear">Nepali Fiscal Year (आर्थिक वर्ष)</label>
-                    <input id="visitFiscalYear" type="text" placeholder="e.g. 2083/84" />
+                    <input id="visitFiscalYear" type="text" placeholder="Enter Nepali fiscal year (YYYY/YY)" />
                     <span class="field-hint" id="visitFiscalYearHint">Auto-derived from Nepali BS date (1 Shrawan – Ashad end).</span>
                   </div>
                 </div>
               </div>
+              <div class="visit-step-nav">
+                <button type="button" class="btn btn-light" data-step-prev="1">&larr; Previous</button>
+                <button type="button" class="btn" data-step-next="3">Next: Approval &amp; Docs &rarr;</button>
+              </div>
+              </div>
 
               <!-- Section 3: Approval Details & Documents -->
+              <div class="visit-step-panel" data-visit-step="3">
               <div class="form-section">
                 <div class="form-section-title">Approval Details &amp; Documents</div>
+                <div class="visit-step-guide">Select the approving authority. Nomination and departure approval letters are optional.</div>
                 <div class="form-grid">
                   <div class="form-group">
-                    <label for="visitApprovingAuthority">Approved By</label>
-                    <select id="visitApprovingAuthority">
+                    <label for="visitApprovingAuthority">Approved By <span class="required-star" aria-hidden="true">*</span></label>
+                    <select id="visitApprovingAuthority" required>
                       <option value="">-- Select Approver --</option>
                       <option value="MD">MD</option>
                       <option value="DMD">DMD</option>
@@ -192,10 +276,17 @@
                   </div>
                 </div>
               </div>
+              <div class="visit-step-nav">
+                <button type="button" class="btn btn-light" data-step-prev="2">&larr; Previous</button>
+                <button type="button" class="btn" data-step-next="4">Next: TA / DA &amp; Allowance &rarr;</button>
+              </div>
+              </div>
 
               <!-- Section 4: Allowance Details -->
+              <div class="visit-step-panel" data-visit-step="4">
               <div class="form-section ta-da-section">
                 <div class="form-section-title">TA / DA Providers &amp; Allowance Details</div>
+                <div class="visit-step-guide">Select who pays Travel Allowance (TA) and Daily Allowance (DA). Allowance amounts are optional.</div>
 
                 <div class="ta-da-provider-grid">
                   <div class="ta-da-provider-card">
@@ -247,13 +338,13 @@
                   <div class="form-grid allowance-fields-grid">
                     <div class="form-group">
                       <label for="visitDp">DP (Daily Per Diem)</label>
-                      <input id="visitDp" type="text" placeholder="e.g. Category A / Grade I" />
+                      <input id="visitDp" type="text" placeholder="Enter DP rate or category" />
                       <span class="field-hint">Reference grade/category if recorded.</span>
                     </div>
 
                     <div class="form-group">
                       <label for="visitPerDayAllowance">Per Day Allowance</label>
-                      <input id="visitPerDayAllowance" type="number" min="0" step="0.01" placeholder="e.g. 150.00" />
+                      <input id="visitPerDayAllowance" type="number" min="0" step="0.01" placeholder="0.00" />
                       <span class="field-hint">Used to estimate the total allowance.</span>
                     </div>
 
@@ -313,8 +404,38 @@
                   </div>
                 </div>
               </div>
+              <div class="visit-step-nav">
+                <button type="button" class="btn btn-light" data-step-prev="3">&larr; Previous</button>
+                <button type="button" class="btn" data-step-next="5">Next: Review &amp; Submit &rarr;</button>
+              </div>
+              </div>
 
-              <button type="submit" class="btn">Save Foreign Visit</button>
+              <!-- Section 5: Review & Submit -->
+              <div class="visit-step-panel" data-visit-step="5">
+                <div class="form-section">
+                  <div class="form-section-title">Submission Readiness &amp; Status</div>
+                  <div class="visit-step-guide">Check the progress line below. If any required field is remaining, click Edit Step to complete it before submitting.</div>
+                  <div class="visit-review-progress">
+                    <div class="visit-review-progress-meta">
+                      <span id="visitReviewProgressLabel">Completion Progress</span>
+                      <span id="visitReviewProgressPct">0%</span>
+                    </div>
+                    <div class="visit-review-bar">
+                      <div class="visit-review-bar-fill" id="visitReviewProgressFill"></div>
+                    </div>
+                  </div>
+                  <div id="visitReviewStatusBanner" class="form-message" style="margin-bottom:14px;"></div>
+                  <div id="visitReviewChecklist" class="visit-review-timeline"></div>
+                  <div class="visit-preview-box">
+                    <div class="visit-preview-title">Filled Foreign Visit Preview</div>
+                    <div id="visitReviewPreview" class="visit-preview-grid"></div>
+                  </div>
+                </div>
+                <div class="visit-step-nav">
+                  <button type="button" class="btn btn-light" data-step-prev="4">&larr; Previous</button>
+                  <button type="submit" class="btn" id="btnSaveForeignVisit">Save Foreign Visit</button>
+                </div>
+              </div>
             </form>
           </section>
         </div>
@@ -331,7 +452,7 @@
               </div>
             </div>
 
-            <div class="slicer-panel" style="margin-bottom:14px;">
+            <div class="slicer-panel auto-hide-filter" style="margin-bottom:14px;">
               <div class="slicer-group">
                 <div class="slicer-group-title">Common Filters</div>
                 <div class="slicer-grid">
@@ -520,22 +641,64 @@
               <div class="filter-chips" id="visitActiveFilterChips" aria-label="Active filters" hidden></div>
             </div>
 
-            <div class="table-box">
-              <table>
+            <div class="visit-table-toolbar">
+              <span class="visit-table-hint">Scroll sideways to see more columns, or choose which columns to show.</span>
+              <div class="visit-columns-wrap">
+                <button type="button" class="btn btn-light btn-sm" id="visitColumnsBtn" aria-expanded="false" aria-controls="visitColumnsMenu">
+                  Manage Columns ▾
+                </button>
+                <div class="visit-columns-menu" id="visitColumnsMenu" hidden>
+                  <div class="visit-columns-menu-title">Show / hide columns</div>
+                  <label><input type="checkbox" data-visit-col="eid" checked /> EID</label>
+                  <label><input type="checkbox" data-visit-col="employee" checked /> Employee</label>
+                  <label><input type="checkbox" data-visit-col="phone" checked /> Phone</label>
+                  <label><input type="checkbox" data-visit-col="sending" checked /> Sending Office</label>
+                  <label><input type="checkbox" data-visit-col="agency" checked /> Agency / Sponsor</label>
+                  <label><input type="checkbox" data-visit-col="country" checked /> Country</label>
+                  <label><input type="checkbox" data-visit-col="fiscal" checked /> Nepali FY</label>
+                  <label><input type="checkbox" data-visit-col="purpose" checked /> Purpose &amp; Details</label>
+                  <label><input type="checkbox" data-visit-col="tada" checked /> TA / DA</label>
+                  <label><input type="checkbox" data-visit-col="dates" checked /> Dates &amp; Duration</label>
+                  <label><input type="checkbox" data-visit-col="docs" checked /> Documents</label>
+                  <label><input type="checkbox" data-visit-col="status" checked /> Status</label>
+                  <label><input type="checkbox" data-visit-col="actions" checked /> Actions</label>
+                  <button type="button" class="btn btn-light btn-sm visit-columns-reset" id="visitColumnsReset">Show All Columns</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-box visit-table-box">
+              <table class="visit-records-table" id="visitRecordsTable">
+                <colgroup>
+                  <col data-col="eid" class="col-eid" />
+                  <col data-col="employee" class="col-employee" />
+                  <col data-col="phone" class="col-phone" />
+                  <col data-col="sending" class="col-sending" />
+                  <col data-col="agency" class="col-agency" />
+                  <col data-col="country" class="col-country" />
+                  <col data-col="fiscal" class="col-fiscal" />
+                  <col data-col="purpose" class="col-purpose" />
+                  <col data-col="tada" class="col-tada" />
+                  <col data-col="dates" class="col-dates" />
+                  <col data-col="docs" class="col-docs" />
+                  <col data-col="status" class="col-status" />
+                  <col data-col="actions" class="col-actions" />
+                </colgroup>
                 <thead>
                   <tr>
-                    <th>EID</th>
-                    <th>Employee Name</th>
-                    <th>Sending Office</th>
-                    <th>Agency / Sponsor</th>
-                    <th>Country</th>
-                    <th>Nepali FY</th>
-                    <th>Purpose &amp; Details</th>
-                    <th>TA / DA</th>
-                    <th>Dates &amp; Duration</th>
-                    <th>Documents</th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th data-col="eid">EID</th>
+                    <th data-col="employee">Employee Name</th>
+                    <th data-col="phone">Phone</th>
+                    <th data-col="sending">Sending Office</th>
+                    <th data-col="agency">Agency / Sponsor</th>
+                    <th data-col="country">Country</th>
+                    <th data-col="fiscal">Nepali FY</th>
+                    <th data-col="purpose">Purpose &amp; Details</th>
+                    <th data-col="tada">TA / DA</th>
+                    <th data-col="dates">Dates &amp; Duration</th>
+                    <th data-col="docs">Documents</th>
+                    <th data-col="status">Status</th>
+                    <th data-col="actions">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="visitsTableBody"></tbody>
@@ -577,12 +740,15 @@
             <div class="form-group employee-split-group">
               <div class="employee-subfield">
                 <label for="editVisitEmployeeEid">Employee ID (EID)</label>
-                <input id="editVisitEmployeeEid" type="text" readonly aria-readonly="true" placeholder="Auto-filled" />
+                <div class="combo-wrap">
+                  <input id="editVisitEmployeeEid" type="text" placeholder="Type EID or employee name..." autocomplete="off" />
+                  <div class="combo-list" id="editVisitEmployeeEidCombo"></div>
+                </div>
               </div>
               <div class="employee-subfield">
                 <label for="editVisitEmployee">Employee Name <span class="required-star" aria-hidden="true">*</span></label>
                 <div class="combo-wrap">
-                  <input id="editVisitEmployee" type="text" placeholder="Type name or EID..." required />
+                  <input id="editVisitEmployee" type="text" placeholder="Type name or EID..." required autocomplete="off" />
                   <input type="hidden" id="editVisitEmployeeId" />
                   <div class="combo-list" id="editVisitEmployeeCombo"></div>
                 </div>
@@ -679,7 +845,7 @@
             </div>
             <div class="form-group">
               <label for="editVisitFiscalYear">Nepali Fiscal Year (आर्थिक वर्ष)</label>
-              <input id="editVisitFiscalYear" type="text" placeholder="e.g. 2083/84" />
+              <input id="editVisitFiscalYear" type="text" placeholder="Enter Nepali fiscal year (YYYY/YY)" />
               <span class="field-hint" id="editVisitFiscalYearHint">Auto-derived from Nepali BS date (1 Shrawan – Asar end).</span>
             </div>
           </div>
@@ -689,8 +855,8 @@
           <div class="form-section-title">Approval Details &amp; Documents</div>
           <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
             <div class="form-group">
-              <label for="editVisitApprovingAuthority">Approved By</label>
-              <select id="editVisitApprovingAuthority">
+              <label for="editVisitApprovingAuthority">Approved By <span class="required-star" aria-hidden="true">*</span></label>
+              <select id="editVisitApprovingAuthority" required>
                 <option value="">-- Select Approver --</option>
                 <option value="MD">MD</option>
                 <option value="DMD">DMD</option>
@@ -766,11 +932,11 @@
             <div class="form-grid allowance-fields-grid">
               <div class="form-group">
                 <label for="editVisitDp">DP (Daily Per Diem)</label>
-                <input id="editVisitDp" type="text" placeholder="e.g. Category A" />
+                <input id="editVisitDp" type="text" placeholder="Enter DP rate or category" />
               </div>
               <div class="form-group">
                 <label for="editVisitPerDayAllowance">Per Day Allowance</label>
-                <input id="editVisitPerDayAllowance" type="number" min="0" step="0.01" placeholder="e.g. 150.00" />
+                <input id="editVisitPerDayAllowance" type="number" min="0" step="0.01" placeholder="0.00" />
               </div>
               <div class="form-group">
                 <label for="editVisitCurrency">Currency</label>
@@ -839,10 +1005,11 @@
   <script src="js/nepali-date.js"></script>
   <script src="js/nepali-date-picker.js?v=2"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js?v=3"></script>
+  <script src="js/main.js?v=36"></script>
   <script src="js/i18n.js?v=1"></script>
   <script src="js/api.js?v=7"></script>
   <script src="js/auth.js?v=8"></script>
-  <script src="js/foreign-visits.js?v=27"></script>
+  <script src="js/org-combo.js?v=34"></script>
+  <script src="js/foreign-visits.js?v=32"></script>
 </body>
 </html>

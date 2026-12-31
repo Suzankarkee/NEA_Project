@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEA Foreign Visit Portal - Employee Management</title>
-  <link rel="stylesheet" href="css/styles.css?v=30" />
+  <link rel="stylesheet" href="css/styles.css?v=37" />
 </head>
 <body data-page="employees">
   <div class="wrapper">
@@ -29,32 +29,68 @@
             <div class="form-grid">
               <div class="form-group">
                 <label for="empEid">Employee ID (EID) <span class="required-star" aria-hidden="true">*</span></label>
-                <input id="empEid" type="text" placeholder="e.g. NEA-7012" required />
+                <input id="empEid" type="text" placeholder="Enter Employee ID" required />
               </div>
 
               <div class="form-group">
                 <label for="empPan">PAN Number <span class="required-star" aria-hidden="true">*</span></label>
-                <input id="empPan" type="text" placeholder="e.g. 601248932" maxlength="10" required />
+                <input id="empPan" type="text" placeholder="Enter PAN number" maxlength="10" required />
               </div>
 
               <div class="form-group">
                 <label for="empFullName">Full Name <span class="required-star" aria-hidden="true">*</span></label>
-                <input id="empFullName" type="text" placeholder="e.g. Er. Hari Prasad Regmi" required />
+                <input id="empFullName" type="text" placeholder="Enter full name" required />
               </div>
 
               <div class="form-group">
                 <label for="empDesignation">Designation <span class="required-star" aria-hidden="true">*</span></label>
-                <input id="empDesignation" type="text" placeholder="e.g. Sr. Engineer" required />
+                <input id="empDesignation" type="text" placeholder="Enter designation" required />
               </div>
 
               <div class="form-group">
-                <label for="empDirectorate">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
-                <select id="empDirectorate" required></select>
+                <label for="empDirectorateInput">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
+                <div class="combo-wrap">
+                  <input id="empDirectorateInput" type="text" placeholder="Type or select directorate..." autocomplete="off" required />
+                  <input id="empDirectorate" type="hidden" />
+                  <div class="combo-list" id="empDirectorateList"></div>
+                </div>
               </div>
 
               <div class="form-group">
-                <label for="empWorkingOffice">Working Office <span class="required-star" aria-hidden="true">*</span></label>
-                <input id="empWorkingOffice" type="text" placeholder="e.g. Grid Operation Dept." required />
+                <label for="empDeptInput">Department / Province / Division</label>
+                <div class="combo-wrap">
+                  <input id="empDeptInput" type="text" placeholder="Type or select department..." autocomplete="off" />
+                  <input id="empDeptId" type="hidden" />
+                  <div class="combo-list" id="empDeptList"></div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="empBranchInput">Branch / Office</label>
+                <div class="combo-wrap">
+                  <input id="empBranchInput" type="text" placeholder="Type or select branch/office..." autocomplete="off" />
+                  <input id="empBranchId" type="hidden" />
+                  <div class="combo-list" id="empBranchList"></div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="empSubBranchInput">Sub Branch</label>
+                <div class="combo-wrap">
+                  <input id="empSubBranchInput" type="text" placeholder="Type or select sub branch..." autocomplete="off" />
+                  <input id="empSubBranchId" type="hidden" />
+                  <div class="combo-list" id="empSubBranchList"></div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="empWorkingOffice">Working Office (Auto / Legacy)</label>
+                <input id="empWorkingOffice" type="text" placeholder="Auto-filled from selected unit or custom" />
+              </div>
+
+              <div class="form-group">
+                <label for="empPhone">Phone (NTC / Ncell)</label>
+                <input id="empPhone" type="tel" maxlength="10" pattern="^(97|98)[0-9]{8}$" placeholder="98XXXXXXXX" title="Enter 10-digit Nepalese NTC/Ncell number starting with 97 or 98" />
               </div>
             </div>
 
@@ -70,24 +106,30 @@
           </div>
 
           <div class="filters">
-            <input type="text" id="empSearch" placeholder="Search by EID, PAN, or employee name..." />
+            <input type="text" id="empSearch" placeholder="Search by EID, PAN, name, designation, or office..." />
             <select id="empDesigFilter" aria-label="Filter by designation">
               <option value="ALL">All Designations</option>
             </select>
             <select id="empOfficeFilter" aria-label="Filter by working office">
               <option value="ALL">All Working Offices</option>
             </select>
+            <button type="button" class="btn btn-light btn-sm" id="btnEmpClearFilters">Clear</button>
           </div>
 
           <div class="table-box">
             <table>
               <thead>
                 <tr>
+                  <th>S.N.</th>
                   <th>EID</th>
                   <th>PAN No</th>
                   <th>Full Name</th>
                   <th>Designation</th>
-                  <th>Working Office / Directorate</th>
+                  <th>Directorate</th>
+                  <th>Department</th>
+                  <th>Branch</th>
+                  <th>Sub Branch</th>
+                  <th>Phone</th>
                   <th>Visits</th>
                   <th>Actions</th>
                 </tr>
@@ -125,27 +167,59 @@
         <div class="form-grid" style="grid-template-columns: repeat(2, 1fr);">
           <div class="form-group">
             <label for="editEmpEid">Employee ID (EID) <span class="required-star" aria-hidden="true">*</span></label>
-            <input id="editEmpEid" type="text" required />
+            <input id="editEmpEid" type="text" placeholder="Enter Employee ID" required />
           </div>
           <div class="form-group">
             <label for="editEmpPan">PAN Number <span class="required-star" aria-hidden="true">*</span></label>
-            <input id="editEmpPan" type="text" maxlength="10" required />
+            <input id="editEmpPan" type="text" placeholder="Enter PAN number" maxlength="10" required />
           </div>
           <div class="form-group">
             <label for="editEmpFullName">Full Name <span class="required-star" aria-hidden="true">*</span></label>
-            <input id="editEmpFullName" type="text" required />
+            <input id="editEmpFullName" type="text" placeholder="Enter full name" required />
           </div>
           <div class="form-group">
             <label for="editEmpDesignation">Designation <span class="required-star" aria-hidden="true">*</span></label>
-            <input id="editEmpDesignation" type="text" required />
+            <input id="editEmpDesignation" type="text" placeholder="Enter designation" required />
           </div>
           <div class="form-group">
-            <label for="editEmpDirectorate">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
-            <select id="editEmpDirectorate" required></select>
+            <label for="editEmpDirectorateInput">Assigned Directorate <span class="required-star" aria-hidden="true">*</span></label>
+            <div class="combo-wrap">
+              <input id="editEmpDirectorateInput" type="text" placeholder="Type or select directorate..." autocomplete="off" required />
+              <input id="editEmpDirectorate" type="hidden" />
+              <div class="combo-list" id="editEmpDirectorateList"></div>
+            </div>
           </div>
           <div class="form-group">
-            <label for="editEmpWorkingOffice">Working Office <span class="required-star" aria-hidden="true">*</span></label>
-            <input id="editEmpWorkingOffice" type="text" required />
+            <label for="editEmpDeptInput">Department / Province / Division</label>
+            <div class="combo-wrap">
+              <input id="editEmpDeptInput" type="text" placeholder="Type or select department..." autocomplete="off" />
+              <input id="editEmpDeptId" type="hidden" />
+              <div class="combo-list" id="editEmpDeptList"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="editEmpBranchInput">Branch / Office</label>
+            <div class="combo-wrap">
+              <input id="editEmpBranchInput" type="text" placeholder="Type or select branch/office..." autocomplete="off" />
+              <input id="editEmpBranchId" type="hidden" />
+              <div class="combo-list" id="editEmpBranchList"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="editEmpSubBranchInput">Sub Branch</label>
+            <div class="combo-wrap">
+              <input id="editEmpSubBranchInput" type="text" placeholder="Type or select sub branch..." autocomplete="off" />
+              <input id="editEmpSubBranchId" type="hidden" />
+              <div class="combo-list" id="editEmpSubBranchList"></div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="editEmpWorkingOffice">Working Office (Auto / Legacy)</label>
+            <input id="editEmpWorkingOffice" type="text" placeholder="Auto-filled from selected unit or custom" />
+          </div>
+          <div class="form-group">
+            <label for="editEmpPhone">Phone (NTC / Ncell)</label>
+            <input id="editEmpPhone" type="tel" maxlength="10" pattern="^(97|98)[0-9]{8}$" placeholder="98XXXXXXXX" title="Enter 10-digit Nepalese NTC/Ncell number starting with 97 or 98" />
           </div>
         </div>
         <div class="form-actions" style="justify-content:flex-end;">
@@ -158,10 +232,11 @@
 
   <script src="js/nepali-date.js"></script>
   <script src="js/store.js"></script>
-  <script src="js/main.js?v=3"></script>
+  <script src="js/main.js?v=36"></script>
   <script src="js/i18n.js?v=1"></script>
   <script src="js/api.js?v=6"></script>
   <script src="js/auth.js?v=8"></script>
-  <script src="js/employees.js?v=7"></script>
+  <script src="js/org-combo.js?v=34"></script>
+  <script src="js/employees.js?v=9"></script>
 </body>
 </html>

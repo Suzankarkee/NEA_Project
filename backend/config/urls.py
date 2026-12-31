@@ -25,14 +25,9 @@ urlpatterns = [
     # Dashboard Endpoints
     path('api/dashboard/', include('apps.dashboard.urls')),
 
-    # Serve uploaded media files (nomination / departure letters)
-    re_path(
-        r'^media/(?P<path>.+)$',
-        serve,
-        {'document_root': settings.MEDIA_ROOT},
-    ),
-
     # Serve static frontend pages and assets (same-origin for Cloudflare Tunnel)
+    # Note: uploaded media files are served exclusively via authenticated
+    # ForeignVisitDocumentAPIView (/api/foreign-visits/<pk>/documents/<document>/).
     re_path(
         r'^(?P<path>.+)$',
         serve,

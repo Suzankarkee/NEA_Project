@@ -32,16 +32,34 @@
     "NEA Foreign Visit Portal - Employee BI": "नेविप्रा विदेश भ्रमण पोर्टल - कर्मचारी बीआई",
     "NEA Foreign Visit Portal - Insights & Reporting": "नेविप्रा विदेश भ्रमण पोर्टल - विश्लेषण तथा प्रतिवेदन",
     "NEA Foreign Visit Portal - Activity Logs": "नेविप्रा विदेश भ्रमण पोर्टल - गतिविधि लग",
+    "NEA Foreign Visit Portal - My Organization": "नेविप्रा विदेश भ्रमण पोर्टल - मेरो संगठन",
 
     // Sidebar Navigation & Auth
+    "Dashboard": "ड्यासबोर्ड",
     "Admin Dashboard": "प्रशासन ड्यासबोर्ड",
+    "Organization Management": "संगठन व्यवस्थापन",
+    "Admin Only • 4-Level NEA Hierarchy": "प्रशासन मात्र • ४-तहको नेविप्रा संरचना",
+    "Directorates": "निर्देशनालयहरू",
+    "Deactivate": "निष्क्रिय गर्नुहोस्",
+    "Activate": "सक्रिय गर्नुहोस्",
+    "Deactivated": "निष्क्रिय",
+    "User Management": "प्रयोगकर्ता व्यवस्थापन",
+    "Profile & Settings": "प्रोफाइल र सेटिङहरू",
+    "My Organization": "मेरो संगठन",
     "Directorate Accounts": "निर्देशनालय खाताहरू",
     "Create Directorate": "निर्देशनालय सिर्जना",
     "Employees": "कर्मचारीहरू",
     "Foreign Visits": "विदेश भ्रमण",
     "Employee BI": "कर्मचारी बीआई",
     "Insights & Reports": "विश्लेषण तथा प्रतिवेदन",
+    "Reports & Analytics": "प्रतिवेदन तथा विश्लेषण",
+    "Reports": "प्रतिवेदनहरू",
     "Activity Logs": "गतिविधि लग",
+    "Settings": "सेटिङहरू",
+    "Profile / Settings": "प्रोफाइल / सेटिङहरू",
+    "Go to dashboard": "ड्यासबोर्डमा जानुहोस्",
+    "Log Out": "लगआउट",
+    "Do you want to log out?": "के तपाईं लगआउट गर्न चाहनुहुन्छ?",
     "Directorate Dashboard": "निर्देशनालय ड्यासबोर्ड",
     "Office Employees": "कार्यालय कर्मचारीहरू",
     "Office Insights & Reports": "कार्यालय विश्लेषण तथा प्रतिवेदन",
@@ -157,6 +175,7 @@
     "Employee Visit Frequency": "कर्मचारी भ्रमण आवृत्ति",
     "Visit Status Breakdown": "भ्रमण स्थिति विवरण",
     "Sending Arrangement Breakdown": "पठाउने व्यवस्था विवरण",
+    "Department-wise Visits": "विभाग अनुसार भ्रमण",
     "Working Office-wise Visits": "कार्यरत कार्यालय अनुसार भ्रमण",
     "Sending Office-wise Visits": "पठाउने कार्यालय अनुसार भ्रमण",
     "Top Sponsor Agencies": "प्रमुख प्रायोजक निकायहरू",
@@ -216,6 +235,95 @@
     // Dashboard & Common Actions
     "Quick Actions": "द्रुत कार्यहरू",
     "Office Actions": "कार्यालय कार्यहरू",
+    "+ Manage Employees": "+ कर्मचारी व्यवस्थापन",
+    "+ Record Foreign Visit": "+ विदेश भ्रमण अभिलेख",
+    "Insights & Exports": "विश्लेषण र निर्यात",
+    "+ Record Office Foreign Visit": "+ कार्यालय विदेश भ्रमण अभिलेख",
+    "View Office Employees": "कार्यालय कर्मचारीहरू हेर्नुहोस्",
+    "Office Reports & Export": "कार्यालय प्रतिवेदन र निर्यात",
+    "Filter dashboard by fiscal year": "आर्थिक वर्ष अनुसार ड्यासबोर्ड फिल्टर गर्नुहोस्",
+    "Filters KPIs, charts, upcoming visits and recent visits.": "KPI, चार्ट, आगामी भ्रमण र हालैका भ्रमणहरू फिल्टर गर्दछ।",
+    "Total Employees": "कुल कर्मचारीहरू",
+    "Registered across NEA": "नेविप्रा भरि दर्ता भएका",
+    "Total Foreign Visits": "कुल विदेश भ्रमणहरू",
+    "All recorded visits": "अभिलेख गरिएका सबै भ्रमणहरू",
+    "Total Directorates": "कुल निर्देशनालयहरू",
+    "Upcoming Visits": "आगामी भ्रमणहरू",
+    "Ongoing Visits": "चालु भ्रमणहरू",
+    "Returned / concluded": "फर्किएका / सम्पन्न",
+    "Office Foreign Visits": "कार्यालय विदेश भ्रमणहरू",
+    "Assigned Directorate only": "तोकिएको निर्देशनालय मात्र",
+    "Employees in your office": "तपाईंको कार्यालयका कर्मचारीहरू",
+    "Scheduled departures": "निर्धारित प्रस्थानहरू",
+    "Currently abroad": "हाल विदेशमा रहेका",
+    "Concluded visits": "सम्पन्न भ्रमणहरू",
+    "TA / DA Providers": "TA / DA प्रदायकहरू",
+    "Visits with TA / DA provider": "TA / DA प्रदायक सहितका भ्रमणहरू",
+    "View All": "सबै हेर्नुहोस्",
+    "Full Audit Log": "पूर्ण अडिट लग",
+    "Manage Records": "अभिलेख व्यवस्थापन",
+    "Manage Visits": "भ्रमण व्यवस्थापन",
+    "View All Office Records": "सबै कार्यालय अभिलेख हेर्नुहोस्",
+    "Search by EID, employee, country, or office...": "EID, कर्मचारी, देश वा कार्यालयद्वारा खोज्नुहोस्...",
+    "Search by EID, employee, or country...": "EID, कर्मचारी वा देशद्वारा खोज्नुहोस्...",
+    "Filter by visit status": "भ्रमण स्थिति अनुसार फिल्टर गर्नुहोस्",
+    "All Statuses": "सबै स्थितिहरू",
+    "Upcoming": "आगामी",
+    "Ongoing": "चालु",
+    "Completed": "सम्पन्न",
+    "No foreign visits found": "कुनै विदेश भ्रमण फेला परेन",
+    "Try adjusting your search or filter, or add a new visit record.": "खोज वा फिल्टर परिवर्तन गर्नुहोस्, वा नयाँ भ्रमण अभिलेख थप्नुहोस्।",
+    "No upcoming or ongoing visits": "कुनै आगामी वा चालु भ्रमण छैन",
+    "All recorded visits are completed.": "अभिलेख गरिएका सबै भ्रमणहरू सम्पन्न भइसकेका छन्।",
+    "No recent activity": "हालैका कुनै गतिविधि छैनन्",
+    "Actions performed in the portal will appear here.": "पोर्टलमा गरिएका कार्यहरू यहाँ देखिनेछन्।",
+    "No analytics data": "कुनै विश्लेषण डेटा छैन",
+    "No records match the current scope or filter.": "हालको दायरा वा फिल्टरसँग मिल्ने अभिलेख फेला परेन।",
+    "Time": "समय",
+    "Dates": "मिति",
+    "Nomination Letter": "मनोनयन पत्र",
+    "Departure Approval Letter": "प्रस्थान स्वीकृति पत्र",
+    "Unknown": "अज्ञात",
+    "NEA": "नेविप्रा",
+    "Agency": "निकाय",
+    "None (Self-sponsored)": "कुनै होइन (स्व-प्रायोजित)",
+    "Not specified": "उल्लेख नभएको",
+    "Category 1 (TA: NEA, DA: NEA)": "वर्ग १ (TA: नेविप्रा, DA: नेविप्रा)",
+    "Category 2 (TA: Agency, DA: NEA)": "वर्ग २ (TA: निकाय, DA: नेविप्रा)",
+    "Category 3 (TA: Agency, DA: Agency)": "वर्ग ३ (TA: निकाय, DA: निकाय)",
+    "Category 4 (TA: Self, DA: NEA)": "वर्ग ४ (TA: स्वयम्, DA: नेविप्रा)",
+    "Category 5 (TA: NEA, DA: Self)": "वर्ग ५ (TA: नेविप्रा, DA: स्वयम्)",
+    "Category 6 (TA: Self, DA: Self)": "वर्ग ६ (TA: स्वयम्, DA: स्वयम्)",
+    "Unclassified / Legacy": "अवर्गीकृत / पुरानो",
+    "Directorate Structure": "निर्देशनालय संरचना",
+    "Organization Structure": "संगठन संरचना",
+    "Departments / Provinces": "विभाग / प्रदेशहरू",
+    "Branches / Offices": "शाखा / कार्यालयहरू",
+    "Sub Branches": "उप-शाखाहरू",
+    "All Units": "सबै एकाइहरू",
+    "+ Add Department": "+ विभाग थप्नुहोस्",
+    "+ Add Branch / Office": "+ शाखा / कार्यालय थप्नुहोस्",
+    "+ Add Sub Branch": "+ उप-शाखा थप्नुहोस्",
+    "Level": "तह",
+    "Unit Name": "एकाइको नाम",
+    "Parent Unit": "मूल एकाइ",
+    "Email": "इमेल",
+    "Code": "कोड",
+    "Inactive": "निष्क्रिय",
+    "Active": "सक्रिय",
+    "Edit": "सम्पादन",
+    "Delete": "हटाउनुहोस्",
+    "Create": "सिर्जना गर्नुहोस्",
+    "No organizational units found.": "कुनै संगठन एकाइ फेला परेन।",
+    "Edit Organizational Unit": "संगठन एकाइ सम्पादन",
+    "Official Email": "आधिकारिक इमेल",
+    "Code (Optional)": "कोड (ऐच्छिक)",
+    "Unit Type": "एकाइ प्रकार",
+    "Department": "विभाग",
+    "Provincial / Division Office": "प्रादेशिक / डिभिजन कार्यालय",
+    "Division": "डिभिजन",
+    "Section": "शाखा / सेक्सन",
+    "Search departments, branches, sub branches, email, or code...": "विभाग, शाखा, उप-शाखा, इमेल वा कोड खोज्नुहोस्...",
     "Recent Foreign Visits": "हालैका विदेश भ्रमणहरू",
     "Recent Foreign Visits (Assigned Directorate)": "हालैका विदेश भ्रमणहरू (तोकिएको निर्देशनालय)",
     "Recent System Activities": "हालैका प्रणाली गतिविधिहरू",
@@ -259,6 +367,36 @@
     return String(str || "").replace(/\s+/g, " ").trim();
   }
 
+  function translateDynamic(norm) {
+    var m;
+    if ((m = norm.match(/^(\d+)\s+active accounts$/))) {
+      return m[1] + " सक्रिय खाताहरू";
+    }
+    if ((m = norm.match(/^(\d+)\s+currently ongoing$/))) {
+      return m[1] + " हाल चालु";
+    }
+    if ((m = norm.match(/^FY\s+(.+)$/))) {
+      return "आ.व. " + m[1];
+    }
+    if ((m = norm.match(/^Directorate Dashboard\s*•\s*FY\s+(.+)$/))) {
+      return "निर्देशनालय ड्यासबोर्ड • आ.व. " + m[1];
+    }
+    if ((m = norm.match(/^(TA|DA):\s*(.+)$/))) {
+      var mapped = EN_TO_NE[m[2]] || m[2];
+      return m[1] + ": " + mapped;
+    }
+    if ((m = norm.match(/^(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})$/))) {
+      return m[1] + " देखि " + m[2];
+    }
+    if ((m = norm.match(/^BS:\s*(.+?)\s+to\s+(.+?)\s*•\s*AD:\s*(.+?)\s+to\s+(.+)$/))) {
+      return "वि.सं.: " + m[1] + " देखि " + m[2] + " • ई.सं.: " + m[3] + " देखि " + m[4];
+    }
+    if ((m = norm.match(/^(.+?)\s+Dashboard$/))) {
+      return m[1] + " ड्यासबोर्ड";
+    }
+    return null;
+  }
+
   function translateText(text, targetLang) {
     var lang = targetLang || currentLang;
     if (lang !== "ne") return text;
@@ -267,7 +405,7 @@
     if (Object.prototype.hasOwnProperty.call(EN_TO_NE, norm)) {
       return EN_TO_NE[norm];
     }
-    return null;
+    return translateDynamic(norm);
   }
 
   var isApplying = false;
@@ -308,8 +446,8 @@
       var raw = node.nodeValue;
       var norm = normalizeText(raw);
       if (!norm) return;
-      // Only track text nodes that actually have a translation in our dictionary.
-      if (!Object.prototype.hasOwnProperty.call(EN_TO_NE, norm)) return;
+      // Only track text nodes that actually have a translation (static or dynamic).
+      if (translateText(norm, "ne") === null) return;
       node._i18nEn = raw;
       node._i18nLead = (raw.match(/^\s*/) || [""])[0];
       node._i18nTrail = (raw.match(/\s*$/) || [""])[0];
@@ -488,7 +626,9 @@
     if (observer || !window.MutationObserver || !document.body) return;
     observer = new MutationObserver(function (mutations) {
       if (isApplying) return;
-      mountToggle();
+      if (!document.getElementById("langToggle")) {
+        mountToggle();
+      }
       if (currentLang !== "ne") return;
       for (var i = 0; i < mutations.length; i++) {
         var m = mutations[i];

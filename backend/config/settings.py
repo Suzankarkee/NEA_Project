@@ -149,6 +149,13 @@ if missing_database_variables:
         f"Missing database settings: {missing_names}. Add them to {BASE_DIR / '.env'}."
     )
 
+_db_options = {
+    'sslmode': 'require',
+}
+_db_schema = (os.getenv('DB_SCHEMA') or '').strip()
+if _db_schema:
+    _db_options['options'] = f'-c search_path={_db_schema}'
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -157,10 +164,9 @@ DATABASES = {
         'PASSWORD': os.getenv('DB_PASSWORD'),
         'HOST': os.getenv('DB_HOST'),
         'PORT': os.getenv('DB_PORT'),
-        'OPTIONS': {
-        'sslmode': 'require',
-},
-        
+        'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+        'CONN_HEALTH_CHECKS': True,
+        'OPTIONS': _db_options,
     }
 }
 

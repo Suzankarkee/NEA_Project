@@ -139,6 +139,7 @@ class ForeignVisitAPITests(APITestCase):
             "ta_provided": True,
             "da_provided": False,
             "remarks": "Official meeting",
+            "approving_authority": "Managing Director",
         }
         payload.update(overrides)
         return payload

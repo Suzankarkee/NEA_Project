@@ -11,6 +11,24 @@ class EmployeeSerializer(serializers.ModelSerializer):
         source="directorate.name",
         read_only=True,
     )
+    assigned_department_name = serializers.CharField(
+        source="assigned_department.name",
+        read_only=True,
+        default="",
+    )
+    assigned_branch_name = serializers.CharField(
+        source="assigned_branch.name",
+        read_only=True,
+        default="",
+    )
+    assigned_sub_branch_name = serializers.CharField(
+        source="assigned_sub_branch.name",
+        read_only=True,
+        default="",
+    )
+    assignment_level = serializers.SerializerMethodField()
+    assigned_unit_path = serializers.SerializerMethodField()
+    working_office = serializers.CharField(required=False, allow_blank=True, default="")
     visit_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -20,6 +38,14 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "employee_id",
             "directorate",
             "directorate_name",
+            "assigned_department",
+            "assigned_department_name",
+            "assigned_branch",
+            "assigned_branch_name",
+            "assigned_sub_branch",
+            "assigned_sub_branch_name",
+            "assignment_level",
+            "assigned_unit_path",
             "pan_number",
             "full_name",
             "designation",
@@ -30,7 +56,41 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "is_active",
             "visit_count",
         ]
-        read_only_fields = ["id", "directorate_name", "visit_count"]
+        read_only_fields = [
+            "id",
+            "directorate_name",
+            "assigned_department_name",
+            "assigned_branch_name",
+            "assigned_sub_branch_name",
+            "assignment_level",
+            "assigned_unit_path",
+            "visit_count",
+        ]
+
+    def get_assignment_level(self, obj):
+        if obj.assigned_sub_branch_id:
+            return "SUB_BRANCH"
+        if obj.assigned_branch_id:
+            return "BRANCH"
+        if obj.assigned_department_id:
+            return "DEPARTMENT"
+        return "DIRECTORATE"
+
+    def get_assigned_unit_path(self, obj):
+        parts = []
+        if obj.directorate_id:
+            parts.append(obj.directorate.name)
+        if obj.assigned_department_id:
+            parts.append(obj.assigned_department.name)
+        elif obj.department:
+            parts.append(obj.department)
+        if obj.assigned_branch_id:
+            parts.append(obj.assigned_branch.name)
+        if obj.assigned_sub_branch_id:
+            parts.append(obj.assigned_sub_branch.name)
+        if not parts and obj.working_office:
+            parts.append(obj.working_office)
+        return " → ".join(parts)
 
     def get_visit_count(self, obj):
         annotated = getattr(obj, "total_visits", None)
@@ -85,27 +145,28 @@ class EmployeeSerializer(serializers.ModelSerializer):
         return normalized
 
     def validate_working_office(self, value):
-        normalized = self._normalize(value)
-        if not normalized:
-            raise serializers.ValidationError("Working office is required.")
-        return normalized
+        return self._normalize(value)
 
     def validate(self, attrs):
-        instance = self.instance
-        if instance is not None and "directorate" in attrs:
-            new_directorate = attrs["directorate"]
-            if (
-                new_directorate.pk != instance.directorate_id
-                and instance.foreign_visits.exists()
-            ):
-                raise serializers.ValidationError(
-                    {
-                        "directorate": (
-                            "Cannot move an employee with existing foreign visit "
-                            "records to another directorate."
-                        )
-                    }
-                )
+        sub_branch = attrs.get("assigned_sub_branch", getattr(self.instance, "assigned_sub_branch", None))
+        branch = attrs.get("assigned_branch", getattr(self.instance, "assigned_branch", None))
+        dept = attrs.get("assigned_department", getattr(self.instance, "assigned_department", None))
+        directorate = attrs.get("directorate", getattr(self.instance, "directorate", None))
+
+        if sub_branch is not None:
+            if branch is None:
+                attrs["assigned_branch"] = sub_branch.branch
+                branch = sub_branch.branch
+            elif sub_branch.branch_id != branch.id:
+                raise serializers.ValidationError({"assigned_sub_branch": "Sub Branch does not belong to the selected Branch."})
+        if branch is not None:
+            if dept is None:
+                attrs["assigned_department"] = branch.department
+                dept = branch.department
+            elif branch.department_id != dept.id:
+                raise serializers.ValidationError({"assigned_branch": "Branch does not belong to the selected Department."})
+        if dept is not None and directorate is not None and dept.directorate_id != directorate.id:
+            raise serializers.ValidationError({"assigned_department": "Department does not belong to the selected Directorate."})
         return attrs
 
     @staticmethod

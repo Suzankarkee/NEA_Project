@@ -1,110 +1,7 @@
-// Centralized client-side store and helpers for the NEA Foreign Visit Portal.
-// Structured to mirror the Django models (Directorate/User, Employee, ForeignVisit, ActivityLog)
-// until connected to the Django + PostgreSQL backend.
+// Centralized client-side utilities and helpers for the NEA Foreign Visit Portal.
 
 (function (window) {
   "use strict";
-
-  var STORAGE_KEY = "nea_fvms_data_v3";
-  var SESSION_KEY = "nea_fvms_session_v1";
-
-  // Deterministic lightweight hash so passwords are never stored in plain text
-  // even when opened directly over file:// where crypto.subtle may be unavailable.
-  function hashPassword(plain) {
-    var str = "nea_fvms_salt_2082::" + String(plain || "");
-    var h1 = 0xdeadbeef;
-    var h2 = 0x41c6ce57;
-    for (var i = 0; i < str.length; i++) {
-      var ch = str.charCodeAt(i);
-      h1 = Math.imul(h1 ^ ch, 2654435761);
-      h2 = Math.imul(h2 ^ ch, 1597334677);
-    }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    return "hash$" + (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
-  }
-
-  function createSeedData() {
-    var users = [
-      {
-        id: 1,
-        username: "admin",
-        displayName: "NEA Central Administration",
-        role: "ADMIN",
-        directorateId: null,
-        passwordHash: hashPassword("admin123"),
-        isActive: true,
-        createdAt: "2026-01-01T08:00:00Z"
-      }
-    ];
-
-    return {
-      directorates: [
-        {
-          id: 1,
-          name: "Transmission Directorate",
-          code: "TD",
-          username: "transmission",
-          passwordHash: hashPassword("nea@123"),
-          isActive: true,
-          createdAt: "2026-01-12T09:15:00Z"
-        }
-      ],
-      users: users,
-      employees: [],
-      foreignVisits: [],
-      activityLogs: []
-    };
-  }
-
-  function loadData() {
-    try {
-      var raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        return JSON.parse(raw);
-      }
-    } catch (e) {
-      // Fallback to fresh seed if localStorage is unavailable or malformed
-    }
-    var seeded = createSeedData();
-    saveData(seeded);
-    return seeded;
-  }
-
-  function saveData(data) {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (e) {
-      // Ignore storage quota errors in restricted modes
-    }
-  }
-
-  function resetDemoData() {
-    var seeded = createSeedData();
-    saveData(seeded);
-    return seeded;
-  }
-
-  function nextId(list) {
-    var max = 0;
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id > max) max = list[i].id;
-    }
-    return max + 1;
-  }
-
-  function addActivityLog(user, action, description) {
-    var data = loadData();
-    data.activityLogs.unshift({
-      id: nextId(data.activityLogs),
-      user: user ? user.username : "system",
-      role: user ? user.role : "SYSTEM",
-      action: action,
-      description: description,
-      timestamp: new Date().toISOString()
-    });
-    saveData(data);
-  }
 
   function escapeHtml(value) {
     return String(value === null || value === undefined ? "" : value)
@@ -279,36 +176,18 @@
     };
   }
 
-  function getScopedEmployees(user, data) {
-    var db = data || loadData();
-    if (!user) return [];
-    if (user.role === "ADMIN") return db.employees.slice();
-    return db.employees.filter(function (emp) {
-      return emp.directorateId === user.directorateId;
-    });
-  }
-
-  function getScopedVisits(user, data) {
-    var db = data || loadData();
-    if (!user) return [];
-    if (user.role === "ADMIN") return db.foreignVisits.slice();
-    return db.foreignVisits.filter(function (visit) {
-      return visit.directorateId === user.directorateId;
-    });
-  }
-
   function findEmployeeById(id, data) {
-    var db = data || loadData();
-    for (var i = 0; i < db.employees.length; i++) {
-      if (db.employees[i].id === Number(id)) return db.employees[i];
+    var list = (data && data.employees) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === Number(id)) return list[i];
     }
     return null;
   }
 
   function findDirectorateById(id, data) {
-    var db = data || loadData();
-    for (var i = 0; i < db.directorates.length; i++) {
-      if (db.directorates[i].id === Number(id)) return db.directorates[i];
+    var list = (data && data.directorates) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === Number(id)) return list[i];
     }
     return null;
   }
@@ -359,14 +238,6 @@
   }
 
   window.NEAStore = {
-    STORAGE_KEY: STORAGE_KEY,
-    SESSION_KEY: SESSION_KEY,
-    hashPassword: hashPassword,
-    loadData: loadData,
-    saveData: saveData,
-    resetDemoData: resetDemoData,
-    nextId: nextId,
-    addActivityLog: addActivityLog,
     escapeHtml: escapeHtml,
     todayIso: todayIso,
     getVisitStatus: getVisitStatus,
@@ -377,8 +248,6 @@
     deriveNepaliFiscalYear: deriveNepaliFiscalYear,
     diffDays: diffDays,
     calculateVisitMetrics: calculateVisitMetrics,
-    getScopedEmployees: getScopedEmployees,
-    getScopedVisits: getScopedVisits,
     findEmployeeById: findEmployeeById,
     findDirectorateById: findDirectorateById,
     exportToCsv: exportToCsv,

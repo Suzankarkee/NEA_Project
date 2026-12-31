@@ -1,0 +1,3 @@
+employee_id,pan_number,full_name,designation,directorate,department,branch,sub_branch,email,phone,is_active
+NEA1001,123456789,Sita Sharma,Electrical Engineer,DCS,Kathmandu Regional Office,Baneshwor Distribution Center,Koteshwor Sub-Branch,sita.sharma@nea.org.np,9841000001,true
+NEA1002,987654321,Hari Bahadur Karki,Senior Engineer,TRD,Grid Operation Department,Load Dispatch Center,,hari.karki@nea.org.np,9841000002,true

@@ -32,13 +32,18 @@
     if (!data || !data.username) return null;
 
     var role = null;
+    var isScoped =
+      data.role === "DIRECTORATE" ||
+      data.role === "DEPARTMENT" ||
+      data.role === "BRANCH" ||
+      data.role === "SUB_BRANCH";
 
     if (data.is_superuser === true) {
       role = "ADMIN";
     } else if (data.role === "ADMIN" && !data.directorate) {
       role = "ADMIN";
     } else if (
-      data.role === "DIRECTORATE" &&
+      isScoped &&
       data.directorate &&
       data.directorate.id != null &&
       data.directorate.name
@@ -49,19 +54,32 @@
     if (!role) return null;
 
     return {
-      userId: null,
+      userId: data.id || null,
       username: data.username,
+      fullName: data.full_name || "",
+      designation: data.designation || "",
+      email: data.email || "",
+      phone: data.phone || "",
+      actualRole: data.role || role,
       displayName:
-        role === "DIRECTORATE"
+        data.full_name ||
+        (role === "DIRECTORATE"
           ? data.directorate.name
-          : "Central Administration",
+          : "Central Administration"),
       role: role,
       directorateId:
         role === "DIRECTORATE" ? data.directorate.id : null,
       directorateName:
         role === "DIRECTORATE"
           ? data.directorate.name
-          : "Central Administration"
+          : "Central Administration",
+      departmentId: data.department ? data.department.id : null,
+      departmentName: data.department ? data.department.name : "",
+      branchId: data.branch ? data.branch.id : null,
+      branchName: data.branch ? data.branch.name : "",
+      subBranchId: data.sub_branch ? data.sub_branch.id : null,
+      subBranchName: data.sub_branch ? data.sub_branch.name : "",
+      permissions: data.permissions || {}
     };
   }
 
@@ -258,21 +276,25 @@
     var navItems =
       user.role === "ADMIN"
         ? [
-            { href: "dashboard.html", label: "Admin Dashboard" },
+            { href: "dashboard.html", label: "Dashboard" },
             { href: "admin.html", label: "Directorate Accounts" },
             { href: "create-directorate.html", label: "Create Directorate" },
+            { href: "org-management.html", label: "Organization Management" },
+            { href: "employees.html", label: "Employee Management" },
+            { href: "foreign-visits.html", label: "Foreign Visits" },
+            { href: "employee-bi.html", label: "Employee BI" },
+            { href: "insights.html", label: "Reports & Analytics" },
+            { href: "activity-logs.html", label: "Activity Logs" },
+            { href: "settings.html", label: "Settings" }
+          ]
+        : [
+            { href: "directorate.html", label: "Dashboard" },
+            { href: "my-organization.html", label: "My Organization" },
             { href: "employees.html", label: "Employees" },
             { href: "foreign-visits.html", label: "Foreign Visits" },
             { href: "employee-bi.html", label: "Employee BI" },
-            { href: "insights.html", label: "Insights & Reports" },
-            { href: "activity-logs.html", label: "Activity Logs" }
-          ]
-        : [
-            { href: "directorate.html", label: "Directorate Dashboard" },
-            { href: "employees.html", label: "Office Employees" },
-            { href: "foreign-visits.html", label: "Foreign Visits" },
-            { href: "employee-bi.html", label: "Employee BI" },
-            { href: "insights.html", label: "Office Insights & Reports" }
+            { href: "insights.html", label: "Reports" },
+            { href: "settings.html", label: "Profile / Settings" }
           ];
 
     var linksHtml = navItems
@@ -696,23 +718,6 @@
 
       redirectByRole(result.user);
     });
-
-    // Retain the existing local demo-data reset feature.
-    // This does not affect Django authentication.
-    var resetBtn = document.getElementById("resetDemoBtn");
-
-    if (resetBtn) {
-      resetBtn.addEventListener("click", function () {
-        Store.resetDemoData();
-
-        if (loginMsg) {
-          loginMsg.className = "form-message success";
-          loginMsg.textContent =
-            "Demo database reset to initial state.";
-          loginMsg.hidden = false;
-        }
-      });
-    }
   });
 
   // --------------------------------------------------

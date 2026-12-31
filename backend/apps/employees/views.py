@@ -1,17 +1,25 @@
-from decimal import Decimal, ROUND_HALF_UP
 from django.db.models import Count, Q, Sum
 from django.db.models.deletion import ProtectedError
-from django.db.models.functions import Coalesce, TruncMonth
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.dashboard.analytics import (
+    compute_agency_distribution,
+    compute_bs_seasonality,
+    compute_duration_stats_and_buckets,
+    compute_duration_thresholds,
+    compute_fiscal_year_comparison,
+    compute_monthly_trends,
+    compute_provider_distributions,
+    pct_change,
+)
 from apps.dashboard.utils import log_activity
 from apps.foreign_visits.serializers import ForeignVisitSerializer
 from apps.foreign_visits.utils import (
     get_approval_reference_distribution,
     get_approving_authority_distribution,
-    get_duration_thresholds,
     get_policy_reference_distribution,
     get_sending_arrangement_distribution,
     get_sending_office_or_agency_distribution,
@@ -22,18 +30,18 @@ from apps.foreign_visits.utils import (
     resolve_sponsor_agency_name,
 )
 from apps.foreign_visits.nepali_date import (
-    MONTH_NAMES_EN,
-    MONTH_NAMES_NP,
-    ad_to_bs,
-    derive_fiscal_year,
     format_fiscal_year,
-    get_fiscal_quarter_from_bs_month,
     normalize_fiscal_year,
     parse_fiscal_year,
 )
 
 from .models import Employee
-from .permissions import IsAdminOrDirectorate, get_user_profile
+from .permissions import (
+    IsAdminOrDirectorate,
+    get_org_unit_scope_filters,
+    get_user_profile,
+    is_central_admin,
+)
 from .serializers import EmployeeSerializer
 
 ALLOWED_EMPLOYEE_ORDERINGS = {
@@ -58,32 +66,40 @@ ALLOWED_EMPLOYEE_ORDERINGS = {
 
 def get_employee_queryset(user):
     profile = get_user_profile(user)
-    base = Employee.objects.select_related("directorate", "identity")
+    base = Employee.objects.select_related(
+        "directorate",
+        "assigned_department",
+        "assigned_branch",
+        "assigned_sub_branch",
+        "identity",
+    )
 
     # Superusers and Admins can access all employees.
-    if user.is_superuser or (
-        profile
-        and profile.role == "ADMIN"
-        and profile.directorate_id is None
-    ):
+    if is_central_admin(user):
         return base.annotate(total_visits=Count("foreign_visits", distinct=True))
 
-    # Directorate users can access only their own employees.
+    # Scoped organizational users can access employees within their assigned org unit
+    # OR employees who were sent on a foreign visit by their org unit ("Another Office").
     if (
         profile
-        and profile.role == "DIRECTORATE"
         and profile.directorate_id is not None
         and profile.directorate.is_active
     ):
-        scoped_visit_filter = Q(
-            foreign_visits__directorate_id=profile.directorate_id,
-            foreign_visits__employee__directorate_id=profile.directorate_id,
+        scoped_filter, _ = get_org_unit_scope_filters(profile, prefix="")
+        visit_assigned_filter, visit_sending_filter = get_org_unit_scope_filters(
+            profile, prefix="foreign_visits__"
         )
-        return base.filter(directorate_id=profile.directorate_id).annotate(
-            total_visits=Count(
-                "foreign_visits",
-                filter=scoped_visit_filter,
-                distinct=True,
+        scoped_visit_filter = visit_assigned_filter | visit_sending_filter
+
+        return (
+            base.filter(scoped_filter | visit_sending_filter)
+            .distinct()
+            .annotate(
+                total_visits=Count(
+                    "foreign_visits",
+                    filter=scoped_visit_filter,
+                    distinct=True,
+                )
             )
         )
 
@@ -128,21 +144,34 @@ def apply_employee_filters(qs, params):
     if directorate and directorate.upper() != "ALL" and directorate.isdigit():
         qs = qs.filter(directorate_id=int(directorate))
 
+    assigned_department = (params.get("assigned_department") or "").strip()
+    if assigned_department and assigned_department.upper() != "ALL" and assigned_department.isdigit():
+        qs = qs.filter(assigned_department_id=int(assigned_department))
+
+    assigned_branch = (params.get("assigned_branch") or "").strip()
+    if assigned_branch and assigned_branch.upper() != "ALL" and assigned_branch.isdigit():
+        qs = qs.filter(assigned_branch_id=int(assigned_branch))
+
+    assigned_sub_branch = (params.get("assigned_sub_branch") or "").strip()
+    if assigned_sub_branch and assigned_sub_branch.upper() != "ALL" and assigned_sub_branch.isdigit():
+        qs = qs.filter(assigned_sub_branch_id=int(assigned_sub_branch))
+
     country = (params.get("country") or "").strip()
     if country and country.upper() != "ALL":
         qs = qs.filter(foreign_visits__country__iexact=country).distinct()
 
     fiscal_year = (params.get("fiscal_year") or "").strip()
     if fiscal_year and fiscal_year.upper() != "ALL":
-        from apps.foreign_visits.nepali_date import get_fiscal_year_ad_bounds
+        from apps.foreign_visits.nepali_date import get_fiscal_year_bounds
 
-        bounds = get_fiscal_year_ad_bounds(fiscal_year)
-        if bounds:
-            start_ad, end_ad = bounds
+        try:
+            bounds = get_fiscal_year_bounds(fiscal_year)
             qs = qs.filter(
-                foreign_visits__visit_from__gte=start_ad,
-                foreign_visits__visit_from__lte=end_ad,
+                foreign_visits__visit_from__gte=bounds["start_ad"],
+                foreign_visits__visit_from__lte=bounds["end_ad"],
             ).distinct()
+        except ValueError:
+            pass
 
     is_active = params.get("is_active")
     if is_active is not None and is_active.strip() != "":
@@ -156,7 +185,7 @@ def apply_employee_filters(qs, params):
     order_field = ALLOWED_EMPLOYEE_ORDERINGS.get(ordering)
     if order_field:
         return qs.order_by(order_field, "identity_id")
-    return qs.order_by("-id")
+    return qs.order_by("identity_id")
 
 
 class EmployeeListAPIView(APIView):
@@ -175,7 +204,7 @@ class EmployeeListAPIView(APIView):
             return Response(envelope)
 
         response = Response(serializer.data)
-        response["X-Total-Count"] = str(employees.count())
+        response["X-Total-Count"] = str(len(serializer.data))
         return response
 
     def post(self, request):
@@ -185,7 +214,7 @@ class EmployeeListAPIView(APIView):
         # Directorate users can create employees only
         # inside their own directorate.
         if not request.user.is_superuser:
-            if profile and profile.role == "DIRECTORATE":
+            if profile and profile.role != "ADMIN" and profile.directorate_id is not None:
                 if not profile.directorate.is_active:
                     return Response(
                         {"error": "Directorate is inactive"},
@@ -193,6 +222,12 @@ class EmployeeListAPIView(APIView):
                     )
 
                 data["directorate"] = profile.directorate_id
+                if profile.role in ("DEPARTMENT", "BRANCH", "SUB_BRANCH") and profile.department_id:
+                    data["assigned_department"] = profile.department_id
+                if profile.role in ("BRANCH", "SUB_BRANCH") and profile.branch_id:
+                    data["assigned_branch"] = profile.branch_id
+                if profile.role == "SUB_BRANCH" and profile.sub_branch_id:
+                    data["assigned_sub_branch"] = profile.sub_branch_id
 
             elif not (
                 profile
@@ -254,7 +289,7 @@ class EmployeeDetailAPIView(APIView):
         profile = get_user_profile(request.user)
 
         if not request.user.is_superuser:
-            if profile and profile.role == "DIRECTORATE":
+            if profile and profile.role != "ADMIN" and profile.directorate_id is not None:
                 data["directorate"] = profile.directorate_id
 
         serializer = EmployeeSerializer(employee, data=data)
@@ -289,7 +324,7 @@ class EmployeeDetailAPIView(APIView):
         profile = get_user_profile(request.user)
 
         if not request.user.is_superuser:
-            if profile and profile.role == "DIRECTORATE":
+            if profile and profile.role != "ADMIN" and profile.directorate_id is not None:
                 data["directorate"] = profile.directorate_id
 
         serializer = EmployeeSerializer(
@@ -357,18 +392,6 @@ class EmployeeAnalyticsAPIView(APIView):
 
     permission_classes = [IsAdminOrDirectorate]
 
-    def _pct_change(self, current, previous):
-        """Return percentage change from ``previous`` to ``current`` (or None)."""
-        try:
-            current_dec = Decimal(str(current or 0))
-            previous_dec = Decimal(str(previous or 0))
-        except (TypeError, ValueError):
-            return None
-        if previous_dec == 0:
-            return None
-        change = (current_dec - previous_dec) / previous_dec * Decimal("100")
-        return float(change.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
-
     def get(self, request, pk):
         employee = get_employee_queryset(request.user).filter(pk=pk).first()
         if employee is None:
@@ -386,7 +409,6 @@ class EmployeeAnalyticsAPIView(APIView):
             visits = apply_foreign_visit_filters(visits, request.query_params)
 
         today = timezone.localdate()
-        total_visits = visits.count()
 
         agg = visits.aggregate(
             total_visits=Count("id"),
@@ -400,75 +422,19 @@ class EmployeeAnalyticsAPIView(APIView):
             completed_visits=Count("id", filter=Q(visit_to__lt=today)),
         )
 
+        total_visits = agg["total_visits"]
         total_days = agg["total_days"]
 
-        # Duration statistics (average, median, max).
-        duration_values = [
-            int(value)
-            for value in visits.order_by()
-            .exclude(duration_days__isnull=True)
-            .values_list("duration_days", flat=True)
-        ]
-        avg_duration_days = (
-            round(sum(duration_values) / len(duration_values), 1)
-            if duration_values
-            else 0
-        )
-        if duration_values:
-            sorted_durations = sorted(duration_values)
-            mid = len(sorted_durations) // 2
-            if len(sorted_durations) % 2 == 0:
-                median_duration_days = (
-                    sorted_durations[mid - 1] + sorted_durations[mid]
-                ) / 2
-            else:
-                median_duration_days = sorted_durations[mid]
-        else:
-            median_duration_days = 0
-        max_duration_days = max(duration_values) if duration_values else 0
-
-        # Duration buckets for distribution BI.
-        bucket_defs = [
-            ("1-7", 1, 7),
-            ("8-14", 8, 14),
-            ("15-30", 15, 30),
-            ("31-60", 31, 60),
-            ("61+", 61, None),
-        ]
-        duration_buckets = []
-        for key, low, high in bucket_defs:
-            if high is None:
-                bucket_count = sum(1 for d in duration_values if d >= low)
-            else:
-                bucket_count = sum(
-                    1 for d in duration_values if low <= d <= high
-                )
-            duration_buckets.append(
-                {
-                    "key": key,
-                    "label": key + " days",
-                    "count": bucket_count,
-                    "share_pct": round(bucket_count / total_visits * 100, 1)
-                    if total_visits
-                    else 0,
-                }
-            )
+        # Duration statistics (average, median, max) and buckets.
+        (
+            avg_duration_days,
+            median_duration_days,
+            max_duration_days,
+            duration_buckets,
+        ) = compute_duration_stats_and_buckets(visits, total_visits)
 
         # Duration threshold distribution ("less than N days").
-        duration_thresholds = get_duration_thresholds()
-        duration_distribution = []
-        for threshold in duration_thresholds:
-            duration_distribution.append(
-                {
-                    "key": threshold["key"],
-                    "label": threshold["label"],
-                    "days": threshold["days"],
-                    "count": visits.filter(
-                        duration_days__isnull=False,
-                        duration_days__lt=threshold["days"],
-                    ).count(),
-                }
-            )
+        duration_distribution = compute_duration_thresholds(visits)
 
         # Repeat vs first-time travellers (for a single employee this is just
         # whether they have more than one visit).
@@ -476,37 +442,9 @@ class EmployeeAnalyticsAPIView(APIView):
         one_time_travellers = 1 if total_visits == 1 else 0
 
         # Fiscal-year-wise visit statistics.
-        fiscal_year_stats = list(
-            visits.values("fiscal_year")
-            .annotate(
-                visit_count=Count("id"),
-                total_days=Coalesce(Sum("duration_days"), 0),
-                unique_countries=Count("country", distinct=True),
-            )
-            .order_by("fiscal_year")
+        fiscal_year_stats = compute_fiscal_year_comparison(
+            visits, total_visits, include_org_fields=False
         )
-        previous_fy_visits = None
-        for row in fiscal_year_stats:
-            row["share_pct"] = (
-                round(row["visit_count"] / total_visits * 100, 1)
-                if total_visits
-                else 0
-            )
-            row["avg_duration_days"] = (
-                round(float(row["total_days"]) / row["visit_count"], 1)
-                if row["visit_count"]
-                else 0
-            )
-            if previous_fy_visits:
-                row["growth_pct"] = round(
-                    (row["visit_count"] - previous_fy_visits)
-                    / previous_fy_visits
-                    * 100,
-                    1,
-                )
-            else:
-                row["growth_pct"] = None
-            previous_fy_visits = row["visit_count"]
 
         # Country-wise visit statistics.
         country_stats = list(
@@ -545,68 +483,12 @@ class EmployeeAnalyticsAPIView(APIView):
             }
 
         # Nepali fiscal-month and fiscal-quarter seasonality (exact BS calendar).
-        bs_month_counts = [0] * 12
-        quarter_counts = [0] * 4
-        for visit_date in (
-            visits.order_by()
-            .exclude(visit_from__isnull=True)
-            .values_list("visit_from", flat=True)
-        ):
-            try:
-                _bs_year, bs_month, _bs_day = ad_to_bs(visit_date)
-                bs_month_counts[bs_month - 1] += 1
-                quarter_counts[
-                    get_fiscal_quarter_from_bs_month(bs_month) - 1
-                ] += 1
-            except (TypeError, ValueError):
-                continue
-
-        fiscal_month_order = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]
-        fiscal_month_trends = []
-        for fiscal_idx, bs_month in enumerate(fiscal_month_order, start=1):
-            count = bs_month_counts[bs_month - 1]
-            fiscal_month_trends.append(
-                {
-                    "fiscal_month": fiscal_idx,
-                    "bs_month": bs_month,
-                    "label": MONTH_NAMES_EN[bs_month - 1],
-                    "label_np": MONTH_NAMES_NP[bs_month - 1],
-                    "visit_count": count,
-                    "share_pct": round(count / total_visits * 100, 1)
-                    if total_visits
-                    else 0,
-                }
-            )
-
-        quarterly_distribution = []
-        for idx in range(4):
-            count = quarter_counts[idx]
-            quarterly_distribution.append(
-                {
-                    "quarter": f"Q{idx + 1}",
-                    "label": f"Q{idx + 1}",
-                    "visit_count": count,
-                    "share_pct": round(count / total_visits * 100, 1)
-                    if total_visits
-                    else 0,
-                }
-            )
+        fiscal_month_trends, quarterly_distribution = compute_bs_seasonality(
+            visits, total_visits
+        )
 
         # Monthly trends (Gregorian).
-        monthly_rows = list(
-            visits.annotate(month=TruncMonth("visit_from"))
-            .values("month")
-            .annotate(visit_count=Count("id"))
-            .order_by("month")
-        )
-        monthly_trends = [
-            {
-                "month": row["month"].strftime("%Y-%m") if row["month"] else "",
-                "label": row["month"].strftime("%b '%y") if row["month"] else "",
-                "visit_count": row["visit_count"],
-            }
-            for row in monthly_rows
-        ]
+        monthly_trends = compute_monthly_trends(visits)
 
         # Previous sending offices.
         sending_office_rows = list(
@@ -626,6 +508,26 @@ class EmployeeAnalyticsAPIView(APIView):
                 "total_days": row["total_days"],
             }
             for row in sending_office_rows
+        ]
+
+        # Department-wise visits (assigned department snapshot per visit).
+        department_distribution = [
+            {
+                "id": row["assigned_department_id"],
+                "name": row["assigned_department__name"] or "Unassigned / Legacy",
+                "visit_count": row["visit_count"],
+                "total_days": row["total_days"],
+                "share_pct": round(row["visit_count"] / total_visits * 100, 1)
+                if total_visits
+                else 0,
+            }
+            for row in visits.order_by()
+            .values("assigned_department_id", "assigned_department__name")
+            .annotate(
+                visit_count=Count("id"),
+                total_days=Coalesce(Sum("duration_days"), 0),
+            )
+            .order_by("-visit_count", "assigned_department__name")
         ]
 
         # Working office-wise visits.
@@ -650,78 +552,15 @@ class EmployeeAnalyticsAPIView(APIView):
         ]
 
         # Agency-wise visit history derived from manual sponsor fields.
-        agency_buckets = {}
-        for arow in visits.order_by().values(
-            "sponsor_agency_name",
-            "sending_arrangement",
-            "sending_office_or_agency",
-            "duration_days",
-        ):
-            resolved = resolve_sponsor_agency_name(
-                arow["sponsor_agency_name"],
-                arow["sending_arrangement"],
-                arow["sending_office_or_agency"],
-            )
-            if resolved:
-                resolved_name = resolved
-                key = ("named", resolved.casefold())
-            else:
-                resolved_name = "Not specified"
-                key = ("none", "")
-            bucket = agency_buckets.get(key)
-            if bucket is None:
-                bucket = {
-                    "agency_name": resolved_name,
-                    "visit_count": 0,
-                    "total_days": 0,
-                }
-                agency_buckets[key] = bucket
-            bucket["visit_count"] += 1
-            if arow["duration_days"] is not None:
-                bucket["total_days"] += int(arow["duration_days"])
-
-        agency_stats = [
-            {
-                "agency_name": bucket["agency_name"],
-                "visit_count": bucket["visit_count"],
-                "total_days": bucket["total_days"],
-                "share_pct": round(bucket["visit_count"] / total_visits * 100, 1)
-                if total_visits
-                else 0,
-                "avg_duration_days": round(
-                    float(bucket["total_days"]) / bucket["visit_count"], 1
-                )
-                if bucket["visit_count"]
-                else 0,
-            }
-            for bucket in sorted(
-                agency_buckets.values(),
-                key=lambda item: (-item["visit_count"], item["agency_name"].lower()),
-            )
-        ]
+        agency_stats = compute_agency_distribution(
+            visits, total_visits, include_employee_metrics=False
+        )
 
         # TA/DA provider & category distribution.
         ta_da_distribution = get_ta_da_distribution(visits)
-
-        ta_rows = list(
-            visits.values("ta_provider")
-            .annotate(count=Count("id"))
-            .order_by("-count")
+        ta_provider_distribution, da_provider_distribution = (
+            compute_provider_distributions(visits, total_visits, include_share=False)
         )
-        da_rows = list(
-            visits.values("da_provider")
-            .annotate(count=Count("id"))
-            .order_by("-count")
-        )
-
-        def _provider_label(code):
-            if code == "NEA":
-                return "NEA"
-            if code == "OTHER_AGENCY":
-                return "Agency"
-            if code == "NONE":
-                return "None (Self-sponsored)"
-            return "Not specified"
 
         # Previous-fiscal-year comparison when a single FY is selected.
         comparison = None
@@ -753,13 +592,13 @@ class EmployeeAnalyticsAPIView(APIView):
                         "unique_countries": prev_agg["unique_countries"],
                     },
                     "deltas": {
-                        "total_visits_pct": self._pct_change(
+                        "total_visits_pct": pct_change(
                             total_visits, prev_agg["total_visits"]
                         ),
-                        "total_days_pct": self._pct_change(
+                        "total_days_pct": pct_change(
                             total_days, prev_agg["total_days"]
                         ),
-                        "unique_countries_pct": self._pct_change(
+                        "unique_countries_pct": pct_change(
                             agg["unique_countries"],
                             prev_agg["unique_countries"],
                         ),
@@ -800,6 +639,7 @@ class EmployeeAnalyticsAPIView(APIView):
                 "duration_distribution": duration_distribution,
                 "sending_offices": sending_offices,
                 "previous_sending_offices": sending_offices,
+                "department_distribution": department_distribution,
                 "working_office_distribution": working_office_distribution,
                 "agency_stats": agency_stats,
                 "ta_da_distribution": ta_da_distribution,
@@ -822,22 +662,8 @@ class EmployeeAnalyticsAPIView(APIView):
                 "approval_reference_distribution": get_approval_reference_distribution(
                     visits
                 ),
-                "ta_provider_distribution": [
-                    {
-                        "provider": row["ta_provider"] or "UNSPECIFIED",
-                        "label": _provider_label(row["ta_provider"]),
-                        "count": row["count"],
-                    }
-                    for row in ta_rows
-                ],
-                "da_provider_distribution": [
-                    {
-                        "provider": row["da_provider"] or "UNSPECIFIED",
-                        "label": _provider_label(row["da_provider"]),
-                        "count": row["count"],
-                    }
-                    for row in da_rows
-                ],
+                "ta_provider_distribution": ta_provider_distribution,
+                "da_provider_distribution": da_provider_distribution,
                 "visit_history": visit_history,
             }
         )

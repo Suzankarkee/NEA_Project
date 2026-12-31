@@ -43,8 +43,10 @@
   };
 
   var SENDING_ARRANGEMENT_LABELS = {
-    OWN_OFFICE: "Own Office",
+    OWN_DEPARTMENT: "Own Department",
+    OWN_OFFICE: "Own Department",
     ANOTHER_OFFICE: "Another Office",
+    AGENCY: "Agency",
     ANOTHER_AGENCY: "Agency",
     "": "Not recorded / Legacy"
   };
@@ -70,40 +72,23 @@
   };
 
   function showMsg(el, type, text) {
-    if (!el) return;
-    el.className = "form-message " + type;
-    el.textContent = text;
-    el.hidden = false;
+    window.NEAUI.showFormMsg(el, type, text);
   }
 
   function showLoadError(error) {
-    console.error("Unable to load foreign visit data:", error);
-    if (window.NEAUI && window.NEAUI.showToast) {
-      window.NEAUI.showToast(
-        error.message || "Unable to load foreign visit data. Please try again.",
-        "error"
-      );
-    }
+    window.NEAUI.showLoadError("foreign visit data", error);
   }
 
   function statusBadge(status) {
-    if (status === "Upcoming") return '<span class="badge badge-upcoming">Upcoming</span>';
-    if (status === "Ongoing") return '<span class="badge badge-ongoing">Ongoing</span>';
-    return '<span class="badge badge-completed">Completed</span>';
+    return window.NEAUI.statusBadge(status);
   }
 
   function providerLabel(code) {
-    return PROVIDER_LABELS[code || ""] || "Not specified";
+    return window.NEAUI.providerLabel(code);
   }
 
   function formatProviderWithAgency(code, label, visit) {
-    if (String(code || "").toUpperCase() === "OTHER_AGENCY" && visit) {
-      var agency = normalizeText(
-        visit.agency_name || visit.sponsor_agency_name || visit.sending_office_or_agency || ""
-      );
-      if (agency) return agency;
-    }
-    return label || providerLabel(code);
+    return window.NEAUI.formatProviderWithAgency(code, label, visit);
   }
 
   function categoryKeyFor(ta, da) {
@@ -264,6 +249,21 @@
       return String(self.getLabel(item) === null || self.getLabel(item) === undefined ? "" : self.getLabel(item));
     }
 
+    function itemDisplay(item) {
+      return String(item && item.display ? item.display : itemLabel(item));
+    }
+
+    function itemSearch(item) {
+      return String(
+        (item && item.search ? item.search + " " : "") +
+        itemLabel(item) +
+        " " +
+        (item && item.eid ? item.eid : "") +
+        " " +
+        itemValue(item)
+      );
+    }
+
     function itemValue(item) {
       var val = self.getValue(item);
       return val === null || val === undefined ? "" : String(val);
@@ -293,17 +293,25 @@
       for (i = 0; i < list.length; i++) {
         if (list[i] && list[i].eid && compact(list[i].eid) === q) return list[i];
       }
-      // Then exact display-label match (case/whitespace/punctuation tolerant).
+      // Then exact display-label and search-text matches (e.g. full name in EID field).
       for (i = 0; i < list.length; i++) {
         if (compact(itemLabel(list[i])) === q) return list[i];
+      }
+      for (i = 0; i < list.length; i++) {
+        if (compact(itemDisplay(list[i])) === q) return list[i];
+      }
+      for (i = 0; i < list.length; i++) {
+        if (compact(itemSearch(list[i])) === q) return list[i];
       }
       if (strict) return null;
       // Allow unique prefix/substring typed matches (e.g. EID or unique name).
       var matches = list.filter(function (item) {
-        var label = compact(itemLabel(item));
-        var val = compact(itemValue(item));
-        var eid = item && item.eid ? compact(item.eid) : "";
-        return label.indexOf(q) !== -1 || val.indexOf(q) !== -1 || eid.indexOf(q) !== -1;
+        var haystack = compact(itemSearch(item));
+        return (
+          compact(itemLabel(item)).indexOf(q) !== -1 ||
+          compact(itemDisplay(item)).indexOf(q) !== -1 ||
+          haystack.indexOf(q) !== -1
+        );
       });
       return matches.length === 1 ? matches[0] : null;
     };
@@ -328,7 +336,7 @@
       }
       var fragment = document.createDocumentFragment();
       self.filteredItems.forEach(function (item, idx) {
-        var label = itemLabel(item);
+        var label = itemDisplay(item);
         var div = document.createElement("div");
         div.className = "combo-item" + (idx === self.activeIndex ? " selected" : "");
         div.setAttribute("role", "option");
@@ -356,8 +364,9 @@
         ? self.items.filter(function (item) {
             return (
               compact(itemLabel(item)).indexOf(q) !== -1 ||
+              compact(itemDisplay(item)).indexOf(q) !== -1 ||
               compact(itemValue(item)).indexOf(q) !== -1 ||
-              (item && item.eid ? compact(item.eid).indexOf(q) !== -1 : false)
+              compact(itemSearch(item)).indexOf(q) !== -1
             );
           })
         : self.items.slice();
@@ -598,6 +607,10 @@
     var exportCsvBtn = document.getElementById("btnExportVisitsCsv");
     var exportExcelBtn = document.getElementById("btnExportVisitsExcel");
     var tableBody = document.getElementById("visitsTableBody");
+    var visitTable = document.getElementById("visitRecordsTable");
+    var columnsBtn = document.getElementById("visitColumnsBtn");
+    var columnsMenu = document.getElementById("visitColumnsMenu");
+    var columnsReset = document.getElementById("visitColumnsReset");
     var paginationBox = document.getElementById("visitsPagination");
     var countBadge = document.getElementById("visitCountBadge");
     var countryList = document.getElementById("visitCountryList");
@@ -751,9 +764,9 @@
       var items = (options.sending_arrangements || []).length
         ? options.sending_arrangements
         : [
-            { value: "OWN_OFFICE", label: "Own Office" },
+            { value: "OWN_DEPARTMENT", label: "Own Department" },
             { value: "ANOTHER_OFFICE", label: "Another Office" },
-            { value: "ANOTHER_AGENCY", label: "Agency" }
+            { value: "AGENCY", label: "Agency" }
           ];
       fillSelect(
         addArrangementSelect,
@@ -780,19 +793,89 @@
       });
     }
 
+    function employeeNameLabel(emp) {
+      if (!emp) return "";
+      return emp.full_name + (emp.designation ? " (" + emp.designation + ")" : "");
+    }
+
     function buildEmployeeItems() {
       return employees.map(function (emp) {
+        var eid = emp.employee_id || "";
+        var nameLabel = employeeNameLabel(emp);
         return {
-          label: emp.full_name + (emp.designation ? " (" + emp.designation + ")" : ""),
+          label: nameLabel,
+          display: (eid ? eid + " — " : "") + nameLabel,
+          search: [emp.full_name || "", eid, emp.designation || ""].join(" "),
           value: emp.id,
-          eid: emp.employee_id,
+          eid: eid,
           emp: emp
         };
       });
     }
 
+    function buildEmployeeEidItems() {
+      return employees.map(function (emp) {
+        var eid = emp.employee_id || "";
+        var nameLabel = employeeNameLabel(emp);
+        return {
+          label: eid,
+          display: (eid ? eid + " — " : "") + nameLabel,
+          search: [emp.full_name || "", eid, emp.designation || ""].join(" "),
+          value: emp.id,
+          eid: eid,
+          emp: emp
+        };
+      });
+    }
+
+    function bindEmployeeLiveSync(nameInput, eidInput, nameCombo, eidCombo, ids) {
+      if (!nameInput || !eidInput || !nameCombo || !eidCombo) return;
+      if (nameInput.dataset.empLiveSync === "1") return;
+      nameInput.dataset.empLiveSync = "1";
+
+      nameInput.addEventListener("input", function () {
+        var q = normalizeText(nameInput.value);
+        if (!q) {
+          eidInput.value = "";
+          return;
+        }
+        var match = nameCombo.findItem(q, false);
+        eidInput.value = match ? (match.eid || (match.emp && match.emp.employee_id) || "") : "";
+        var hiddenNow = document.getElementById(ids.empHidden);
+        if (hiddenNow) hiddenNow.value = match ? String(match.value) : "";
+        if (match) {
+          syncAdminDirectorate(ids);
+          syncSenderField(ids, { employeeChanged: true });
+        }
+      });
+
+      eidInput.addEventListener("input", function () {
+        var q = normalizeText(eidInput.value);
+        if (!q) {
+          nameInput.value = "";
+          if (nameCombo.setValue) nameCombo.setValue("", "");
+          return;
+        }
+        var match = eidCombo.findItem(q, false);
+        if (match) {
+          var label = match.emp ? employeeNameLabel(match.emp) : match.label;
+          if (nameCombo.setValue) {
+            nameCombo.setValue(label, match.value);
+          } else {
+            nameInput.value = label;
+          }
+          syncAdminDirectorate(ids);
+          syncSenderField(ids, { employeeChanged: true });
+        } else {
+          nameInput.value = "";
+          if (nameCombo.setValue) nameCombo.setValue("", "");
+        }
+      });
+    }
+
     function populateEmployeeSelects() {
       var items = buildEmployeeItems();
+      var eidItems = buildEmployeeEidItems();
       var datalist = document.getElementById("visitEmployeeList");
       if (datalist) {
         datalist.innerHTML = "";
@@ -802,9 +885,9 @@
           datalist.appendChild(opt);
         });
       }
-      // Add form employee combo (reuse the existing widget so listeners and
-      // selection state are not duplicated when dropdowns are repopulated).
+      // Add form employee combos (name + EID are linked in both directions).
       var addEmpComboEl = document.getElementById("visitEmployeeCombo");
+      var addEmpEidComboEl = document.getElementById("visitEmployeeEidCombo");
       if (addEmpSelect && addEmpComboEl) {
         if (!window.addEmpCombo) {
           window.addEmpCombo = new Combo(
@@ -818,6 +901,9 @@
               if (addEmpEidInput) {
                 addEmpEidInput.value = (item.emp && item.emp.employee_id) || item.eid || "";
               }
+              if (window.addEmpEidCombo) {
+                window.addEmpEidCombo.setValue(addEmpEidInput ? addEmpEidInput.value : (item.eid || ""), item.value);
+              }
               syncAdminDirectorate(ADD_FORM_IDS);
               syncSenderField(ADD_FORM_IDS, { employeeChanged: true });
             }
@@ -826,8 +912,39 @@
           window.addEmpCombo.setItems(items);
         }
       }
-      // Edit form employee combo
+      if (addEmpEidInput && addEmpEidComboEl) {
+        if (!window.addEmpEidCombo) {
+          window.addEmpEidCombo = new Combo(
+            addEmpEidInput,
+            addEmpEidComboEl,
+            null,
+            eidItems,
+            function (it) { return it.label; },
+            function (it) { return it.value; },
+            function (item) {
+              var label = item.emp ? employeeNameLabel(item.emp) : item.label;
+              if (window.addEmpCombo) {
+                window.addEmpCombo.setValue(label, item.value);
+              } else if (addEmpSelect) {
+                addEmpSelect.value = label;
+              }
+              if (addEmpHidden) addEmpHidden.value = String(item.value);
+              if (addEmpEidInput) {
+                addEmpEidInput.value = (item.emp && item.emp.employee_id) || item.eid || "";
+              }
+              syncAdminDirectorate(ADD_FORM_IDS);
+              syncSenderField(ADD_FORM_IDS, { employeeChanged: true });
+            }
+          );
+        } else {
+          window.addEmpEidCombo.setItems(eidItems);
+        }
+      }
+      bindEmployeeLiveSync(addEmpSelect, addEmpEidInput, window.addEmpCombo, window.addEmpEidCombo, ADD_FORM_IDS);
+
+      // Edit form employee combos
       var editEmpComboEl = document.getElementById("editVisitEmployeeCombo");
+      var editEmpEidComboEl = document.getElementById("editVisitEmployeeEidCombo");
       if (editEmpSelect && editEmpComboEl) {
         if (!window.editEmpCombo) {
           window.editEmpCombo = new Combo(
@@ -841,6 +958,9 @@
               if (editEmpEidInput) {
                 editEmpEidInput.value = (item.emp && item.emp.employee_id) || item.eid || "";
               }
+              if (window.editEmpEidCombo) {
+                window.editEmpEidCombo.setValue(editEmpEidInput ? editEmpEidInput.value : (item.eid || ""), item.value);
+              }
               syncAdminDirectorate(EDIT_FORM_IDS);
               syncSenderField(EDIT_FORM_IDS, { employeeChanged: true });
             }
@@ -849,6 +969,35 @@
           window.editEmpCombo.setItems(items);
         }
       }
+      if (editEmpEidInput && editEmpEidComboEl) {
+        if (!window.editEmpEidCombo) {
+          window.editEmpEidCombo = new Combo(
+            editEmpEidInput,
+            editEmpEidComboEl,
+            null,
+            eidItems,
+            function (it) { return it.label; },
+            function (it) { return it.value; },
+            function (item) {
+              var label = item.emp ? employeeNameLabel(item.emp) : item.label;
+              if (window.editEmpCombo) {
+                window.editEmpCombo.setValue(label, item.value);
+              } else if (editEmpSelect) {
+                editEmpSelect.value = label;
+              }
+              if (editEmpHidden) editEmpHidden.value = String(item.value);
+              if (editEmpEidInput) {
+                editEmpEidInput.value = (item.emp && item.emp.employee_id) || item.eid || "";
+              }
+              syncAdminDirectorate(EDIT_FORM_IDS);
+              syncSenderField(EDIT_FORM_IDS, { employeeChanged: true });
+            }
+          );
+        } else {
+          window.editEmpEidCombo.setItems(eidItems);
+        }
+      }
+      bindEmployeeLiveSync(editEmpSelect, editEmpEidInput, window.editEmpCombo, window.editEmpEidCombo, EDIT_FORM_IDS);
     }
 
     function populateSendingOfficeSelects() {
@@ -1355,6 +1504,60 @@
       }
     }
 
+    var VISIT_COLUMNS_STORAGE_KEY = "nea_visit_hidden_columns_v1";
+
+    function getHiddenVisitColumns() {
+      try {
+        var raw = window.localStorage.getItem(VISIT_COLUMNS_STORAGE_KEY);
+        var parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHiddenVisitColumns(hidden) {
+      try {
+        window.localStorage.setItem(VISIT_COLUMNS_STORAGE_KEY, JSON.stringify(hidden));
+      } catch (e) {
+        // localStorage may be unavailable in private browsing; ignore.
+      }
+    }
+
+    function applyVisitColumnVisibility() {
+      if (!visitTable) return;
+      var hidden = getHiddenVisitColumns();
+      var hiddenMap = {};
+      hidden.forEach(function (col) { hiddenMap[col] = true; });
+
+      visitTable.querySelectorAll("[data-col]").forEach(function (cell) {
+        var col = cell.getAttribute("data-col");
+        cell.classList.toggle("col-hidden", !!hiddenMap[col]);
+      });
+      document.querySelectorAll("[data-visit-col]").forEach(function (box) {
+        box.checked = !hiddenMap[box.getAttribute("data-visit-col")];
+      });
+    }
+
+    function readColumnCheckboxes() {
+      var hidden = [];
+      var boxes = document.querySelectorAll("[data-visit-col]");
+      boxes.forEach(function (box) {
+        if (!box.checked) hidden.push(box.getAttribute("data-visit-col"));
+      });
+      if (boxes.length && hidden.length === boxes.length) {
+        // Keep at least one column visible.
+        var first = boxes[0];
+        first.checked = true;
+        hidden = hidden.filter(function (c) { return c !== first.getAttribute("data-visit-col"); });
+        if (window.NEAUI && window.NEAUI.showToast) {
+          window.NEAUI.showToast("Keep at least one column visible.", "error");
+        }
+      }
+      saveHiddenVisitColumns(hidden);
+      applyVisitColumnVisibility();
+    }
+
     function renderVisits() {
       if (!tableBody) return;
       var total = meta ? meta.count : visits.length;
@@ -1363,8 +1566,9 @@
 
       if (visits.length === 0) {
         tableBody.innerHTML =
-          '<tr><td colspan="12"><div class="empty-state"><strong>No foreign visit records found</strong>Try clearing filters or record a new foreign visit above.</div></td></tr>';
+          '<tr><td colspan="13"><div class="empty-state"><strong>No foreign visit records found</strong>Try clearing filters or record a new foreign visit above.</div></td></tr>';
         renderPagination();
+        applyVisitColumnVisibility();
         return;
       }
 
@@ -1378,7 +1582,6 @@
           var taLabel = formatProviderWithAgency(v.ta_provider, v.ta_provider_label, v);
           var daLabel = formatProviderWithAgency(v.da_provider, v.da_provider_label, v);
           var empName = v.employee_name || "Unknown";
-          var designation = v.employee_designation ? " (" + v.employee_designation + ")" : "";
           var purpose = v.display_purpose || v.purpose || v.remarks || "-";
           var arrangementText =
             v.sending_arrangement_label || arrangementLabel(v.sending_arrangement);
@@ -1405,38 +1608,40 @@
           var agencyCell = agencyName
             ? "<strong>" + Store.escapeHtml(agencyName) + "</strong>"
             : "-";
-          var purposeSubParts = [];
-          if (policyText !== "-") purposeSubParts.push(policyText);
-          var purposeSub = purposeSubParts.join(" • ");
+          var purposeSub = policyText !== "-" ? policyText : "";
           var datesRange = (v.visit_from || "-") + " → " + (v.visit_to || "-");
+          var sendingMain = v.sending_office || "-";
 
           return (
-            "<tr>" +
-            "<td style='white-space:nowrap;'><strong>" + Store.escapeHtml(v.employee_eid || "-") + "</strong></td>" +
-            "<td><strong>" + Store.escapeHtml(empName) + "</strong>" +
+            '<tr class="visit-row">' +
+            '<td data-col="eid" class="visit-cell-nowrap"><strong>' + Store.escapeHtml(v.employee_eid || "-") + "</strong></td>" +
+            '<td data-col="employee"><strong>' + Store.escapeHtml(empName) + "</strong>" +
             (empSub ? '<span class="table-sub">' + Store.escapeHtml(empSub) + "</span>" : "") +
             "</td>" +
-            "<td>" + Store.escapeHtml(v.sending_office || "-") +
+            '<td data-col="phone" class="visit-cell-nowrap">' + Store.escapeHtml(v.employee_phone || "-") + "</td>" +
+            '<td data-col="sending" title="' + Store.escapeHtml(sendingMain + " " + sendingSub) + '">' +
+            "<strong>" + Store.escapeHtml(sendingMain) + "</strong>" +
             (sendingSub ? '<span class="table-sub">' + Store.escapeHtml(sendingSub) + "</span>" : "") +
             "</td>" +
-            "<td>" + agencyCell + "</td>" +
-            "<td><strong>" + Store.escapeHtml(v.country || "-") + "</strong></td>" +
-            "<td style='white-space:nowrap;'><strong>" + Store.escapeHtml(v.fiscal_year ? "FY " + v.fiscal_year : "-") + "</strong></td>" +
-            "<td>" + Store.escapeHtml(purpose) +
+            '<td data-col="agency">' + agencyCell + "</td>" +
+            '<td data-col="country"><strong>' + Store.escapeHtml(v.country || "-") + "</strong></td>" +
+            '<td data-col="fiscal" class="visit-cell-nowrap"><strong>' + Store.escapeHtml(v.fiscal_year ? "FY " + v.fiscal_year : "-") + "</strong></td>" +
+            '<td data-col="purpose" title="' + Store.escapeHtml(purpose + (purposeSub ? " — " + purposeSub : "")) + '">' +
+            Store.escapeHtml(purpose) +
             (purposeSub ? '<span class="table-sub">' + Store.escapeHtml(purposeSub) + "</span>" : "") +
             "</td>" +
-            "<td style='white-space:nowrap;'>TA: " + Store.escapeHtml(taLabel) + " / DA: " + Store.escapeHtml(daLabel) +
+            '<td data-col="tada" class="visit-cell-nowrap">TA: ' + Store.escapeHtml(taLabel) + " / DA: " + Store.escapeHtml(daLabel) +
             '<span class="table-sub">' + Store.escapeHtml(visitTypeText) + "</span>" +
             "</td>" +
-            "<td style='white-space:nowrap;'>" + Store.escapeHtml(datesRange) +
+            '<td data-col="dates" class="visit-cell-nowrap">' + Store.escapeHtml(datesRange) +
             ((v.visit_from_bs && v.visit_to_bs)
               ? '<span class="table-sub">BS: ' + Store.escapeHtml(v.visit_from_bs + " → " + v.visit_to_bs) + "</span>"
               : "") +
             '<span class="table-sub">Duration: ' + Store.escapeHtml(durationText) + "</span>" +
             "</td>" +
-            "<td>" + documentLinksHtml(v) + "</td>" +
-            "<td>" + statusBadge(status) + "</td>" +
-            '<td><div class="actions-cell">' +
+            '<td data-col="docs">' + documentLinksHtml(v) + "</td>" +
+            '<td data-col="status" class="visit-cell-nowrap">' + statusBadge(status) + "</td>" +
+            '<td data-col="actions"><div class="actions-cell visit-actions">' +
             '<button type="button" class="btn btn-light btn-sm" data-view-visit="' + v.id + '">View</button>' +
             '<button type="button" class="btn btn-light btn-sm" data-edit-visit="' + v.id + '">Edit</button>' +
             '<button type="button" class="btn btn-danger btn-sm" data-del-visit="' + v.id + '">Delete</button>' +
@@ -1447,6 +1652,7 @@
         .join("");
 
       renderPagination();
+      applyVisitColumnVisibility();
     }
 
     async function loadVisits() {
@@ -1467,7 +1673,7 @@
         showLoadError(error);
         if (tableBody) {
           tableBody.innerHTML =
-            '<tr><td colspan="12"><div class="empty-state"><strong>Unable to load foreign visits</strong>Please refresh the page or try again.</div></td></tr>';
+            '<tr><td colspan="13"><div class="empty-state"><strong>Unable to load foreign visits</strong>Please refresh the page or try again.</div></td></tr>';
         }
         if (countBadge) countBadge.textContent = "0 record(s)";
         if (paginationBox) {
@@ -2012,28 +2218,53 @@
       sendingSelect.value = dirValue;
     }
 
+    var addSendingCascade = null;
+    if (window.NEAOrgCombo && document.getElementById("visitSendDirInput")) {
+      window.NEAOrgCombo.createCascade({
+        dirInputId: "visitSendDirInput", dirHiddenId: "visitSendDirId", dirListId: "visitSendDirList",
+        deptInputId: "visitSendDeptInput", deptHiddenId: "visitSendDeptId", deptListId: "visitSendDeptList",
+        branchInputId: "visitSendBranchInput", branchHiddenId: "visitSendBranchId", branchListId: "visitSendBranchList",
+        subInputId: "visitSendSubInput", subHiddenId: "visitSendSubId", subListId: "visitSendSubList",
+        scopeAll: true,
+        onChange: function () {
+          var senderInput = document.getElementById("visitSendingOfficeOrAgency");
+          if (!senderInput || !addSendingCascade) return;
+          var label =
+            addSendingCascade.sub.getText() ||
+            addSendingCascade.branch.getText() ||
+            addSendingCascade.dept.getText() ||
+            addSendingCascade.dir.getText();
+          if (label) senderInput.value = label;
+        }
+      }).then(function (c) { addSendingCascade = c; });
+    }
+
     function syncSenderField(ids, options) {
       var opts = options || {};
       var arrangement = valueOf(ids.sendingArrangement).toUpperCase();
-      var showSender = arrangement === "OWN_OFFICE" || arrangement === "ANOTHER_OFFICE";
+      var isOwn = arrangement === "OWN_DEPARTMENT" || arrangement === "OWN_OFFICE";
+      var isAnother = arrangement === "ANOTHER_OFFICE";
+      var showSender = isOwn || isAnother;
       var senderGroup = document.getElementById(ids.senderGroup);
       var senderInput = document.getElementById(ids.sender);
       var senderHint = document.getElementById(ids.senderHint);
+      var cascadeGroup = ids.sendingArrangement === "visitSendingArrangement"
+        ? document.getElementById("visitSendingCascadeGroup")
+        : null;
 
+      if (cascadeGroup) cascadeGroup.hidden = !isAnother;
       if (senderGroup) senderGroup.hidden = !showSender;
       if (senderInput) {
         senderInput.required = showSender;
-        // Own Office is derived directly from the employee's registered
-        // working office, so keep it read-only for that arrangement.
-        senderInput.readOnly = arrangement === "OWN_OFFICE";
+        senderInput.readOnly = isOwn;
       }
       if (senderHint) {
-        if (arrangement === "OWN_OFFICE") {
+        if (isOwn) {
           senderHint.textContent =
-            "Auto-filled from the employee's registered working office.";
-        } else if (arrangement === "ANOTHER_OFFICE") {
+            "Auto-filled from the employee's assigned department/office.";
+        } else if (isAnother) {
           senderHint.textContent =
-            "Enter the NEA office that sent or arranged this visit.";
+            "Auto-filled from selected unit above, or type a custom NEA office name.";
         } else {
           senderHint.textContent = "Name of the office that sent the employee.";
         }
@@ -2041,15 +2272,11 @@
 
       if (!senderInput) return;
 
-      if (arrangement === "OWN_OFFICE") {
-        // Own Office always displays the employee's registered working office
-        // (falling back to their assigned directorate when no working office exists).
+      if (isOwn) {
         var autoValue = resolveOwnOfficeSender(ids);
         senderInput.value = autoValue || "";
         senderInput.dataset.autofilled = autoValue ? "1" : "";
       } else if (opts.arrangementChanged) {
-        // Switching away from Own Office clears any previous sender so the
-        // user can enter the actual sender for the new arrangement.
         senderInput.value = "";
         senderInput.dataset.autofilled = "";
       }
@@ -2077,13 +2304,17 @@
     function readVisitFormValues(ids) {
       var perDayRaw = valueOf(ids.perDay);
       var empId = 0;
-      var empCombo =
-        ids.empHidden === "editVisitEmployeeId"
-          ? window.editEmpCombo
-          : window.addEmpCombo;
+      var isEditForm = ids.empHidden === "editVisitEmployeeId";
+      var empCombo = isEditForm ? window.editEmpCombo : window.addEmpCombo;
+      var empEidCombo = isEditForm ? window.editEmpEidCombo : window.addEmpEidCombo;
+      var eidRawNow = ids.empEid ? normalizeText(valueOf(ids.empEid)) : "";
       // Resolve a typed employee label/EID synchronously so clicking Save
       // immediately after typing does not race the delayed blur commit.
-      if (empCombo && empCombo.commit) empCombo.commit();
+      if (empEidCombo && empEidCombo.commit && eidRawNow) {
+        empEidCombo.commit();
+      } else if (empCombo && empCombo.commit) {
+        empCombo.commit();
+      }
       var hiddenEl = document.getElementById(ids.empHidden);
       if (hiddenEl) {
         empId = Number(hiddenEl.value || 0);
@@ -2109,23 +2340,28 @@
 
       var agencyText = showAgency ? normalizeText(valueOf(ids.agency)) : "";
       var sendingOfficeOrAgencyValue = "";
-      if (arrangement === "ANOTHER_AGENCY") {
+      if (arrangement === "AGENCY" || arrangement === "ANOTHER_AGENCY") {
         sendingOfficeOrAgencyValue = agencyText;
       } else if (
+        arrangement === "OWN_DEPARTMENT" ||
         arrangement === "OWN_OFFICE" ||
         arrangement === "ANOTHER_OFFICE"
       ) {
         sendingOfficeOrAgencyValue = normalizeText(valueOf(ids.sender));
         if (
           !sendingOfficeOrAgencyValue &&
-          arrangement === "OWN_OFFICE" &&
+          (arrangement === "OWN_DEPARTMENT" || arrangement === "OWN_OFFICE") &&
           empRecord
         ) {
           sendingOfficeOrAgencyValue = normalizeText(
-            empRecord.working_office || ""
+            empRecord.assigned_unit_path || empRecord.working_office || ""
           );
         }
       }
+      var sendingSel =
+        ids.sendingArrangement === "visitSendingArrangement" && addSendingCascade
+          ? addSendingCascade.getSelection()
+          : {};
       var approvedDeparture = readDateFieldAsAd(ids, ids.approvedFrom);
       var approvedArrival = readDateFieldAsAd(ids, ids.approvedTo);
       var actualDeparture = readDateFieldAsAd(ids, ids.actualFrom);
@@ -2142,6 +2378,10 @@
         sponsor_agency_name: agencyText,
         sending_arrangement: arrangement,
         sending_office_or_agency: sendingOfficeOrAgencyValue,
+        sending_directorate: sendingSel.directorate || null,
+        sending_department: sendingSel.department || null,
+        sending_branch: sendingSel.branch || null,
+        sending_sub_branch: sendingSel.sub_branch || null,
         fiscal_year: valueOf(ids.fiscalYear),
         visit_category: normalizeText(valueOf(ids.visitCategory)),
         policy_reference: normalizeText(valueOf(ids.policyReference)),
@@ -2383,7 +2623,12 @@
             "Invalid sending arrangement. Choose Own Office, Another Office, or Agency."
         };
       }
-      if (vals.sending_arrangement !== "ANOTHER_AGENCY" && !vals.sending_office_or_agency) {
+      if (
+        vals.sending_arrangement !== "AGENCY" &&
+        vals.sending_arrangement !== "ANOTHER_AGENCY" &&
+        !vals.sending_office_or_agency &&
+        !vals.sending_directorate
+      ) {
         return {
           ok: false,
           field: fieldIds.sender,
@@ -2404,6 +2649,13 @@
       }
       if (!vals.purpose) {
         return { ok: false, field: fieldIds.purpose, error: "Purpose of visit is required." };
+      }
+      if (!vals.approving_authority) {
+        return {
+          ok: false,
+          field: fieldIds.approvingAuthority,
+          error: "Approved By is required."
+        };
       }
       if (vals.dates_valid) {
         if (!vals.dates_valid.approvedFrom) {
@@ -2572,6 +2824,10 @@
         sponsor_agency_name: vals.sponsor_agency_name || "",
         sending_arrangement: vals.sending_arrangement,
         sending_office_or_agency: vals.sending_office_or_agency,
+        sending_directorate: vals.sending_directorate || null,
+        sending_department: vals.sending_department || null,
+        sending_branch: vals.sending_branch || null,
+        sending_sub_branch: vals.sending_sub_branch || null,
         fiscal_year: vals.fiscal_year,
         visit_category: vals.visit_category,
         policy_reference: vals.policy_reference,
@@ -2736,6 +2992,7 @@
           var addFyEl = document.getElementById(ADD_FORM_IDS.fiscalYear);
           if (addFyEl) addFyEl.dataset.manualFy = "";
           if (window.addEmpCombo) window.addEmpCombo.setValue("", "");
+          if (window.addEmpEidCombo) window.addEmpEidCombo.setValue("", "");
           if (window.addCountryCombo) window.addCountryCombo.setValue("", "");
           if (window.addTaCombo) window.addTaCombo.setValue("", "");
           if (window.addDaCombo) window.addDaCombo.setValue("", "");
@@ -2933,6 +3190,9 @@
       if (window.editEmpCombo) {
         var empLabel = editEmpName + (editEmpDesig ? " (" + editEmpDesig + ")" : "");
         window.editEmpCombo.setValue(empLabel, ev.employeeId || ev.employee || "");
+        if (window.editEmpEidCombo) {
+          window.editEmpEidCombo.setValue(editEmpEid, ev.employeeId || ev.employee || "");
+        }
       } else if (editEmpSelect) {
         editEmpSelect.value = String(ev.employeeId || ev.employee || "");
       }
@@ -3139,26 +3399,10 @@
         delete params.page_size;
         delete params.paginate;
         params.format = format;
-        var response = await fetch(
-          Api.baseUrl + "/foreign-visits/export/" + Api.buildQuery(params),
-          { credentials: "include" }
+        await window.NEAUI.downloadBlobResponse(
+          "/foreign-visits/export/" + Api.buildQuery(params),
+          "nea-foreign-visits." + format
         );
-        if (!response.ok) {
-          var errorText = await response.text();
-          throw new Error(errorText || "Unable to export foreign visit records.");
-        }
-        var blob = await response.blob();
-        var disposition = response.headers.get("Content-Disposition") || "";
-        var match = /filename="?([^";]+)"?/i.exec(disposition);
-        var filename = match ? match[1] : "nea-foreign-visits." + format;
-        var url = URL.createObjectURL(blob);
-        var link = document.createElement("a");
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
         window.NEAUI.showToast("Foreign visits exported.", "success");
       } catch (error) {
         window.NEAUI.showToast(
@@ -3204,13 +3448,46 @@
       });
     }
 
+    if (columnsBtn && columnsMenu) {
+      columnsBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var willOpen = columnsMenu.hidden;
+        columnsMenu.hidden = !willOpen;
+        columnsBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      });
+      columnsMenu.addEventListener("click", function (e) {
+        e.stopPropagation();
+      });
+      document.addEventListener("click", function () {
+        if (!columnsMenu.hidden) {
+          columnsMenu.hidden = true;
+          columnsBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-visit-col]").forEach(function (box) {
+      box.addEventListener("change", readColumnCheckboxes);
+    });
+
+    if (columnsReset) {
+      columnsReset.addEventListener("click", function () {
+        document.querySelectorAll("[data-visit-col]").forEach(function (box) {
+          box.checked = true;
+        });
+        readColumnCheckboxes();
+      });
+    }
+
+    applyVisitColumnVisibility();
+
     try {
       await loadInitialData();
     } catch (error) {
       showLoadError(error);
       if (tableBody) {
         tableBody.innerHTML =
-          '<tr><td colspan="18"><div class="empty-state"><strong>Unable to load foreign visits</strong>Please refresh the page or try again.</div></td></tr>';
+          '<tr><td colspan="12"><div class="empty-state"><strong>Unable to load foreign visits</strong>Please refresh the page or try again.</div></td></tr>';
       }
       return;
     }
@@ -3219,5 +3496,287 @@
     syncDurationAndSummary(ADD_FORM_IDS, false);
     updateTaDaHint(ADD_FORM_IDS);
     await loadVisits();
+
+    // Multi-step progress tracker & readiness checklist for #addVisitForm
+    (function initAddVisitWizard() {
+      var form = document.getElementById("addVisitForm");
+      var stepper = document.getElementById("visitFormStepper");
+      if (!form || !stepper) return;
+
+      var currentStep = 1;
+      var visitedSteps = { 1: true };
+
+      function getStepStatus() {
+        var empId = (document.getElementById("visitEmployeeId") || {}).value || "";
+        var empName = (document.getElementById("visitEmployee") || {}).value || "";
+        var dir = (document.getElementById("visitSendingOffice") || {}).value || "";
+        var arr = (document.getElementById("visitSendingArrangement") || {}).value || "";
+        var country = ((document.getElementById("visitCountry") || {}).value || "").trim();
+        var purpose = ((document.getElementById("visitPurpose") || {}).value || "").trim();
+
+        var step1Missing = [];
+        if (!empId && !empName.trim()) step1Missing.push("Employee");
+        if (!dir) step1Missing.push("Assigned Directorate");
+        if (!arr) step1Missing.push("Sending Arrangement");
+        if (!country) step1Missing.push("Destination Country");
+        if (!purpose) step1Missing.push("Purpose of Visit");
+
+        var fromVal = ((document.getElementById("visitFrom") || {}).value || "").trim();
+        var toVal = ((document.getElementById("visitTo") || {}).value || "").trim();
+        var step2Missing = [];
+        if (!fromVal) step2Missing.push("Approved Departure Date");
+        if (!toVal) step2Missing.push("Approved Arrival Date");
+
+        var approver = (document.getElementById("visitApprovingAuthority") || {}).value || "";
+        var nomFile = (document.getElementById("visitNominationLetter") || {}).files;
+        var depFile = (document.getElementById("visitDepartureApprovalLetter") || {}).files;
+        var step3Missing = [];
+        var step3Notes = [];
+        if (!approver) step3Missing.push("Approved By");
+        if (approver) step3Notes.push("Approved by: " + approver);
+        if (nomFile && nomFile.length) step3Notes.push("Nomination letter attached");
+        if (depFile && depFile.length) step3Notes.push("Departure letter attached");
+
+        var taVal = ((document.getElementById("visitTa") || {}).value || "").trim();
+        var daVal = ((document.getElementById("visitDa") || {}).value || "").trim();
+        var step4Missing = [];
+        if (!taVal) step4Missing.push("TA Provider");
+        if (!daVal) step4Missing.push("DA Provider");
+
+        return {
+          1: {
+            title: "1. Travel Information",
+            ok: step1Missing.length === 0,
+            missing: step1Missing,
+            summary: empName ? (empName + " → " + (country || "Country pending")) : "Employee & destination"
+          },
+          2: {
+            title: "2. Dates & Calendar",
+            ok: step2Missing.length === 0,
+            missing: step2Missing,
+            summary: (fromVal && toVal) ? (fromVal + " to " + toVal) : "Travel dates"
+          },
+          3: {
+            title: "3. Approval & Documents",
+            ok: step3Missing.length === 0,
+            missing: step3Missing,
+            summary: step3Notes.length ? step3Notes.join(" • ") : "Approved By is required"
+          },
+          4: {
+            title: "4. TA / DA & Allowance",
+            ok: step4Missing.length === 0,
+            missing: step4Missing,
+            summary: (taVal && daVal) ? ("TA: " + taVal + " • DA: " + daVal) : "Allowance providers"
+          }
+        };
+      }
+
+      function renderStepperAndReview() {
+        var status = getStepStatus();
+        var allRequiredOk = status[1].ok && status[2].ok && status[3].ok && status[4].ok;
+        var completedCount = [1, 2, 3, 4].filter(function (k) {
+          return status[k].ok && (k !== 3 || visitedSteps[3]);
+        }).length;
+        var pct = Math.round((completedCount / 4) * 100);
+
+        var trackFill = document.getElementById("visitStepperTrackFill");
+        if (trackFill) {
+          var stepPct = Math.max(((currentStep - 1) / 4) * 100, pct);
+          trackFill.style.width = Math.min(100, stepPct) + "%";
+        }
+
+        for (var s = 1; s <= 5; s++) {
+          var btn = stepper.querySelector('[data-step-target="' + s + '"]');
+          var badge = stepper.querySelector('[data-step-badge="' + s + '"]');
+          if (!btn) continue;
+          btn.classList.toggle("active", s === currentStep);
+          btn.classList.remove("is-complete", "is-incomplete");
+
+          if (s <= 4) {
+            if (status[s].ok && (s !== 3 || visitedSteps[3])) {
+              btn.classList.add("is-complete");
+              if (badge) badge.textContent = "✓";
+            } else {
+              if (badge) badge.textContent = String(s);
+              if (visitedSteps[s] && !status[s].ok) {
+                btn.classList.add("is-incomplete");
+              }
+            }
+          } else {
+            if (allRequiredOk) {
+              btn.classList.add("is-complete");
+              if (badge) badge.textContent = "✓";
+            } else {
+              if (badge) badge.textContent = "5";
+            }
+          }
+        }
+
+        var revLabel = document.getElementById("visitReviewProgressLabel");
+        var revPct = document.getElementById("visitReviewProgressPct");
+        var revFill = document.getElementById("visitReviewProgressFill");
+        if (revLabel) revLabel.textContent = completedCount + " of 4 sections ready";
+        if (revPct) revPct.textContent = pct + "%";
+        if (revFill) revFill.style.width = pct + "%";
+
+        var banner = document.getElementById("visitReviewStatusBanner");
+        var checklist = document.getElementById("visitReviewChecklist");
+        if (banner && checklist) {
+          var totalMissing = []
+            .concat(status[1].missing)
+            .concat(status[2].missing)
+            .concat(status[3].missing)
+            .concat(status[4].missing);
+
+          if (totalMissing.length === 0) {
+            banner.className = "form-message success";
+            banner.textContent = "All required sections are complete and ready to submit.";
+          } else {
+            banner.className = "form-message error";
+            banner.textContent = "Remaining required fields (" + totalMissing.length + "): " + totalMissing.join(", ");
+          }
+          banner.hidden = false;
+
+          checklist.innerHTML = [1, 2, 3, 4]
+            .map(function (idx) {
+              var item = status[idx];
+              var cls = item.ok ? "ok" : "missing";
+              var badgeHtml = item.ok
+                ? '<span class="badge badge-active">Complete</span>'
+                : '<span class="badge badge-inactive">Remaining</span>';
+              var detail = item.ok
+                ? Store.escapeHtml(item.summary)
+                : "Missing: " + Store.escapeHtml(item.missing.join(", "));
+              return (
+                '<div class="visit-review-item ' + cls + '">' +
+                '<div><div class="visit-review-head">' + Store.escapeHtml(item.title) + "</div>" +
+                '<div class="visit-review-detail">' + detail + "</div></div>" +
+                '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' + badgeHtml +
+                '<button type="button" class="btn btn-light btn-sm" data-jump-step="' + idx + '">Edit</button></div>' +
+                "</div>"
+              );
+            })
+            .join("");
+        }
+
+        var previewEl = document.getElementById("visitReviewPreview");
+        if (previewEl) {
+          function valOf(id) {
+            var el = document.getElementById(id);
+            return el ? String(el.value || "").trim() : "";
+          }
+          function selectedTextOf(id) {
+            var el = document.getElementById(id);
+            if (!el || el.selectedIndex < 0) return "";
+            var opt = el.options[el.selectedIndex];
+            return opt && opt.value ? String(opt.textContent || "").trim() : "";
+          }
+          function fileNameOf(id) {
+            var el = document.getElementById(id);
+            return el && el.files && el.files.length ? el.files[0].name : "Not attached";
+          }
+
+          var previewItems = [
+            { label: "Employee", value: (valOf("visitEmployeeEid") ? valOf("visitEmployeeEid") + " - " : "") + (valOf("visitEmployee") || "—") },
+            { label: "Assigned Directorate", value: selectedTextOf("visitSendingOffice") || "—" },
+            { label: "Sending Arrangement", value: selectedTextOf("visitSendingArrangement") || "—" },
+            { label: "Destination Country", value: valOf("visitCountry") || "—" },
+            { label: "Purpose of Visit", value: valOf("visitPurpose") || "—" },
+            { label: "Approved Dates", value: (valOf("visitFrom") && valOf("visitTo")) ? (valOf("visitFrom") + " to " + valOf("visitTo")) : "—" },
+            { label: "Actual Dates", value: (valOf("visitActualFrom") || valOf("visitActualTo")) ? ((valOf("visitActualFrom") || "?") + " to " + (valOf("visitActualTo") || "?")) : "Not recorded" },
+            { label: "Duration & Fiscal Year", value: (valOf("visitDuration") || "—") + (valOf("visitFiscalYear") ? (" • FY " + valOf("visitFiscalYear")) : "") },
+            { label: "Approved By", value: selectedTextOf("visitApprovingAuthority") || "Not specified" },
+            { label: "Nomination Letter", value: fileNameOf("visitNominationLetter") },
+            { label: "Departure Approval Letter", value: fileNameOf("visitDepartureApprovalLetter") },
+            { label: "TA / DA Providers", value: (valOf("visitTa") || "—") + " / " + (valOf("visitDa") || "—") },
+            { label: "Agency / Sending Office", value: valOf("visitAgency") || valOf("visitSendingOfficeOrAgency") || "—" },
+            { label: "Per Day Allowance & Total", value: (valOf("visitPerDayAllowance") ? (valOf("visitPerDayAllowance") + " " + valOf("visitCurrency")) : "—") + " (" + ((document.getElementById("sumTotalAllowance") || {}).textContent || "-") + ")" }
+          ];
+
+          previewEl.innerHTML = previewItems
+            .map(function (p) {
+              return (
+                '<div class="visit-preview-field"><span>' +
+                Store.escapeHtml(p.label) +
+                "</span><strong>" +
+                Store.escapeHtml(p.value) +
+                "</strong></div>"
+              );
+            })
+            .join("");
+        }
+      }
+
+      function goToStep(stepNum) {
+        var next = Math.max(1, Math.min(5, Number(stepNum) || 1));
+        currentStep = next;
+        visitedSteps[next] = true;
+        form.querySelectorAll(".visit-step-panel").forEach(function (panel) {
+          panel.classList.toggle("active", Number(panel.getAttribute("data-visit-step")) === next);
+        });
+        renderStepperAndReview();
+      }
+
+      stepper.addEventListener("click", function (e) {
+        var btn = e.target.closest ? e.target.closest("[data-step-target]") : null;
+        if (btn) goToStep(btn.getAttribute("data-step-target"));
+      });
+
+      form.addEventListener("click", function (e) {
+        var nextBtn = e.target.closest ? e.target.closest("[data-step-next]") : null;
+        if (nextBtn) {
+          goToStep(nextBtn.getAttribute("data-step-next"));
+          return;
+        }
+        var prevBtn = e.target.closest ? e.target.closest("[data-step-prev]") : null;
+        if (prevBtn) {
+          goToStep(prevBtn.getAttribute("data-step-prev"));
+          return;
+        }
+        var jumpCard = e.target.closest ? e.target.closest("[data-jump-step]") : null;
+        if (jumpCard) {
+          goToStep(jumpCard.getAttribute("data-jump-step"));
+        }
+      });
+
+      form.addEventListener("input", window.NEAUI.debounce(renderStepperAndReview, 120));
+      form.addEventListener("change", renderStepperAndReview);
+      form.addEventListener("reset", function () {
+        visitedSteps = { 1: true };
+        window.setTimeout(function () { goToStep(1); }, 0);
+      });
+
+      form.addEventListener("submit", function () {
+        window.setTimeout(function () {
+          var invalidEl = form.querySelector(".field-invalid");
+          if (invalidEl && invalidEl.closest) {
+            var panel = invalidEl.closest(".visit-step-panel");
+            if (panel) goToStep(panel.getAttribute("data-visit-step"));
+          }
+        }, 10);
+      });
+
+      goToStep(1);
+    })();
+
+    /* ============================================================
+       Scroll: close open combos only (lightweight, passive)
+       ============================================================ */
+    (function () {
+      function closeCombos() {
+        document.querySelectorAll(".combo-list.open").forEach(function (el) {
+          el.classList.remove("open");
+        });
+      }
+
+      if (window.addEventListener) {
+        window.addEventListener("scroll", closeCombos, { passive: true });
+      }
+
+      var tableBox = document.querySelector(".visit-table-box");
+      if (tableBox && tableBox.addEventListener) {
+        tableBox.addEventListener("scroll", closeCombos, { passive: true });
+      }
+    })();
   });
 })(window);

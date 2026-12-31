@@ -8,10 +8,7 @@ class ForeignVisitAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "employee_eid",
-        "employee_eid_pan",
         "employee_name",
-        "working_office",
-        "directorate",
         "sending_office",
         "sending_arrangement",
         "sending_office_or_agency",
@@ -56,7 +53,6 @@ class ForeignVisitAdmin(admin.ModelAdmin):
     date_hierarchy = "visit_from"
     list_select_related = ("employee", "employee__identity", "directorate")
     autocomplete_fields = ("employee", "directorate")
-    readonly_fields = ("employee_eid_pan",)
     ordering = ("-visit_from", "-id")
 
     fieldsets = (
@@ -65,7 +61,6 @@ class ForeignVisitAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "employee",
-                    "employee_eid_pan",
                     "directorate",
                     "sending_office",
                     "working_office_snapshot",
@@ -125,20 +120,6 @@ class ForeignVisitAdmin(admin.ModelAdmin):
     def employee_eid(self, obj):
         return obj.employee.employee_id
 
-    @admin.display(
-        description="EID / PAN No",
-        ordering="employee__identity__employee_id",
-    )
-    def employee_eid_pan(self, obj):
-        return f"{obj.employee.employee_id} / {obj.employee.pan_number}"
-
     @admin.display(description="Employee Name", ordering="employee__full_name")
     def employee_name(self, obj):
         return obj.employee.full_name
-
-    @admin.display(
-        description="Working Office",
-        ordering="working_office_snapshot",
-    )
-    def working_office(self, obj):
-        return obj.working_office_snapshot or obj.employee.working_office

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEA Foreign Visit Portal - Organization Management</title>
+  <link rel="stylesheet" href="css/styles.css?v=39" />
+</head>
+<body data-page="org-management">
+  <div class="wrapper">
+    <aside class="sidebar" id="appSidebar"></aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Organization Management</h1>
+        <div class="header-actions">
+          <span class="pill">Admin Only • 4-Level NEA Hierarchy</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="stats-grid-extended" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));">
+          <div class="stat-card"><span>Directorates</span><strong id="orgCountDir">0</strong></div>
+          <div class="stat-card"><span>Departments / Provinces</span><strong id="orgCountDept">0</strong></div>
+          <div class="stat-card"><span>Branches / Offices</span><strong id="orgCountBranch">0</strong></div>
+          <div class="stat-card"><span>Sub Branches</span><strong id="orgCountSub">0</strong></div>
+        </section>
+
+        <section class="card" style="margin-bottom:16px;">
+          <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+            <h3>Quick Actions</h3>
+            <div class="quick-actions" style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-sm" id="btnQuickAddDept">+ Add Department</button>
+              <button type="button" class="btn btn-sm" id="btnQuickAddBranch">+ Add Branch / Office</button>
+              <button type="button" class="btn btn-sm" id="btnQuickAddSub">+ Add Sub Branch</button>
+              <button type="button" class="btn btn-sm" id="btnBulkImport" style="background:#0f766e;color:#fff;">Bulk Import (.xlsx / .csv / .json)</button>
+              <button type="button" class="btn btn-sm btn-light" id="btnBulkBackup">Backup Data (.json)</button>
+              <a href="create-directorate.html" class="btn btn-light btn-sm">+ Create Directorate Account</a>
+            </div>
+          </div>
+        </section>
+
+        <div class="tab-nav" id="orgTabNav">
+          <button type="button" class="tab-btn active" data-org-tab="directorates">Directorates</button>
+          <button type="button" class="tab-btn" data-org-tab="departments">Departments / Provinces</button>
+          <button type="button" class="tab-btn" data-org-tab="branches">Branches / Offices</button>
+          <button type="button" class="tab-btn" data-org-tab="sub-branches">Sub Branches</button>
+        </div>
+
+        <!-- Directorates Tab -->
+        <section class="card org-tab-panel" id="tab-directorates">
+          <div class="card-header">
+            <h3>Directorates</h3>
+            <a href="create-directorate.html" class="btn btn-sm">+ Create Directorate Account</a>
+          </div>
+          <div class="filters org-filters org-filters-single">
+            <div class="filter-field">
+              <label class="filter-label" for="searchDir">Search Directorates</label>
+              <div class="search-field">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
+                <input type="text" id="searchDir" placeholder="Search by name, code, or email..." autocomplete="off" />
+                <input type="hidden" id="searchDirId" value="" />
+                <div class="combo-list" id="searchDirList"></div>
+              </div>
+            </div>
+          </div>
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Code</th><th>Official Email (Username)</th><th>Departments</th><th>Employees</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="tbodyDir"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Departments Tab -->
+        <section class="card org-tab-panel" id="tab-departments" hidden>
+          <div class="card-header">
+            <h3>Departments / Provinces / Divisions</h3>
+            <button type="button" class="btn btn-sm" id="btnAddDept">+ Add Department</button>
+          </div>
+          <div class="filters org-filters">
+            <div class="filter-field">
+              <label class="filter-label" for="filterDeptDirInput">Directorate</label>
+              <div class="combo-wrap">
+                <input type="text" id="filterDeptDirInput" placeholder="Type or select directorate..." autocomplete="off" />
+                <input type="hidden" id="filterDeptDirId" value="" />
+                <div class="combo-list" id="filterDeptDirList"></div>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label class="filter-label" for="searchDept">Search Departments / Provinces</label>
+              <div class="search-field">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
+                <input type="text" id="searchDept" placeholder="Search by name, code, or email..." autocomplete="off" />
+                <input type="hidden" id="searchDeptId" value="" />
+                <div class="combo-list" id="searchDeptList"></div>
+              </div>
+            </div>
+          </div>
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr><th>Department / Province</th><th>Directorate</th><th>Type</th><th>Email</th><th>Branches</th><th>Employees</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="tbodyDept"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Branches Tab -->
+        <section class="card org-tab-panel" id="tab-branches" hidden>
+          <div class="card-header">
+            <h3>Branches / Offices</h3>
+            <button type="button" class="btn btn-sm" id="btnAddBranch">+ Add Branch / Office</button>
+          </div>
+          <div class="filters org-filters">
+            <div class="filter-field">
+              <label class="filter-label" for="filterBrDirInput">Directorate</label>
+              <div class="combo-wrap">
+                <input type="text" id="filterBrDirInput" placeholder="Type or select directorate..." autocomplete="off" />
+                <input type="hidden" id="filterBrDirId" value="" />
+                <div class="combo-list" id="filterBrDirList"></div>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label class="filter-label" for="filterBrDeptInput">Department / Province</label>
+              <div class="combo-wrap">
+                <input type="text" id="filterBrDeptInput" placeholder="Type or select department..." autocomplete="off" />
+                <input type="hidden" id="filterBrDeptId" value="" />
+                <div class="combo-list" id="filterBrDeptList"></div>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label class="filter-label" for="searchBranch">Search Branches / Offices</label>
+              <div class="search-field">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
+                <input type="text" id="searchBranch" placeholder="Search by name or email..." autocomplete="off" />
+                <input type="hidden" id="searchBranchId" value="" />
+                <div class="combo-list" id="searchBranchList"></div>
+              </div>
+            </div>
+          </div>
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr><th>Branch / Office</th><th>Department</th><th>Directorate</th><th>Email</th><th>Sub Branches</th><th>Employees</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="tbodyBranch"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Sub Branches Tab -->
+        <section class="card org-tab-panel" id="tab-sub-branches" hidden>
+          <div class="card-header">
+            <h3>Sub Branches</h3>
+            <button type="button" class="btn btn-sm" id="btnAddSub">+ Add Sub Branch</button>
+          </div>
+          <div class="filters org-filters">
+            <div class="filter-field">
+              <label class="filter-label" for="filterSbDirInput">Directorate</label>
+              <div class="combo-wrap">
+                <input type="text" id="filterSbDirInput" placeholder="Type or select directorate..." autocomplete="off" />
+                <input type="hidden" id="filterSbDirId" value="" />
+                <div class="combo-list" id="filterSbDirList"></div>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label class="filter-label" for="filterSbDeptInput">Department / Province</label>
+              <div class="combo-wrap">
+                <input type="text" id="filterSbDeptInput" placeholder="Type or select department..." autocomplete="off" />
+                <input type="hidden" id="filterSbDeptId" value="" />
+                <div class="combo-list" id="filterSbDeptList"></div>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label class="filter-label" for="filterSbBrInput">Branch / Office</label>
+              <div class="combo-wrap">
+                <input type="text" id="filterSbBrInput" placeholder="Type or select branch..." autocomplete="off" />
+                <input type="hidden" id="filterSbBrId" value="" />
+                <div class="combo-list" id="filterSbBrList"></div>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label class="filter-label" for="searchSub">Search Sub Branches</label>
+              <div class="search-field">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg>
+                <input type="text" id="searchSub" placeholder="Search by name or email..." autocomplete="off" />
+                <input type="hidden" id="searchSubId" value="" />
+                <div class="combo-list" id="searchSubList"></div>
+              </div>
+            </div>
+          </div>
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr><th>Sub Branch</th><th>Branch / Office</th><th>Department</th><th>Directorate</th><th>Email</th><th>Employees</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="tbodySub"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Generic Org Unit Modal -->
+  <div class="modal-backdrop" id="orgUnitModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="orgModalTitle">Add Organizational Unit</h3>
+        <button type="button" class="modal-close" data-close-modal="orgUnitModal">&times;</button>
+      </div>
+      <div id="orgModalMsg" class="form-message" hidden></div>
+      <form id="orgUnitForm">
+        <input type="hidden" id="orgModalLevel" />
+        <input type="hidden" id="orgModalId" />
+        <div class="form-group" id="orgParentGroup" hidden>
+          <label id="orgParentLabel" for="orgParentInput">Parent Unit *</label>
+          <div class="combo-wrap">
+            <input type="text" id="orgParentInput" placeholder="Type or select parent unit..." autocomplete="off" />
+            <input type="hidden" id="orgParentId" />
+            <div class="combo-list" id="orgParentList"></div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="orgUnitName">Name <span class="required-star">*</span></label>
+          <input type="text" id="orgUnitName" required />
+        </div>
+        <div class="form-group" id="orgUnitTypeGroup" hidden>
+          <label for="orgUnitType">Unit Type</label>
+          <select id="orgUnitType">
+            <option value="DEPARTMENT">Department</option>
+            <option value="PROVINCE">Provincial / Division Office</option>
+            <option value="DIVISION">Division</option>
+            <option value="SECTION">Section</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="orgUnitCode">Code (Optional)</label>
+          <input type="text" id="orgUnitCode" maxlength="30" />
+        </div>
+        <div class="form-group">
+          <label for="orgUnitEmail" id="orgUnitEmailLabel">Official Email (Optional)</label>
+          <input type="email" id="orgUnitEmail" placeholder="Enter official email" />
+        </div>
+        <div class="form-group">
+          <label for="orgUnitActive">Status</label>
+          <select id="orgUnitActive">
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </div>
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="orgUnitModal">Cancel</button>
+          <button type="submit" class="btn" id="orgUnitSubmitBtn">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reset Directorate Password Modal -->
+  <div class="modal-backdrop" id="orgResetPwdModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>Reset Directorate Password</h3>
+        <button type="button" class="modal-close" data-close-modal="orgResetPwdModal">&times;</button>
+      </div>
+      <p style="margin-bottom:12px;color:#475569;font-size:13px;">Resetting password for: <strong id="orgResetPwdTarget"></strong></p>
+      <div id="orgResetPwdMsg" class="form-message" hidden></div>
+      <form id="orgResetPwdForm">
+        <input type="hidden" id="orgResetPwdId" />
+        <div class="form-group">
+          <label for="orgResetNewPwd">New Temporary Password <span class="required-star">*</span></label>
+          <input id="orgResetNewPwd" type="password" minlength="8" required />
+        </div>
+        <div class="form-group">
+          <label for="orgResetConfirmPwd">Confirm Password <span class="required-star">*</span></label>
+          <input id="orgResetConfirmPwd" type="password" minlength="8" required />
+        </div>
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="orgResetPwdModal">Cancel</button>
+          <button type="submit" class="btn">Reset Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bulk Import Modal -->
+  <div class="modal-backdrop" id="orgBulkImportModal">
+    <div class="modal" style="max-width:600px;">
+      <div class="modal-header">
+        <h3>Bulk Import Company Data</h3>
+        <button type="button" class="modal-close" data-close-modal="orgBulkImportModal">&times;</button>
+      </div>
+      <p style="margin-bottom:12px;color:#475569;font-size:13px;">
+        Upload an Excel (<code>.xlsx</code>), CSV (<code>.csv</code>), or JSON (<code>.json</code>) file.
+        Records are validated first and imported transactionally in dependency order:
+        Directorates &rarr; Departments &rarr; Branches &rarr; Sub-Branches &rarr; Employees &rarr; Users &rarr; Foreign Visits.
+      </p>
+      <div id="orgBulkImportMsg" class="form-message" hidden></div>
+      <form id="orgBulkImportForm">
+        <div class="form-group">
+          <label for="orgBulkImportFile">Data File (.xlsx, .csv, .json) <span class="required-star">*</span></label>
+          <input id="orgBulkImportFile" type="file" accept=".xlsx,.csv,.json" required />
+        </div>
+        <div id="orgBulkImportResult" hidden style="margin:12px 0;padding:12px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;font-size:13px;"></div>
+        <div class="form-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-light" data-close-modal="orgBulkImportModal">Close</button>
+          <button type="submit" class="btn" id="orgBulkImportSubmitBtn">Run Import</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/api.js?v=34"></script>
+  <script src="js/store.js?v=34"></script>
+  <script src="js/main.js?v=37"></script>
+  <script src="js/i18n.js?v=1"></script>
+  <script src="js/auth.js?v=34"></script>
+  <script src="js/org-combo.js?v=35"></script>
+  <script src="js/org-management.js?v=5"></script>
+</body>
+</html>

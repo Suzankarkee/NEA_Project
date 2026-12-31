@@ -1,0 +1,3980 @@
+{
+  "directorates": [
+    {
+      "name": "Budget Directorate",
+      "code": "BDG",
+      "email": "budgetdirectorate@nea.org.np",
+      "sort_order": 0,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Budget Analysis Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "budgetdept@nea.org.np",
+          "sort_order": 0,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    },
+    {
+      "name": "Internal Audit",
+      "code": "IA",
+      "email": "internalaudit@nea.org.np",
+      "sort_order": 1,
+      "is_active": true,
+      "departments": []
+    },
+    {
+      "name": "Managing Director's Secretariat",
+      "code": "MDSS",
+      "email": "mdss@nea.org.np",
+      "sort_order": 2,
+      "is_active": true,
+      "departments": []
+    },
+    {
+      "name": "Planning Monitoring and Information Technology and Directorate",
+      "code": "PMAITA",
+      "email": "pmit@nea.org.np",
+      "sort_order": 3,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Corporate Planning and Monitoring Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "cpmd@nea.org.np",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Power System Management Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "spd@nea.org.np",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Information Technology Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "itd@nea.org.np",
+          "sort_order": 3,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Hardware and Network Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "NEA Data Center",
+              "code": "",
+              "email": "dcc.nea@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Software Division",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Administration Section",
+          "code": "",
+          "unit_type": "SECTION",
+          "email": "",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    },
+    {
+      "name": "Business Development Directorate",
+      "code": "BDD",
+      "email": "bdd@nea.org.np",
+      "sort_order": 4,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Energy Efficiency and Loss Reduction Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Energy Efficiency Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Loss Reduction Division",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Safety Management Division",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Power Trade Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "International Power Trade Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "National Power Trade Division",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Company Management Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 3,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Business Promotion Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Administration Section",
+          "code": "",
+          "unit_type": "SECTION",
+          "email": "",
+          "sort_order": 5,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    },
+    {
+      "name": "Administration Directorate",
+      "code": "AD",
+      "email": "administration@nea.org.np",
+      "sort_order": 5,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Human Resources Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Personnel Welfare Division",
+              "code": "",
+              "email": "kalyan@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Human Resource, Planning & Development Section",
+              "code": "",
+              "email": "hrpds@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Good Governance Management Division",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Personnel Administration Division",
+              "code": "",
+              "email": "",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Central Personnel Administration Section",
+                  "code": "",
+                  "email": "",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Central Personnel Record Section",
+                  "code": "",
+                  "email": "",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "General Services Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "generalservices@nea.org.np",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "General Services Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Public Relation & Grievance Handling Section",
+              "code": "",
+              "email": "pro@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Asset Management Section",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Procurement Management Section",
+              "code": "",
+              "email": "procurement@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Legal Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "legal@nea.org.np",
+          "sort_order": 3,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Legal Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Recruitment Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "recruitment@nea.org.np",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Recruitment Division",
+              "code": "",
+              "email": "recruit.div@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Recruitment Section",
+                  "code": "",
+                  "email": "",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Promotion Section",
+                  "code": "",
+                  "email": "promo.div@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Finance Directorate",
+      "code": "FD",
+      "email": "finance@nea.org.np",
+      "sort_order": 6,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Corporate Finance Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "corporatefinance@nea.org.np",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Investment Analysis Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Budget & Treasury Division",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Treasury Section",
+                  "code": "",
+                  "email": "",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Budget Section",
+                  "code": "",
+                  "email": "budget@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Account Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "accountdept@nea.org.np",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Central Account Division",
+              "code": "",
+              "email": "centralacc@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Project Account Section",
+              "code": "",
+              "email": "projectacc@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Central Payment Division",
+              "code": "",
+              "email": "centralpayment@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Power Purchase Payment Section",
+                  "code": "",
+                  "email": "",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Central Payment Section",
+                  "code": "",
+                  "email": "centralpayroll@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Irregularity Clearance Section",
+              "code": "",
+              "email": "irregularity@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Store Section",
+              "code": "",
+              "email": "centralstore@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Regulatory Compliance Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 3,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Gratuity Fund Management Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "retirementfund@nea.org.np",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    },
+    {
+      "name": "Generation Directorate",
+      "code": "GD",
+      "email": "generation@nea.org.np",
+      "sort_order": 7,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Large Generation Operation and maintenance Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "large.gen@nea.org.np",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Kaligandaki A Hydropower Plant",
+              "code": "",
+              "email": "kaligandaki@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Middle Marsyangdi Hydropower Plant",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Marsyangdi Hydropower Plant",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kulekhani-I Hydropower Plant",
+              "code": "",
+              "email": "kulekhani1@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kulekhani-II Hydropower Plant",
+              "code": "",
+              "email": "kulekhani2@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Chameliya Hydropower Plant",
+              "code": "",
+              "email": "chameliya@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Upper Trishuli 3A Hydropower Plant",
+              "code": "",
+              "email": "uppertrishuli3a@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Medium Generation Operation & Maintenance Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "medium.gen@nea.org.np",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Trishuli Hydropower Plant",
+              "code": "",
+              "email": "trishuli@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Gandak Hydropower Plant",
+              "code": "",
+              "email": "gandak@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Modikhola Hydropower Plant",
+              "code": "",
+              "email": "modikhola@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Devighat Hydropower Plant",
+              "code": "",
+              "email": "devighat@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kulekhani-III Hydropower Plant",
+              "code": "",
+              "email": "kulekhani3hps@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Hetauda Diesel Plant",
+                  "code": "",
+                  "email": "",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Sunkoshi Hydropower Plant",
+              "code": "",
+              "email": "sunkoshi@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Puwa Hydropower Plant",
+              "code": "",
+              "email": "puwakhola@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Chatara Hydropower Plant",
+              "code": "",
+              "email": "chatara@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Multifule Power Plant, Duhabi",
+                  "code": "",
+                  "email": "multifuel@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Setifewa Hydropower Plant",
+              "code": "",
+              "email": "setifewa@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Panauti Hydropower Plant",
+              "code": "",
+              "email": "panauti@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Sundarijal Hydropower Plant",
+              "code": "",
+              "email": "sundarijal@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Pharping Hydropower Plant",
+              "code": "",
+              "email": "pharping@nea.org.np",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Generation Development and Support Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "generation.dev@nea.org.np",
+          "sort_order": 3,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Construction Support Division",
+              "code": "",
+              "email": "tech.support@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Electrical Support Division",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Mechanical Support Division",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Administration Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Finance Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 5,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    },
+    {
+      "name": "Transmission Directorate",
+      "code": "TD",
+      "email": "transmission@nea.org.np",
+      "sort_order": 8,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "High Voltage Grid Development Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "corporatefinance@nea.org.np",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Nepal-Bharat Electricity Transmission Trade Project",
+              "code": "",
+              "email": "niettp400kv@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bardaghat - Gorakhpur 400 kV Transmission Line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rupalgadh West Seti-Pahalmanpur 400kV Transmission Line Project",
+              "code": "",
+              "email": "rp400kv@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Tingala-Mirchaya 400 kV Transmission Line Project",
+              "code": "",
+              "email": "tm400kv@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bheri Corridor 400 kV Transmission Line Project",
+              "code": "",
+              "email": "bheri400kv@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rasuwagadhi-Ratmate-Kerung 400 kV Transmission Line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "New Hetauda - Dhalkebar - Inaruwa 400 kV Extension Project",
+              "code": "",
+              "email": "hdi400kvep@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Arun Inaruwa Tingla Mirchaya400kv TLP",
+              "code": "",
+              "email": "",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Inaruwa Anarmani 400kv TLP",
+              "code": "",
+              "email": "inaruwaanarmani@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Hetauda - Bharatpur - Bardaghat 220 kV Transmission Line Project",
+              "code": "",
+              "email": "hbb220kv@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Khimti-Dhalkebar 220kV Transmission Line Project",
+              "code": "",
+              "email": "kd220kv@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Koshi Corridor 220 kV Transmission Line Project",
+              "code": "",
+              "email": "koshicorridor@nea.org.np",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Tumlingtar-Sitalpati 220 kV Transmission Line Project",
+              "code": "",
+              "email": "ts220kv@nea.org.np",
+              "sort_order": 13,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Trishuli 3B Ratmate 220 kV Transmission Line project",
+              "code": "",
+              "email": "t3brtlp@nea.org.np",
+              "sort_order": 14,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lekhnath - Damauli 220 kV Transmission Line Project",
+              "code": "",
+              "email": "ld220kv@nea.org.np",
+              "sort_order": 15,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Chilime - Trishuli 220 kV Transmission Line Project",
+              "code": "",
+              "email": "ch220kv@nea.org.np",
+              "sort_order": 16,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "New Butwal Bardaghat 220 kv TL & SS Project",
+              "code": "",
+              "email": "",
+              "sort_order": 17,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Galchi Ratmate 220kv TLP",
+              "code": "",
+              "email": "galchhi.ratmate220kv@nea.org.np",
+              "sort_order": 18,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Palpa 220kv Sub Station Project",
+              "code": "",
+              "email": "palpa220kv@nea.org.np",
+              "sort_order": 19,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dahuwadi Phlamkhani Bidhut TLP",
+              "code": "",
+              "email": "",
+              "sort_order": 20,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Gandak Neplagunj Transmission Line Project",
+              "code": "",
+              "email": "gn220kv@nea.org.np",
+              "sort_order": 21,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Trishuli 3 B hub Substation Project",
+              "code": "",
+              "email": "t3b220kv@nea.org.np",
+              "sort_order": 22,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley Transmission System Expansion Project (Package B))",
+              "code": "",
+              "email": "",
+              "sort_order": 23,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Medium Voltage Grid Development Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Kohalpur-Mahendranagar 132kV Transmission Line Project",
+              "code": "",
+              "email": "km132kv@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Chameliya-Syaule-Attariya 132 kV Transmission Line Project",
+              "code": "",
+              "email": "csa132kv@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kushaha-Biratnagar 132 kV Transmission Line Project",
+              "code": "",
+              "email": "kb132kv@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Hetauda - Birgunj 66 kV Capacity Enhancement Project",
+              "code": "",
+              "email": "hbcep66kv@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "East Chitwan 132 kV Substation Project",
+              "code": "",
+              "email": "ec132kv@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kushaha - Kataiya 132 kV Transmission Line Project",
+              "code": "",
+              "email": "kk132kv@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rakhshaul - Parbanipur 132 kV Transmission Line Project",
+              "code": "",
+              "email": "rp132kv@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kushma - Lower Modi 132 kV Transmission Line Project",
+              "code": "",
+              "email": "klmnm132tlp@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "132 kv prasaran Line Adhyan Ayojana",
+              "code": "",
+              "email": "",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dandakhet - Rahughat 132 kV Transmission Line Project",
+              "code": "",
+              "email": "dr132kv@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "New Modi - Lekhnath 132 kV Transmission Line Project",
+              "code": "",
+              "email": "modi132kv@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Singati - Lamoshanghu Corridor 132 kV Transmission Line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Balefi Corridor 132 kV Transmission Line Project",
+              "code": "",
+              "email": "balefi132kv@nea.org.np",
+              "sort_order": 13,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kusum Hapurey 132 kV Transmission Line Project",
+              "code": "",
+              "email": "hapure132kv@nea.org.np",
+              "sort_order": 14,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Paudhi Amarai-tamghas sindhakharka-gorusinghe 132kv",
+              "code": "",
+              "email": "",
+              "sort_order": 15,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Butwal - Lumbini 132 kV Transmission Line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 16,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Butwal - Sardi 132 kV Transmission Line Project",
+              "code": "",
+              "email": "bs132kv@nea.org.np",
+              "sort_order": 17,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dordi Corridor 132 kV Transmission Line Project",
+              "code": "",
+              "email": "dordi132kv@nea.org.np",
+              "sort_order": 18,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Thankot - Chapagau - Bhaktapur 132 kV Transmission Line Project",
+              "code": "",
+              "email": "tcb132kv@nea.org.np",
+              "sort_order": 19,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Surkhet-Dailekh-Kalikot-Jumla 132 kV Transmission Line Project",
+              "code": "",
+              "email": "sdkj132kv@nea.org.np",
+              "sort_order": 20,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rupani 132 kV Sub-station Project",
+              "code": "",
+              "email": "rupani132kv@nea.org.np",
+              "sort_order": 21,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhalkebar Loharpatti 132 Kv Transmission Line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 22,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lalbandi 132 kV Substation Project",
+              "code": "",
+              "email": "",
+              "sort_order": 23,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Solu Corridor 132 kV Transmission Line Project",
+              "code": "",
+              "email": "solucorridor@nea.org.np",
+              "sort_order": 24,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Ghorahi-Madichaur 132 kV Transmission Line Project",
+              "code": "",
+              "email": "gm132kvtlp@nea.org.np",
+              "sort_order": 25,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhalkebar-bangalal 132kv Prasaran line Ayojana",
+              "code": "",
+              "email": "balganga132kv@nea.org.np",
+              "sort_order": 26,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Keraoun-Morang 132/33 kv substation Project",
+              "code": "",
+              "email": "keraun132kv@nea.org.np",
+              "sort_order": 27,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Amarpur-dhungesanghu 132 kv TLP",
+              "code": "",
+              "email": "ad132kv@nea.org.np",
+              "sort_order": 28,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Middle Marsyangdi - Dumre-Damauli 132 kV Transmission Line Project",
+              "code": "",
+              "email": "mmdd132kv@nea.org.np",
+              "sort_order": 29,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kalighandaki-ridi 132kv prasaranline Ayojana",
+              "code": "",
+              "email": "kgard132@nea.org.np",
+              "sort_order": 30,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bhaktapur-Baneshwor-Patan 66 kV Transmission Line Project",
+              "code": "",
+              "email": "bbp66kv@nea.org.np",
+              "sort_order": 31,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Borang-Naubise 220 kV Transmission Line Project",
+              "code": "",
+              "email": "bn220kv@nea.org.np",
+              "sort_order": 32,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bardaghat - Sardi 132 kV Transmission Line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 33,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kabeli Corridor 132 kv",
+              "code": "",
+              "email": "kabeli132kv@nea.org.np",
+              "sort_order": 34,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lamahi Ghorahi 132 kV Transmission Line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 35,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Ramechhap Garjyang khimti 132 kv transmission line Project",
+              "code": "",
+              "email": "rgk132kv.dctlp@nea.org.np",
+              "sort_order": 36,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bhumahi- Hakui 132 Kv TLP",
+              "code": "",
+              "email": "hakui132kv@nea.org.np",
+              "sort_order": 37,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Burtibang Paudiamrai Tamghas Sandikhakh Gorushinge 132kv TLP",
+              "code": "",
+              "email": "",
+              "sort_order": 38,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Purbi Chitwan 132 kv Substation Project",
+              "code": "",
+              "email": "ec132kv@nea.org.np",
+              "sort_order": 39,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Nijgadh-Harnaiya 400kV Transmission Line",
+              "code": "",
+              "email": "",
+              "sort_order": 40,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Godak-Anarmani 132 kv Transmission Line",
+              "code": "",
+              "email": "godak.anarmani132kv@nea.org.np",
+              "sort_order": 41,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bafikot-Khungri 132 kV Transmission Line",
+              "code": "",
+              "email": "",
+              "sort_order": 42,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Mainahiya-Sampatiya 132 kV Transmission Line",
+              "code": "",
+              "email": "ms132kv@nea.org.np",
+              "sort_order": 43,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Godak-soyak 132 kV Transmission Line",
+              "code": "",
+              "email": "godak.soyak132kv@nea.org.np",
+              "sort_order": 44,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lahan Sukhipur 132 kV Transmission Line",
+              "code": "",
+              "email": "lahansukhipur132kv@nea.org.np",
+              "sort_order": 45,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rupani Bodebarsahin 132kV Transmission Line",
+              "code": "",
+              "email": "rb132kvtlp@nea.org.np",
+              "sort_order": 46,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Chandrapur Sukhdevchowk 132 kV Transmission Line",
+              "code": "",
+              "email": "cs132kvtlp@nea.org.np",
+              "sort_order": 47,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Sunkoshi 132 kV subStation Project",
+              "code": "",
+              "email": "sunkoshi132kv@nea.org.np",
+              "sort_order": 48,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Jhurjhure 132kV Substation",
+              "code": "",
+              "email": "jhurjhure132kvtlss@nea.org.np",
+              "sort_order": 49,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Mainahiya Sampatiya 132 kv TLP",
+              "code": "",
+              "email": "",
+              "sort_order": 50,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lamahi Ghorahi Substation Expansion Project",
+              "code": "",
+              "email": "lgsep@nea.org.np",
+              "sort_order": 51,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lalbandi-Salempur 132kV Transmission Line Project",
+              "code": "",
+              "email": "ls132kv@nea.org.np",
+              "sort_order": 52,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kohalpur Nepalgunj 132KV TLP",
+              "code": "",
+              "email": "kntlp132@nea.org.np",
+              "sort_order": 53,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kohalpur-Surkhet-Dailekh 132 kv TLP",
+              "code": "",
+              "email": "ksdtlp@nea.org.np",
+              "sort_order": 54,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Prasauni Birgunj 132 Kv Underground Electricity TLP",
+              "code": "",
+              "email": "pbutlp132kv@nea.org.np",
+              "sort_order": 55,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Surkhet 132Kv Substation Project",
+              "code": "",
+              "email": "surkhet_ss@nea.org.np",
+              "sort_order": 56,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhaubadi Meghauli 132 Kv TLP",
+              "code": "",
+              "email": "dm132kvtlp@nea.org.np",
+              "sort_order": 57,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dharan 220/33 Kv Substation Project",
+              "code": "",
+              "email": "dharan220kvss@nea.org.np",
+              "sort_order": 58,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley System Reinforcement Project",
+              "code": "",
+              "email": "ktmvsrp@nea.org.np",
+              "sort_order": 59,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley Transmission System Expansion Project (Package D))",
+              "code": "",
+              "email": "",
+              "sort_order": 60,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Power System Operation Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Energy Management Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Communication and Operation Section",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "System Protection Sec Hetauda",
+              "code": "",
+              "email": "",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Grid Operation Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 5,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Attaria Grid section",
+              "code": "",
+              "email": "attariagrid@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Butwal Grid Division",
+              "code": "",
+              "email": "butwalgrid@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhalkebar Grid Section",
+              "code": "",
+              "email": "dhalkebargrid@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Duhabi Grid Section",
+              "code": "",
+              "email": "duhabigrid@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Grid Division",
+              "code": "",
+              "email": "kgdnea@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kohalpur Grid",
+              "code": "",
+              "email": "kohalpurgrid@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Khimti grid Section",
+              "code": "",
+              "email": "",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Pokhara Grid Division",
+              "code": "",
+              "email": "pokharagrid@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Technical Support Division",
+              "code": "",
+              "email": "",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "System Protection Division",
+              "code": "",
+              "email": "",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Civil Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 6,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Transmission Line and Substation Design Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 7,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Administration Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 8,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Finance Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 9,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    },
+    {
+      "name": "Distribution and Consumer Service Directorate",
+      "code": "DACSD",
+      "email": "dcs@nea.org.np",
+      "sort_order": 9,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Planning and Technical Service Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "planningtech@nea.org.np",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Computerised Billing Mahasakha",
+              "code": "",
+              "email": "billing@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Grid solar & energy efficiency project.",
+              "code": "",
+              "email": "gseep@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Distribution System Upgrade & Expansion Project (EIB)",
+              "code": "",
+              "email": "dsaep@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Buipa Okhaldhunga 33 KV TLP",
+              "code": "",
+              "email": "buipa33kvtlp@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley DSR Project",
+              "code": "",
+              "email": "kvdp@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Birjung Simara Corridor Distribution System Rehab and Loss Control Project",
+              "code": "",
+              "email": "kbscp@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rasuwa Nuwakot Distribution System Reconstruction and Rehab Project",
+              "code": "",
+              "email": "rndsp@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Distribution System Upgrade And Expansion Project",
+              "code": "",
+              "email": "dsuep@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "33/11 Kv Sub Station Rehabilitation Project",
+              "code": "",
+              "email": "3311srp@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Madan Kudari Makaibari 33 Kv Transmission Line project",
+              "code": "",
+              "email": "mms33kvtlp@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Chautara Sindhupalchowk 33 kV Transmission Project",
+              "code": "",
+              "email": "cs33tp@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Smart metering and Automation Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "smaad@nea.org.np",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Community and Rural Electrification Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 3,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Koshi Provincial Office, Biratnagar",
+          "code": "",
+          "unit_type": "PROVINCE",
+          "email": "biratnagar.ro@nea.org.np",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Illam Distribution Center",
+              "code": "",
+              "email": "illam@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Fikkal Sub Distribution Center",
+                  "code": "",
+                  "email": "illam.fikkal@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Pashupatinagar Sub Distribution Center",
+                  "code": "",
+                  "email": "illam.pashupati@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Bhadrapur Distribution Center",
+              "code": "",
+              "email": "bhadrapur@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Buddhabare Sub Distribution Center",
+                  "code": "",
+                  "email": "buddhabare@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Damak Distribution Center",
+              "code": "",
+              "email": "damak@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhankuta Distribution Center",
+              "code": "",
+              "email": "dhankuta@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dharan Distribution Center",
+              "code": "",
+              "email": "dharan@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Biratnagar Distribution Center",
+              "code": "",
+              "email": "biratnagar@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Rani Sub Distribution Center",
+                  "code": "",
+                  "email": "rani@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Duhabi Distribution Center",
+              "code": "",
+              "email": "duhabi@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Itahari Distribution Center",
+              "code": "",
+              "email": "itahari@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Belbari Distribution Center",
+              "code": "",
+              "email": "belbari@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Anarmani Distribution Center",
+              "code": "",
+              "email": "anarmani@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Shanischare Sub Distribution Center",
+                  "code": "",
+                  "email": "shanischare@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Surunga Sub Distribution Center",
+                  "code": "",
+                  "email": "surunga@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Rangeli Distribution Center",
+              "code": "",
+              "email": "rangeli@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bhojpur Distribution Center",
+              "code": "",
+              "email": "bhojpur@nea.org.np",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Khandbari Distribution Center",
+              "code": "",
+              "email": "khadbari@nea.org.np",
+              "sort_order": 13,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Chainpur Sub Distribution Center",
+                  "code": "",
+                  "email": "chainpur@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Tumlingtar Sub Distribution Center",
+                  "code": "",
+                  "email": "tumlingtar@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                },
+                {
+                  "name": "Mudhe Sub Distribution Center",
+                  "code": "",
+                  "email": "mudhe@nea.org.np",
+                  "sort_order": 3,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Tehrathum Distribution Center",
+              "code": "",
+              "email": "terathum@nea.org.np",
+              "sort_order": 14,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Taplejung Distribution Center",
+              "code": "",
+              "email": "taplejung@nea.org.np",
+              "sort_order": 15,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Inaruwa Distribution Center",
+              "code": "",
+              "email": "inaruwa@nea.org.np",
+              "sort_order": 16,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Urlabari Distribution Center",
+              "code": "",
+              "email": "urlabari@nea.org.np",
+              "sort_order": 17,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Panchthar Distribution Center",
+              "code": "",
+              "email": "panchthar@nea.org.np",
+              "sort_order": 18,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Gauradaha Distribution Center",
+              "code": "",
+              "email": "gauradaha@nea.org.np",
+              "sort_order": 19,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Diktel Distribution Center",
+              "code": "",
+              "email": "diktel@nea.org.np",
+              "sort_order": 20,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Udayapur Distribution Center",
+              "code": "",
+              "email": "udayapur@nea.org.np",
+              "sort_order": 21,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Katari Sub Distribution Center",
+                  "code": "",
+                  "email": "katari@nea.og.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Beltar Sub Distribution Center",
+                  "code": "",
+                  "email": "beltar@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Okhaldhunga Distribution Center",
+              "code": "",
+              "email": "okhaldhunga@nea.org.np",
+              "sort_order": 22,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhulabari Distribution Center",
+              "code": "",
+              "email": "dhulabari@nea.org.np",
+              "sort_order": 23,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Solukhumbu Distribution Centre",
+              "code": "",
+              "email": "solukhumbu@nea.org.np",
+              "sort_order": 24,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Madhesh Provincial Office, Janakpur",
+          "code": "251311",
+          "unit_type": "PROVINCE",
+          "email": "janakpur.ro@nea.org.np",
+          "sort_order": 5,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Janakpur Distribution Center",
+              "code": "",
+              "email": "janakpur@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Jaleshwor Distribution Center",
+              "code": "",
+              "email": "jaleshwor@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Malangwa Distribution Center",
+              "code": "",
+              "email": "malangawa@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Haripurwa Sub DCS",
+                  "code": "",
+                  "email": "haripurwa@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Balara sub DCS",
+                  "code": "",
+                  "email": "balara@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Rajbiraj Distribution Center",
+              "code": "",
+              "email": "rajbiraj@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Hanuman Nagar Sub Distribution Center",
+                  "code": "",
+                  "email": "hanumannagar@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Siraha Distribution Center",
+              "code": "",
+              "email": "siraha@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lahan Distribution Center",
+              "code": "",
+              "email": "lahan@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Sakhuwa Distribution Center",
+              "code": "",
+              "email": "sakhuwa@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lalbandi Distribution Center",
+              "code": "",
+              "email": "lalbandi@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Mirchaiya Distribution Center",
+              "code": "",
+              "email": "mirchaiya@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Gaushala Distribution Center",
+              "code": "",
+              "email": "gaushala@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Bardibas Sub Distribution Center",
+                  "code": "",
+                  "email": "bardibas@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Kanchanpur Distribution Center",
+              "code": "",
+              "email": "kanchanpur@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Yadukuha Distribution Center",
+              "code": "",
+              "email": "yadukuha@nea.org.np",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Birgunj Distribution Center",
+              "code": "",
+              "email": "birgunj@nea.org.np",
+              "sort_order": 13,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Gaur Distribution Center",
+              "code": "",
+              "email": "gaur@nea.org.np",
+              "sort_order": 14,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Shivnagar Sub DCS",
+                  "code": "",
+                  "email": "shivnagar.nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Kalaiya Distribution Center",
+              "code": "",
+              "email": "kalaiya@nea.org.np",
+              "sort_order": 15,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Simara Distribution Center",
+              "code": "",
+              "email": "simara@nea.org.np",
+              "sort_order": 16,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Nijgadh Sub Distribution Center",
+                  "code": "",
+                  "email": "nijgadh@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Chandranigahpur Distribution Center",
+              "code": "",
+              "email": "chandranigahpur@nea.org.np",
+              "sort_order": 17,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Pokhariya Distribution Center",
+              "code": "",
+              "email": "pokharia@nea.org.np",
+              "sort_order": 18,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bode Barsaien Distribution Center",
+              "code": "",
+              "email": "bodebarsaien@nea.org.np",
+              "sort_order": 19,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Barahathawa Distribution Center",
+              "code": "",
+              "email": "barahathawa@nea.org.np",
+              "sort_order": 20,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhanusadham Distribution Center",
+              "code": "",
+              "email": "dhanusadham@nea.org.np",
+              "sort_order": 21,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Maulapur Distribution Center",
+              "code": "",
+              "email": "maulapur@nea.org.np",
+              "sort_order": 22,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Simrangadh Distribution Center",
+              "code": "",
+              "email": "simroungarh@nea.org.np",
+              "sort_order": 23,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Bagmati Provincial Office, Kathmandu",
+          "code": "",
+          "unit_type": "PROVINCE",
+          "email": "ktmro@nea.org.np",
+          "sort_order": 6,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Ratnapark DCS",
+              "code": "",
+              "email": "ratnapark@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Naxal Sub Distribution Center",
+                  "code": "",
+                  "email": "naxal@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Baneshwor DCS",
+              "code": "",
+              "email": "baneshwor@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Chabahil Sub Distribution Center",
+                  "code": "",
+                  "email": "chabahil@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Kuleshwor DCS",
+              "code": "",
+              "email": "kuleshwor@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Balambu Sub DC",
+                  "code": "",
+                  "email": "balambu@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Maharajgunj DCS",
+              "code": "",
+              "email": "maharajgunj@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Budhanilkantha Sub Distribution Center",
+                  "code": "",
+                  "email": "budhanilkantha@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Pulchwok Distribution Center",
+              "code": "",
+              "email": "pulchowk@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Bhaisepati Sub Distribution Center",
+                  "code": "",
+                  "email": "bhaisepati@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Lagankhel DCS",
+              "code": "",
+              "email": "lagankhel@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Lubu Sub Distribution Center",
+                  "code": "",
+                  "email": "lubhu@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Chapagaun Sub Distribution Center",
+                  "code": "",
+                  "email": "chapagaun@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                },
+                {
+                  "name": "Badegaun Sub Distribution Center",
+                  "code": "",
+                  "email": "badegaun@nea.org.np",
+                  "sort_order": 3,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Bhaktapur DCS",
+              "code": "",
+              "email": "bhaktapur@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kirtipur DCS",
+              "code": "",
+              "email": "kirtipurdcs@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Thimi DCS",
+              "code": "",
+              "email": "thimi@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Jorpati DCS",
+              "code": "",
+              "email": "jorpati@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Sankhu Sub Distribution Center",
+                  "code": "",
+                  "email": "sankhu@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Balaju DCS",
+              "code": "",
+              "email": "balaju@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Nuwakot DCS",
+              "code": "",
+              "email": "nuwakot@nea.org.np",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhading Distribution Center",
+              "code": "",
+              "email": "dhading@nea.org.np",
+              "sort_order": 13,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Gajuri Sub Distribution Center",
+                  "code": "",
+                  "email": "gajuri@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Dharke Sub Distribution Center",
+                  "code": "",
+                  "email": "dharke@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Sindhupalchowk DCS",
+              "code": "",
+              "email": "sindhupalchowk@nea.org.np",
+              "sort_order": 14,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Barabise Sub Distribution Center",
+                  "code": "",
+                  "email": "barabie@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Chautara Sub Distribution Center",
+                  "code": "",
+                  "email": "chautara@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Kavre DCS",
+              "code": "",
+              "email": "kavre@nea.org.np",
+              "sort_order": 15,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Panauti Sub Distribution Center",
+                  "code": "",
+                  "email": "panauti@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Dolakha DCS",
+              "code": "",
+              "email": "dolakha@nea.org.np",
+              "sort_order": 16,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Maina Pokhari Sub Distribution Center",
+                  "code": "",
+                  "email": "maina@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Kharidhunga Sub Distribution Center",
+                  "code": "",
+                  "email": "kharidhunga@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                },
+                {
+                  "name": "Jiri Sub Distribution Center",
+                  "code": "",
+                  "email": "jiri@nea.org.np",
+                  "sort_order": 3,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Ramechhap Distribution Center",
+              "code": "",
+              "email": "ramechap@nea.org.np",
+              "sort_order": 17,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Manthali Sub Distribution Center",
+                  "code": "",
+                  "email": "manthali@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Melamchi Distribution Center",
+              "code": "",
+              "email": "melamchi@nea.org.np",
+              "sort_order": 18,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rasuwa DCS",
+              "code": "",
+              "email": "rasuwadcs@nea.org.np",
+              "sort_order": 19,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Transformer Workshop",
+              "code": "",
+              "email": "transformer@nea.org.np",
+              "sort_order": 20,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Panchkhal Distribution Center",
+              "code": "",
+              "email": "panchkhal@nea.org.np",
+              "sort_order": 21,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Bagmati Province Division Office, Hetauda",
+          "code": "",
+          "unit_type": "PROVINCE",
+          "email": "hetauda.ro@nea.org.np",
+          "sort_order": 7,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Sindhuli Distribution Center",
+              "code": "",
+              "email": "sindhuli@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Bhiman Sub Distribution Center",
+                  "code": "",
+                  "email": "bhiman@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Palung Distribution Center",
+              "code": "",
+              "email": "palung@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Hetauda Distribution Center",
+              "code": "",
+              "email": "hetauda@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bharatpur Distribution Center",
+              "code": "",
+              "email": "bharatpur@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Narayanghat SubDC",
+                  "code": "",
+                  "email": "narayanghat@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Tandi Distribution Center",
+              "code": "",
+              "email": "tandi@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Chanauli Distribution Centre",
+              "code": "",
+              "email": "chanauli@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Gandaki Provincial Office, Pokhara",
+          "code": "251811",
+          "unit_type": "PROVINCE",
+          "email": "pokahar.ro@nea.org.np",
+          "sort_order": 8,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Kawasoti Distribution Center",
+              "code": "",
+              "email": "kawasoti@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Gaidakot Sub Distribution Center",
+                  "code": "",
+                  "email": "gaidakot@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Pokhara Distribution Center",
+              "code": "",
+              "email": "pokhara@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Gramin Sub Distribution Center",
+                  "code": "",
+                  "email": "gramin@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Lekhnath Distribution Center",
+              "code": "",
+              "email": "lekhnath@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Tanahu Distribution Center",
+              "code": "",
+              "email": "tanahu@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Abu Khaireni Sub Distribution Center",
+                  "code": "",
+                  "email": "abu@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Dumre Sub Distribution Center",
+                  "code": "",
+                  "email": "dumre@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Gorkha Distribution Center",
+              "code": "",
+              "email": "gorkha@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Majuwa Sub Distribution Center",
+                  "code": "",
+                  "email": "majuwa@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Syangja Distribution Center",
+              "code": "",
+              "email": "syangja@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Mirmi Sub Distribution Center",
+                  "code": "",
+                  "email": "mirmi@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Parbat Distribution Center",
+              "code": "",
+              "email": "parbat@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Arughat Distribution Center",
+              "code": "",
+              "email": "aarughat@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Tatopani Distribution Center",
+              "code": "",
+              "email": "tatopani@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Myagdi Distribution Center",
+              "code": "",
+              "email": "myagdi@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Baglung Distribution Center",
+              "code": "",
+              "email": "baglung@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lamjung Distribution Center",
+              "code": "",
+              "email": "lamjung@nea.org.np",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Manang Distribution Centre",
+              "code": "",
+              "email": "manang@nea.org.np",
+              "sort_order": 13,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Lumbini Provincial Office, Butwal",
+          "code": "252111",
+          "unit_type": "PROVINCE",
+          "email": "butwal.ro@nea.org.np",
+          "sort_order": 9,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Butwal Distribution Center",
+              "code": "",
+              "email": "butwal@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bhairahawa Distribution Center",
+              "code": "",
+              "email": "bhairahawa@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Lumbini Sub Distribution Center",
+                  "code": "",
+                  "email": "lumbini@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Krishnanagar Distribution Center",
+              "code": "",
+              "email": "krishnanagar@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Taulihawa Distribution Center",
+              "code": "",
+              "email": "taulihawa@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Palpa Distribution Center",
+              "code": "",
+              "email": "palpa@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Arghakhanchi Distribution Center",
+              "code": "",
+              "email": "arghakhanchi@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Gulmi Distribution Center",
+              "code": "",
+              "email": "gulmi@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Ridi Sub Distribution Center",
+                  "code": "",
+                  "email": "ridi@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Naya Mill Distribution Center",
+              "code": "",
+              "email": "nayamill@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bardaghat Distribution Centre",
+              "code": "",
+              "email": "bardaghat@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Amuwa Distribution Center",
+              "code": "",
+              "email": "amuwa@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Lumbini Province Division Office, Nepalgunj",
+          "code": "252211",
+          "unit_type": "PROVINCE",
+          "email": "nepalgunj.ro@nea.org.np",
+          "sort_order": 10,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Ghorahi Distribution Center",
+              "code": "",
+              "email": "ghorahi@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Gulariya Distribution Center",
+              "code": "",
+              "email": "gularia@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Bansgadi Sub Distribution Center",
+                  "code": "",
+                  "email": "bansgadi@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Bhurigaun Sub Distribution Center",
+                  "code": "",
+                  "email": "bhurigaun@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Pyuthan Distribution Center",
+              "code": "",
+              "email": "pyuthan@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rolpa Distribution Center",
+              "code": "",
+              "email": "rolpa@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Tulsipur Distribution Center",
+              "code": "",
+              "email": "tulsipur@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Nepalgunj Distribution Center",
+              "code": "",
+              "email": "nepalgunj@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Khajura Sub Distribution Center",
+                  "code": "",
+                  "email": "khajura@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Kohalpur Distribution Center",
+              "code": "",
+              "email": "kohalpur@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lamahi Distribution Center",
+              "code": "",
+              "email": "lamahi@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rajapur Distribution Center",
+              "code": "",
+              "email": "rajapur@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rukum East Distribution Center",
+              "code": "",
+              "email": "rukum@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Parasi Distribution Center",
+              "code": "",
+              "email": "parasi@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Tribeni Sub Distribution Center",
+                  "code": "",
+                  "email": "tribeni@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Surajpura Sub DC",
+                  "code": "",
+                  "email": "surajpura@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Karnali Provincial Office, Surkhet",
+          "code": "252711",
+          "unit_type": "PROVINCE",
+          "email": "karnali@nea.org.np",
+          "sort_order": 11,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Salyan Distribution Center",
+              "code": "",
+              "email": "salyan@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Surkhet Distribution Center",
+              "code": "",
+              "email": "surkhet@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Jahare Sub DC",
+                  "code": "",
+                  "email": "neajhr@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Dailekh Distribution Center",
+              "code": "",
+              "email": "dailekh@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Gamgad Distribution Center",
+              "code": "",
+              "email": "gamgad@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kalikot Distribution Center",
+              "code": "",
+              "email": "kalikot@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Heldung Distribution Center",
+              "code": "",
+              "email": "heldung@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dolpa Distribution Center",
+              "code": "",
+              "email": "dolpa@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Rukum West Distribution Center",
+              "code": "",
+              "email": "rukum@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Jajarkot Distribution Center",
+              "code": "",
+              "email": "jajarkot@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Jumla Distribution Center",
+              "code": "",
+              "email": "jumla@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Sudur-Paschim Provincial Office, Attaria",
+          "code": "252311",
+          "unit_type": "PROVINCE",
+          "email": "attaria.ro@nea.org.np",
+          "sort_order": 12,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Mahendranagar Distribution Center",
+              "code": "",
+              "email": "mahendranagar@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dadeldhura Distribution Center",
+              "code": "",
+              "email": "dadeldhura@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Jogbudha Sub Distribution Center",
+                  "code": "",
+                  "email": "jogbudha@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Tikapur Distribution Center",
+              "code": "",
+              "email": "tikapur@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Lamki Sub Distribution Center",
+                  "code": "",
+                  "email": "lamki@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Achham Distribution Center",
+              "code": "",
+              "email": "achham@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Mangalsen Sub DC",
+                  "code": "",
+                  "email": "mangalsen@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Doti Distribution Center",
+              "code": "",
+              "email": "doti@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Silgadi Sub Distribution Center",
+                  "code": "",
+                  "email": "silgadi@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Baitadi Distribution Center",
+              "code": "",
+              "email": "baitadi@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Patan Sub Distribution Center",
+                  "code": "",
+                  "email": "patan@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            },
+            {
+              "name": "Darchula Distribution Center",
+              "code": "",
+              "email": "darchula@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Belauri Distribution Center",
+              "code": "",
+              "email": "belauri@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bhajani Distribution Center",
+              "code": "",
+              "email": "bhajani@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bajura Distribution Center",
+              "code": "",
+              "email": "bajura@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Bajhang Distribution Center",
+              "code": "",
+              "email": "bajhang@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhangadi Distribution Center",
+              "code": "",
+              "email": "dhangadi@nea.org.np",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Attariya Sub Distribution Center",
+                  "code": "",
+                  "email": "attaria@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Procurement Management Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 13,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Administration Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 14,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Finance Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "",
+          "sort_order": 15,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    },
+    {
+      "name": "Engineering Services Directorate",
+      "code": "ESD",
+      "email": "engineering@nea.org.np",
+      "sort_order": 10,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Project Development Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "pdd@nea.org.np",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Project Identification Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Hydrosedimentology Division",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Survey Division",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Norms, Specification and Design Division",
+              "code": "",
+              "email": "",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Environment & Social Study Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "env.social@nea.org.np",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Environment Study Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Social Study Division",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Environment Monitoring Division",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Geological Investigation Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 3,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Geological Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Laboratory Division",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Mechanical Section",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Training Management Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "neatc@nea.org.np",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Technical Training Division",
+              "code": "",
+              "email": "",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Management Training and Administration Section",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Account Section",
+              "code": "",
+              "email": "",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Physical Infrastructure Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "esdbpicp@nea.org.np",
+          "sort_order": 5,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Electromechanical Design and Construction Division",
+          "code": "",
+          "unit_type": "DIVISION",
+          "email": "electromech@nea.org.np",
+          "sort_order": 6,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Central Workshop, Hetauda",
+              "code": "",
+              "email": "central.workshop@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Pole plant design and construction Section",
+              "code": "",
+              "email": "",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": [
+                {
+                  "name": "Amlekhganj Concrete Pole Plant",
+                  "code": "",
+                  "email": "poleplant.amlekhganj@nea.org.np",
+                  "sort_order": 1,
+                  "is_active": true
+                },
+                {
+                  "name": "Kotre Pole Plant",
+                  "code": "",
+                  "email": "poleplant.kotre@nea.org.np",
+                  "sort_order": 2,
+                  "is_active": true
+                },
+                {
+                  "name": "Tankisinuwari Pole Plant",
+                  "code": "",
+                  "email": "cppt@nea.org.np",
+                  "sort_order": 3,
+                  "is_active": true
+                },
+                {
+                  "name": "Lamki Pole Plant",
+                  "code": "",
+                  "email": "cpplamki2079@nea.org.np",
+                  "sort_order": 4,
+                  "is_active": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Administration Section",
+          "code": "",
+          "unit_type": "SECTION",
+          "email": "",
+          "sort_order": 7,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Finance Section",
+          "code": "",
+          "unit_type": "SECTION",
+          "email": "",
+          "sort_order": 8,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    },
+    {
+      "name": "Project Management Directorate",
+      "code": "PMD",
+      "email": "pmd@nea.org.np",
+      "sort_order": 11,
+      "is_active": true,
+      "departments": [
+        {
+          "name": "Transmission Line and Substation Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 1,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Marsyangdi Kathmandu 220 KV TRL Project",
+              "code": "",
+              "email": "mk220kvtl@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Tamakoshi Kathmandu 220/ 400 KV TRL Project",
+              "code": "",
+              "email": "tk220kv@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kaligandaki Transmission corridor Project",
+              "code": "",
+              "email": "kgtcp@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Grid Substation Capacity Expansion Project",
+              "code": "",
+              "email": "gsapp2@nea.org.np",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Samundratar Trishuli 3B Hub 132 KV TRL Project",
+              "code": "",
+              "email": "st3b132kv@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Electricity Transmission & Distribution system Enhancement Project",
+              "code": "",
+              "email": "etdsep@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Project Supervision Consultants: Power Transmission and Distribution Efficiency Enhancement Project",
+              "code": "",
+              "email": "psc.sasec@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Marsyangdi Corridor 220 kV Transmission Line Project",
+              "code": "",
+              "email": "marscor220@nea.org.np",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Marsyangdi-Kathmandu 220 kV Transmission Line Project",
+              "code": "",
+              "email": "mk220kvtl@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Transmission and Distribution Supervision Consulting Project",
+              "code": "",
+              "email": "tdscp@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Distribution and Transmission Procurement Project",
+              "code": "",
+              "email": "tdscp@nea.org.np",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Distribution System/ Rural Electrification Master Plan Project",
+              "code": "",
+              "email": "",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley East & South Distribution System Enhancement Project",
+              "code": "",
+              "email": "kvesdep@nea.org.np",
+              "sort_order": 13,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley Central & Northern Distribution System Enhancement Project",
+              "code": "",
+              "email": "",
+              "sort_order": 14,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Khimti-Barhabise-Lapsiphedi 400 kV Substation Project",
+              "code": "",
+              "email": "kbl400kv@nea.org.np",
+              "sort_order": 15,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley 220 kV Ring Main Project",
+              "code": "",
+              "email": "kv220kv@nea.org.np",
+              "sort_order": 16,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Arun Pool-Tingla Hub - New Khimti - Tamakoshi 3 - Sunkoshi Hub - Dhalkebar 400kV Transmission Line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 17,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley West Distribution System Enhancement Project",
+              "code": "",
+              "email": "",
+              "sort_order": 18,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "New Butwal Kohalpur Surkhet and Upper Karnali 400 kV Transmission line Project",
+              "code": "",
+              "email": "",
+              "sort_order": 19,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Utility Scale Grid tied Solar PV Project",
+              "code": "",
+              "email": "usgsp@nea.org.np",
+              "sort_order": 20,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley Transmission Capacity Enhancement Project, Phase II",
+              "code": "",
+              "email": "kvtcrp2@nea.org.np",
+              "sort_order": 21,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Smart Metering Project, Phase II",
+              "code": "",
+              "email": "smartmeter@nea.org.np",
+              "sort_order": 22,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Hetauda-Parabanipur-Pokharia 132 kV Transmission Line Project",
+              "code": "",
+              "email": "hpp132kv@nea.org.np",
+              "sort_order": 23,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Distribution Line and Substation Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "",
+          "sort_order": 2,
+          "is_active": true,
+          "branches": [
+            {
+              "name": "Distribution System Augumentation and Expansion Project",
+              "code": "",
+              "email": "dsaep@nea.org.np",
+              "sort_order": 1,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley TCR Project",
+              "code": "",
+              "email": "kvtcrp@nea.org.np",
+              "sort_order": 2,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lapsi Phedi And Changunarayan Sub Station Project",
+              "code": "",
+              "email": "lcscp@nea.org.np",
+              "sort_order": 3,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Kathmandu Valley Central and North Distribution System Enhancement Project",
+              "code": "",
+              "email": "",
+              "sort_order": 4,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Tanahu Electrification Project",
+              "code": "",
+              "email": "tanahuep@nea.org.np",
+              "sort_order": 5,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Dhading-Kavre Electrification Project",
+              "code": "",
+              "email": "dkep@nea.org.np",
+              "sort_order": 6,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Lalitpur Bhaktapur Distribution System Enhancement Project",
+              "code": "",
+              "email": "lb.dsrp@nea.org.np",
+              "sort_order": 7,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Distribution System Augumentation and Expansion Project Butwol Division",
+              "code": "",
+              "email": "",
+              "sort_order": 8,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Electric Vehicle and Charging SubStation And Infrastrure Project",
+              "code": "",
+              "email": "nea.evcidp@nea.org.np",
+              "sort_order": 9,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Pokhara Bharatpur Distribution System Reinforcement Project",
+              "code": "",
+              "email": "pb.dsrp@nea.org.np",
+              "sort_order": 10,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Distribution System Control and Data center Project",
+              "code": "",
+              "email": "",
+              "sort_order": 11,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Province No2 Rural Electrification and Distribution Network Reinforcement Project, Bardibas",
+              "code": "",
+              "email": "",
+              "sort_order": 12,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Grid Substation Automation Project Phase2",
+              "code": "",
+              "email": "gsapp2@nea.org.np",
+              "sort_order": 13,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "132KV Transmission Conductor Upgrading project",
+              "code": "",
+              "email": "tlup@nea.org.np",
+              "sort_order": 14,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Chovar Patan Kathmandu 132kv Underground TLP",
+              "code": "",
+              "email": "chovpatcha@nea.org.np",
+              "sort_order": 15,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Distribution System Augumentation and Expansion Project biratnagar Division",
+              "code": "",
+              "email": "",
+              "sort_order": 16,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "New Butwol-Lamahi-kohalpur-newAttaria 400KV TLP",
+              "code": "",
+              "email": "",
+              "sort_order": 17,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Butwol Lamahi 400KV TLP",
+              "code": "",
+              "email": "",
+              "sort_order": 18,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Amlekhgunj Substation-PMD_matatirtha",
+              "code": "",
+              "email": "",
+              "sort_order": 19,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Arunkhola Dumkibas 132/33 kV Substation Project",
+              "code": "",
+              "email": "arunkhola132kv@nea.org.np",
+              "sort_order": 20,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "New Butwol Lamahi 400KV TLP",
+              "code": "",
+              "email": "",
+              "sort_order": 21,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Amlekhgunj 132Kv Substation Construction Project",
+              "code": "",
+              "email": "amlekhgunj.ss@nea.org.np",
+              "sort_order": 22,
+              "is_active": true,
+              "sub_branches": []
+            },
+            {
+              "name": "Nijghad Ramauli Pokhariya 400KV TLP",
+              "code": "",
+              "email": "nrptlp@nea.org.np",
+              "sort_order": 23,
+              "is_active": true,
+              "sub_branches": []
+            }
+          ]
+        },
+        {
+          "name": "Social and Environment Management Department",
+          "code": "",
+          "unit_type": "DEPARTMENT",
+          "email": "ssemd@nea.org.np",
+          "sort_order": 3,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Administration Section",
+          "code": "",
+          "unit_type": "SECTION",
+          "email": "",
+          "sort_order": 4,
+          "is_active": true,
+          "branches": []
+        },
+        {
+          "name": "Finance Section",
+          "code": "",
+          "unit_type": "SECTION",
+          "email": "",
+          "sort_order": 5,
+          "is_active": true,
+          "branches": []
+        }
+      ]
+    }
+  ]
+}
