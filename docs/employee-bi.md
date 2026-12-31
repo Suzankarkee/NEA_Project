@@ -114,10 +114,11 @@ All `getElementById()` calls in `employee-bi.js` were cross-checked against `emp
 Loaded in `employee-bi.html` (in order):
 - `js/nepali-date.js`
 - `js/store.js`
-- `js/main.js?v=3`
+- `js/main.js?v=36`
+- `js/i18n.js?v=1`
 - `js/api.js?v=6`
-- `js/auth.js?v=7`
+- `js/auth.js?v=8`
 - `js/charts.js?v=3`
-- `js/employee-bi.js?v=4`
+- `js/employee-bi.js?v=5`
 
-Styles: `css/styles.css?v=30`.
+Styles: `css/styles.css?v=37`.

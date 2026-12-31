@@ -25,10 +25,10 @@ When served same-origin by Django, endpoints are relative: `/api/...`.
 ```json
 {
   "username": "string",
-  "password": "string",
-  "role": "ADMIN | DIRECTORATE | DEPARTMENT | BRANCH | SUB_BRANCH"
+  "password": "string"
 }
 ```
+> Note: The login UI (`frontend/index.html`) also displays a portal selector (`Admin Portal` / `Directorate Portal`) and verifies the user's role via `GET /api/employees/auth/me/` after sign-in.
 
 ---
 
@@ -37,6 +37,7 @@ When served same-origin by Django, endpoints are relative: `/api/...`.
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
 | POST | `/api/employees/org/bulk-import/` | Bulk import org hierarchy, employees, users, and visits (`.xlsx`, `.csv`, `.json`, or JSON body) | Admin only |
+| GET | `/api/employees/org/bulk-export/` | Export full JSON backup (`?download=1` to download file) | Admin only |
 | GET/POST | `/api/employees/org/directorates/` | List or create Directorates | Authenticated / Admin |
 | GET/PUT/PATCH/DELETE | `/api/employees/org/directorates/<pk>/` | Directorate detail / update / delete | Authenticated / Admin |
 | GET/POST | `/api/employees/org/departments/` | List or create Departments | Authenticated / Scoped |
@@ -87,7 +88,7 @@ Query parameters (list): `search`, `page`, `page_size`, `ordering`, `directorate
 | PUT/PATCH/DELETE | `/api/foreign-visits/<pk>/` | Update or delete visit | Authenticated (scoped) |
 | GET | `/api/foreign-visits/<pk>/documents/<document>/` | Download nomination/approval letter | Authenticated (scoped) |
 | GET | `/api/foreign-visits/options/` | Fiscal years, countries, options | Authenticated (scoped) |
-| GET | `/api/foreign-visits/export/` | Export visits (Excel/PDF) | Authenticated (scoped) |
+| GET | `/api/foreign-visits/export/` | Export filtered visits (`format=csv` or `format=xls`) | Authenticated (scoped) |
 
 ---
 
@@ -99,7 +100,7 @@ Query parameters (list): `search`, `page`, `page_size`, `ordering`, `directorate
 | GET | `/api/dashboard/analytics/` | Organization analytics | Authenticated (scoped) |
 | GET | `/api/dashboard/metadata/` | Dashboard metadata | Authenticated (scoped) |
 | GET | `/api/dashboard/directorates/` | Directorate statistics | Authenticated (scoped) |
-| GET | `/api/dashboard/activities/` | Recent activity log | Admin only |
+| GET | `/api/dashboard/activities/` | Recent activity log (`limit` supported; Admin sees all, scoped org users see own Directorate) | Authenticated (scoped) |
 
 ---
 
@@ -114,3 +115,4 @@ Standard HTTP status codes:
 - `401`: Authentication required
 - `403`: Permission denied
 - `404`: Resource not found
+- `409`: Conflict (e.g., deleting an employee or org unit that still has dependent records)

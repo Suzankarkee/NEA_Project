@@ -14,14 +14,14 @@ A step-by-step guide for using the **NEA Foreign Visit Management System** porta
 - [3. Navigation Overview](#3-navigation-overview)
 - [4. Admin Guide](#4-admin-guide)
   - [4.1 Admin Dashboard](#41-admin-dashboard)
-  - [4.2 Directorate Account Management](#42-directorate-account-management)
-  - [4.3 Employee Management](#43-employee-management)
-  - [4.4 Agency Master and History](#44-agency-master-and-history)
+  - [4.2 Organization Management & Bulk Import](#42-organization-management--bulk-import)
+  - [4.3 User & Directorate Account Management](#43-user--directorate-account-management)
+  - [4.4 Employee Management](#44-employee-management)
   - [4.5 Foreign Visit Records](#45-foreign-visit-records)
   - [4.6 Employee-wise Business Intelligence](#46-employee-wise-business-intelligence)
   - [4.7 Insights and Reports](#47-insights-and-reports)
   - [4.8 Activity Logs](#48-activity-logs)
-- [5. Directorate User Guide](#5-directorate-user-guide)
+- [5. Directorate / Scoped Org User Guide](#5-directorate--scoped-org-user-guide)
 - [6. Validation Rules and Common Messages](#6-validation-rules-and-common-messages)
 - [7. Quick Checklist](#7-quick-checklist)
 
@@ -31,8 +31,8 @@ A step-by-step guide for using the **NEA Foreign Visit Management System** porta
 
 | Role | Portal selection on login | Access scope |
 |---|---|---|
-| **Admin** | प्रशासन (Admin Portal) | All Directorates, employees, foreign visits, agencies, analytics, reports, and audits |
-| **Directorate** | निर्देशनालय (Directorate Portal) | Employees, foreign visits, agency history, and reports for their own Directorate only |
+| **Admin (`ADMIN`)** | प्रशासन (Admin Portal) | All Directorates, Departments, Branches, Sub-Branches, users, employees, foreign visits, analytics, reports, and audits |
+| **Scoped Org Roles (`DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`)** | निर्देशनालय (Directorate Portal) | Employees, foreign visits, organization view, and reports for their own assigned organizational unit only |
 
 Your role is assigned by the system administrator. Selecting the wrong portal on the login page will be rejected even if the username and password are correct.
 
@@ -81,17 +81,20 @@ Always log out on shared computers. The session is ended on the server and you a
 
 The sidebar shows different links depending on your role.
 
-| Page | Admin | Directorate | Purpose |
+| Page | Admin | Scoped Org Roles | Purpose |
 |---|---|---|---|
-| **Dashboard** | Admin Dashboard | Directorate Dashboard | Summary cards, charts, and recent records |
-| **Directorate Accounts** (`admin.html`) | Yes | No | Create and manage Directorate portal accounts |
+| **Dashboard** | Admin Dashboard (`dashboard.html`) | Directorate Dashboard (`directorate.html`) | Summary cards, charts, and recent records |
+| **Organization Management** (`org-management.html`) | Yes | No | Manage 4-level org hierarchy, Bulk Import, and Backup Data |
+| **User Accounts** (`users.html`) | Yes | No | Create and manage portal users across all 5 roles |
+| **Directorate Accounts** (`admin.html`) | Yes | No | Manage legacy Directorate portal accounts |
 | **Create Directorate** (`create-directorate.html`) | Yes | No | Create a new Directorate login account |
-| **Employees** (`employees.html`) | Yes | Yes (own Directorate) | Add, search, view, edit, and delete employees |
-| **Agencies** (`agencies.html`) | Yes | Yes (read-only + scoped history) | Agency master and historical analytics |
-| **Foreign Visits** (`foreign-visits.html`) | Yes | Yes (own Directorate) | Add, search, view, edit, delete, and export visits |
-| **Employee BI** (`employee-bi.html`) | Yes | Yes (own Directorate) | Employee-wise visit analytics and history |
-| **Insights & Reports** (`insights.html`) | Yes | Yes (own Directorate) | Filtered charts and PDF/Excel/CSV exports |
+| **My Organization** (`my-organization.html`) | Yes | Yes | Read-only view of organizational hierarchy and personnel |
+| **Employees** (`employees.html`) | Yes | Yes (own scope) | Add, search, view, edit, and delete employees |
+| **Foreign Visits** (`foreign-visits.html`) | Yes | Yes (own scope) | Add, search, view, edit, delete, upload letters, and export visits |
+| **Employee BI** (`employee-bi.html`) | Yes | Yes (own scope) | Employee-wise visit analytics and history |
+| **Insights & Reports** (`insights.html`) | Yes | Yes (own scope) | Filtered charts and PDF/Excel/CSV exports |
 | **Activity Logs** (`activity-logs.html`) | Yes | No | Full system audit trail |
+| **Settings** (`settings.html`) | Yes | Yes | Update own personnel profile (`full_name`, `designation`, `email`, `phone`) and password |
 
 Directorate users cannot open Admin-only pages even by entering the URL directly.
 
@@ -111,9 +114,20 @@ The Admin Dashboard gives a system-wide overview:
 
 Use the **Quick Actions** links to jump directly to creating a Directorate account, managing employees, recording a visit, opening Insights & Reports, or viewing Activity Logs.
 
-### 4.2 Directorate Account Management
+### 4.2 Organization Management & Bulk Import
 
-Open **Directorate Accounts** from the sidebar or **Create Directorate Account** from the dashboard.
+Open **Organization Management** (`org-management.html`) from the sidebar (Admin only).
+
+- Manage the 4-level hierarchy: **Directorates → Departments / Provinces → Branches / Offices → Sub-Branches**.
+- Use **Bulk Import (.xlsx / .csv / .json)** to validate (`dry_run`) and import organizational units, employees, user accounts, and foreign visits in a single atomic transaction. See [Bulk Import Guidelines](./bulk-import.md).
+- Use **Backup Data (.json)** to download a full JSON backup of the organization, employees, users, and foreign visits.
+
+### 4.3 User & Directorate Account Management
+
+Open **User Accounts** (`users.html`) or **Directorate Accounts** (`admin.html`) from the sidebar.
+
+- In **User Accounts** (`users.html`), Admins can create, edit, activate/deactivate, reset passwords, and delete portal users across all 5 roles (`ADMIN`, `DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`) and assign granular permissions (`can_manage_employees`, `can_manage_visits`, `can_export_reports`, `can_manage_org`).
+- In **Directorate Accounts** (`admin.html`) / **Create Directorate** (`create-directorate.html`), Admins can manage legacy Directorate-level accounts:
 
 #### Create a Directorate Account
 
@@ -141,7 +155,7 @@ On the Directorate Accounts page (`admin.html`):
   - **Deactivate / Activate** — disable or restore portal access. Deactivated Directorates cannot sign in or be used in new records.
   - **Delete** — remove the account. Deletion is blocked if the Directorate still has assigned employees, foreign visits, or linked user profiles.
 
-### 4.3 Employee Management
+### 4.4 Employee Management
 
 Open **Employees** from the sidebar.
 
@@ -167,38 +181,6 @@ EID and PAN are unique across the system (case-insensitive). Duplicate entries a
   - **Edit** — updates the employee's details and Directorate.
   - **Delete** — removes the employee. Deletion is blocked with an error if the employee has existing foreign visit records.
 
-### 4.4 Agency Master and History
-
-Open **Agencies** from the sidebar and use **History** on any row to view analytics. Admins see the **Add Agency** card and edit/delete controls. Directorate users see the same directory and scoped history in read-only mode.
-
-#### Add an Agency
-
-1. Complete the **Add Agency** card:
-   - **Agency Name** (required; must be unique)
-   - **Agency Type** (Donor Agency, Government / Ministry, International Organization, Private Company / Vendor, University / Research Institute, Consulting Firm, NGO / INGO, or Other)
-   - **Agency Country**
-   - **Contact Person**
-   - **Email**
-   - **Phone**
-   - **Website**
-   - **Description / Notes**
-2. Click **Add Agency**.
-
-Agency names are checked case-insensitively; a duplicate name is rejected. Use a real country name (not a placeholder such as "Other Countries").
-
-#### Directory, Filters, and History
-
-- Search by agency name, country, contact, or description.
-- Filter by **agency type** and **country**.
-- Click **History** to open the agency profile:
-  - Visit count, total days, unique employees, and countries
-  - TA/DA sponsorship history chart
-  - Fiscal-year-wise visits chart
-  - Associated employees (clickable to Employee BI)
-  - Previous visit records
-- **Edit** (Admin) — update agency details, status, and description.
-- **Delete** (Admin) — allowed only if the agency has no linked foreign visit records.
-
 ### 4.5 Foreign Visit Records
 
 Open **Foreign Visits** from the sidebar. The page has two tabs: **+ Add Visit Record** and **Visit Records**.
@@ -215,7 +197,7 @@ Open **Foreign Visits** from the sidebar. The page has two tabs: **+ Add Visit R
 5. **Agency / Sponsor:** this field appears when:
    - Sending Arrangement is **Another Agency**, or
    - TA Provider or DA Provider is set to **Agency**.
-   - Choose an agency from the master list when possible, or type the name manually if it is not listed. A matching master record is linked automatically; an unlisted name is saved as a manual agency/sponsor name.
+   - Pick from previously recorded sponsor/agency names in the type-ahead suggestions, or type a new agency name manually.
 6. **Destination Country:** type and select/enter the actual destination country. Placeholder values such as "Other Countries" are rejected.
 7. **Duration (Days):** leave blank to auto-calculate from dates, or enter a non-negative whole number manually.
 8. **Nepali Fiscal Year:** automatically derived when possible; you can edit it (for example, `2083/84`).
@@ -314,30 +296,25 @@ Directorate users do not have access to the Activity Logs page; their dashboard 
 
 ---
 
-## 5. Directorate User Guide
+## 5. Directorate / Scoped Org User Guide
 
-Directorate accounts operate inside their assigned Directorate. The sidebar omits Admin-only pages, and API responses are scoped to your own Directorate.
+Scoped organizational accounts (`DIRECTORATE`, `DEPARTMENT`, `BRANCH`, `SUB_BRANCH`) operate inside their assigned organizational unit. The sidebar omits Admin-only pages, and API responses are scoped to your assigned unit.
 
 ### 5.1 Directorate Dashboard
 
-- View summary cards for your Directorate: total visits, employees, upcoming visits, ongoing visits, completed visits, and TA/DA statistics.
-- View monthly visit trends, country distribution, and TA/DA charts scoped to your Directorate.
+- View summary cards for your organizational scope: total visits, employees, upcoming visits, ongoing visits, completed visits, and TA/DA statistics.
+- View monthly visit trends, country distribution, and TA/DA charts scoped to your unit.
 - Review upcoming/ongoing office visits and recent foreign visits.
 - Use **Office Actions** to record a visit, view office employees, or open office reports.
 
-### 5.2 Employees (Own Directorate Only)
+### 5.2 My Organization & Employees (Own Scope Only)
 
-- Add employees to your own Directorate. The **Assigned Directorate** is fixed to your Directorate.
-- View, search, filter, edit, and delete only your own Directorate's employees.
+- Open **My Organization** (`my-organization.html`) to view your organizational hierarchy and personnel in read-only mode.
+- Add employees to your own organizational scope in **Employees** (`employees.html`).
+- View, search, filter, edit, and delete only employees within your own scope.
 - Deleting an employee with linked foreign visits is blocked.
 
-### 5.3 Agencies (Read-Only)
-
-- Browse and search the agency master directory.
-- Click **History** to view agency analytics scoped only to your Directorate's visits and employees.
-- Add, edit, and delete controls are hidden because agency master management is restricted to Admins.
-
-### 5.4 Foreign Visits (Own Directorate Only)
+### 5.3 Foreign Visits (Own Scope Only)
 
 - **Employee:** you can select only employees from your Directorate.
 - **Sending Office:** fixed to your Directorate.
@@ -345,14 +322,14 @@ Directorate accounts operate inside their assigned Directorate. The sidebar omit
 - Search, filter, view, edit, and delete only visits belonging to your Directorate.
 - Export CSV or Excel for your filtered visits.
 
-### 5.5 Employee BI and Reports (Own Directorate Only)
+### 5.4 Employee BI and Reports (Own Scope Only)
 
-- **Employee BI:** search and view analytics only for employees in your Directorate.
-- **Insights & Reports:** charts, tables, and exports are limited to your Directorate. Admin-only cross-Directorate comparison views are hidden.
+- **Employee BI:** search and view analytics only for employees in your scope.
+- **Insights & Reports:** charts, tables, and exports are limited to your scope. Admin-only cross-Directorate comparison views are hidden.
 
-### 5.6 Password and Logout
+### 5.5 Settings, Password, and Logout
 
-Use **Change Password** and **Logout** in the sidebar footer, as described in [Section 2](#2-accessing-the-portal).
+Use **Settings** (`settings.html`) to update your own personnel profile, and **Change Password** / **Logout** in the sidebar footer, as described in [Section 2](#2-accessing-the-portal).
 
 ---
 
