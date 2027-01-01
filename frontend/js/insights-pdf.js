@@ -20,11 +20,33 @@
     var formatProviderWithAgency = ctx.formatProviderWithAgency;
     var providerLabel = ctx.providerLabel;
     var arrangementLabel = ctx.arrangementLabel;
+    var resolveDirectorateName = ctx.resolveDirectorateName || function (v) {
+      if (!v) return "";
+      if (v.sending_office && String(v.sending_office).trim()) {
+        return String(v.sending_office).trim();
+      }
+      if (user && user.role !== "ADMIN" && user.directorateName) {
+        return String(user.directorateName);
+      }
+      return "";
+    };
+    var resolveSponsorName = ctx.resolveSponsorName || function (v) {
+      if (!v) return "";
+      var agency = String(v.agency_name || "").trim();
+      if (agency) return agency;
+      var manual = String(v.sponsor_agency_name || "").trim();
+      if (manual) return manual;
+      if (String(v.sending_arrangement || "").toUpperCase() === "ANOTHER_AGENCY") {
+        var soa = String(v.sending_office_or_agency || "").trim();
+        if (soa) return soa;
+      }
+      return "";
+    };
 
     // =========================================================================
-    // Executive PDF Report Generator (A4 Landscape, html2canvas + jsPDF)
-    // Order: Header & KPIs -> Tabular Data (Visit Log, Employee Summaries,
-    // Scorecards) -> Executive Insights -> Visualization Charts (new page).
+    // Executive PDF Report Generator (A4 Landscape, jsPDF)
+    // Order: Header & KPIs -> Executive Insights -> Tabular Data (Complete
+    // Foreign Visit Records) -> Dashboard Graphs & Visual Analysis.
     // Uses discrete page packing so rows and chart cards never get sliced.
     // =========================================================================
     function pdfNiceTicks(maxVal, targetSteps) {
@@ -1302,68 +1324,16 @@
         });
         y += kpiH + 3.2;
 
-        // Section 1: Complete Foreign Visit Records (First Priority)
-        drawSectionHeading(
-          "1. Complete Foreign Visit Records",
-          visits.length + " authorized record" + (visits.length === 1 ? "" : "s") + " • Chronological order"
-        );
-        var auditHeaders = [
-          "S.N.", "Employee", "Employee ID", "Directorate", "Destination",
-          "Departure", "Return", "Duration", "Purpose",
-          "TA Arrangement", "DA Arrangement", "Sending Arrangement", "Sponsor/Agency", "Status"
-        ];
-        var auditWidths = [7, 26, 14, 22, 16, 18, 18, 11, 34, 24, 24, 28, 24, 15];
-        var auditAligns = ["center", "left", "center", "left", "left", "center", "center", "center", "left", "left", "left", "left", "left", "center"];
-        var auditRows = visits.map(function (v, idx) {
-          var empName = safeVal(v.employee_name);
-          var desig = String(v.employee_designation || "").trim();
-          var empCell = desig ? empName + "\n(" + desig + ")" : empName;
-          return [
-            idx + 1,
-            empCell,
-            safeVal(v.employee_eid),
-            safeVal(resolveDirectorateName(v)),
-            safeVal(v.country),
-            formatVisitDate(v, "from"),
-            formatVisitDate(v, "to"),
-            pdfFormatDays(v.duration_days),
-            safeVal(v.display_purpose || v.purpose),
-            formatTaDaArrangement(v, "ta"),
-            formatTaDaArrangement(v, "da"),
-            formatSendingArrangement(v),
-            formatSponsorAgency(v),
-            safeVal(v.status || Store.getVisitStatus(v))
-          ];
-        });
-        drawTable(auditHeaders, auditRows, auditWidths, {
-          fontSize: 5.3,
-          aligns: auditAligns,
-          repeatTitle: "1. Complete Foreign Visit Records",
-          repeatNote: "All matching authorized records",
-          gapAfter: 2
-        });
-        drawText(
-          "Note: TA/DA arrangements reflect recorded categories/providers only, not payment confirmation or monetary expenditure.",
-          M, y + 1.5, CONTENT_W, 5.5, "italic", MUTED
-        );
-        y += 4;
-
         // =====================================================================
-        // SECTION 2: EXECUTIVE INSIGHTS (flow naturally)
+        // SECTION 1: EXECUTIVE INSIGHTS
         // =====================================================================
         if (y > BOTTOM_LIMIT - 35) {
           newPage();
         } else {
           y += 2;
         }
-        var sendingCounts = visits.reduce(function (acc, v) {
-          var k = formatSendingArrangement(v).replace(/\n/g, " ");
-          acc[k] = (acc[k] || 0) + 1;
-          return acc;
-        }, {});
-
         drawSectionHeading(
-          "2. Executive Insights",
+          "1. Executive Insights",
           "Reused from Insights Dashboard • Scoped to " + scopeLabel
         );
         var domInsightNodes = document.querySelectorAll("#repInsightList .insight-item");
@@ -1430,6 +1400,65 @@
           drawText("Insufficient data to generate reliable executive insights for the current filtered selection.", M, y + 3, CONTENT_W, 6.5, "italic", MUTED);
           y += 8;
         }
+
+        // =====================================================================
+        // SECTION 2: COMPLETE FOREIGN VISIT RECORDS (TABULAR DATA)
+        // =====================================================================
+        if (y > BOTTOM_LIMIT - 30) {
+          newPage();
+        } else {
+          y += 2;
+        }
+        drawSectionHeading(
+          "2. Complete Foreign Visit Records",
+          visits.length + " authorized record" + (visits.length === 1 ? "" : "s") + " • Chronological order"
+        );
+        var auditHeaders = [
+          "S.N.", "Employee", "Employee ID", "Directorate", "Destination",
+          "Departure", "Return", "Duration", "Purpose",
+          "TA Arrangement", "DA Arrangement", "Sending Arrangement", "Sponsor/Agency", "Status"
+        ];
+        var auditWidths = [7, 26, 14, 22, 16, 18, 18, 11, 34, 24, 24, 28, 24, 15];
+        var auditAligns = ["center", "left", "center", "left", "left", "center", "center", "center", "left", "left", "left", "left", "left", "center"];
+        var auditRows = visits.map(function (v, idx) {
+          var empName = safeVal(v.employee_name);
+          var desig = String(v.employee_designation || "").trim();
+          var empCell = desig ? empName + "\n(" + desig + ")" : empName;
+          return [
+            idx + 1,
+            empCell,
+            safeVal(v.employee_eid),
+            safeVal(resolveDirectorateName(v)),
+            safeVal(v.country),
+            formatVisitDate(v, "from"),
+            formatVisitDate(v, "to"),
+            pdfFormatDays(v.duration_days),
+            safeVal(v.display_purpose || v.purpose),
+            formatTaDaArrangement(v, "ta"),
+            formatTaDaArrangement(v, "da"),
+            formatSendingArrangement(v),
+            formatSponsorAgency(v),
+            safeVal(v.status || Store.getVisitStatus(v))
+          ];
+        });
+        drawTable(auditHeaders, auditRows, auditWidths, {
+          fontSize: 5.3,
+          aligns: auditAligns,
+          repeatTitle: "2. Complete Foreign Visit Records",
+          repeatNote: "All matching authorized records",
+          gapAfter: 2
+        });
+        drawText(
+          "Note: TA/DA arrangements reflect recorded categories/providers only, not payment confirmation or monetary expenditure.",
+          M, y + 1.5, CONTENT_W, 5.5, "italic", MUTED
+        );
+        y += 4;
+
+        var sendingCounts = visits.reduce(function (acc, v) {
+          var k = formatSendingArrangement(v).replace(/\n/g, " ");
+          acc[k] = (acc[k] || 0) + 1;
+          return acc;
+        }, {});
 
         // =====================================================================
         // SECTION 3: DASHBOARD GRAPHS & VISUAL ANALYSIS (insights.html charts only)

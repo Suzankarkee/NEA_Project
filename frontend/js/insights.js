@@ -2051,7 +2051,7 @@
       if (insightsPdfLoadPromise) return insightsPdfLoadPromise;
       insightsPdfLoadPromise = new Promise(function (resolve, reject) {
         var script = document.createElement("script");
-        script.src = "js/insights-pdf.js?v=1";
+        script.src = "js/insights-pdf.js?v=2";
         script.onload = function () {
           if (window.NEAInsightsPdf && typeof window.NEAInsightsPdf.generate === "function") {
             resolve();
@@ -2087,7 +2087,9 @@
           buildDurationBucketsFallback: buildDurationBucketsFallback,
           formatProviderWithAgency: formatProviderWithAgency,
           providerLabel: providerLabel,
-          arrangementLabel: arrangementLabel
+          arrangementLabel: arrangementLabel,
+          resolveDirectorateName: resolveDirectorateName,
+          resolveSponsorName: resolveSponsorName
         });
       } catch (error) {
         console.error("Unable to generate PDF:", error);
